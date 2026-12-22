@@ -1,7 +1,7 @@
 // 戦績・実績・報酬
 export const starTotal = (s) => Object.values(s).reduce((a, b) => a + b, 0);
 const stars = (d) => starTotal(d.stars);
-export const LV_RATE = [0.7, 1, 1.4, 1.9, 2.6];
+export const LV_RATE = [0.7, 1, 1.4, 1.9, 2.6, 3.4, 4.5];
 export const ACH = [
   ['win1', '初勝利', '試合に勝つ', 100, (d) => [d.rec.win, 1]],
   ['zone1', '一蹴の目覚め', '「一蹴」でゴールを決める', 100, (d) => [d.rec.zone, 1]],
@@ -20,6 +20,8 @@ export const ACH = [
   ['lv3', '壁を越えた', '「超一流」の相手に勝つ', 500, (d) => [d.rec.lv3 || 0, 1]],
   ['title1', '日本一', 'クラブを1部で優勝させる', 1500, (d) => [d.rec.title, 1]],
   ['lv4', '伝説を倒す', '「伝説」の相手に勝つ', 1000, (d) => [d.rec.lv4 || 0, 1]],
+  ['lv5', '怪物退治', '「怪物」の相手に勝つ', 1500, (d) => [d.rec.lv5 || 0, 1]],
+  ['lv6', '神を超えた', '「神」の相手に勝つ', 3000, (d) => [d.rec.lv6 || 0, 1]],
   ['star72', '完全制覇', 'チャレンジの星をすべて集める', 2000, (d) => [stars(d), 72]],
 ].map(([id, name, desc, coins, fn]) => ({ id, name, desc, coins, fn }));
 
@@ -31,7 +33,7 @@ export function book(d, res, level) {
   const r = d.rec, [a, b] = res.score, my = res.goals.filter((g) => g.team === 0 && !g.own), k = LV_RATE[level] ?? 1, lines = [];
   const pay = (n, v) => { v = Math.round((v * k) / 5) * 5; if (v > 0) { lines.push([n, v]); d.coins += v; } };
   r.match++; r.goal += a; r.against += b; r.zone += my.filter((g) => g.zone).length; r.head += my.filter((g) => g.kind === 'head').length; r.save += res.saves || 0; r.best = Math.max(r.best, a);
-  if (res.diff > 0) { r.win++; r.streak++; r.maxStreak = Math.max(r.maxStreak, r.streak); if (level >= 3) r.lv3 = (r.lv3 || 0) + 1; if (level >= 4) r.lv4 = (r.lv4 || 0) + 1; if (b === 0) { r.clean++; } } else if (res.diff === 0) { r.draw++; } else { r.lose++; r.streak = 0; }
+  if (res.diff > 0) { r.win++; r.streak++; r.maxStreak = Math.max(r.maxStreak, r.streak); for (let i = 3; i <= level; i++) r['lv' + i] = (r['lv' + i] || 0) + 1; if (b === 0) { r.clean++; } } else if (res.diff === 0) { r.draw++; } else { r.lose++; r.streak = 0; }
   if (res.pens && res.diff > 0) r.pk++;
   pay(res.diff > 0 ? '勝利' : res.diff === 0 ? '引き分け' : '健闘', res.diff > 0 ? 180 : res.diff === 0 ? 90 : 50);
   pay('ゴール', Math.min(a, 8) * 25); if (b === 0) pay('無失点', 50); const z = my.filter((g) => g.zone).length; if (z) pay('一蹴ゴール', Math.min(z, 5) * 20);

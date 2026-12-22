@@ -1,7 +1,7 @@
 // メニュー画面
 import { h, btn, icon, star, coin, shirt, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
-import { NATIONS, CLUBS, FORMATIONS, FORM_LABEL, STAT_LABEL, overall, teamById, mainColor, luma, mix, colorDist } from '../data/teams.js';
+import { NATIONS, CLUBS, FORMATIONS, FORM_LABEL, STAT_LABEL, STYLES, overall, teamById, mainColor, luma, mix, colorDist } from '../data/teams.js';
 import { LEVELS } from '../sim/match.js';
 import { VENUES } from '../render/stadium.js';
 import { BALLS, TRAILS } from '../render/fx.js';
@@ -16,6 +16,8 @@ const fg = (c) => (luma(c) > 0.55 ? '#17181c' : '#ffffff');
 const put = (e, ...k) => add(e, k);
 const NAT = NATIONS.map((t) => t.id), ALL = [...NAT, ...CLUBS.map((t) => t.id)];
 const LV = LEVELS.map((l) => l.name || l);
+const LV_NOTE = ['寄せがゆるく、狙いも甘い。操作を覚えるならここ', '攻めて、攻められる。まずはここから', '判断が速く、寄せもきつい。雑な攻めは止められる', 'すきを見せたら決められる。守りも指で合わせたい', '走っても、奪い合っても負けない。勝てたら自慢していい', '速くて、うまくて、キーパーが当たっている。1点が遠い', '人の反応を超えてくる。引き分けでも快挙'];
+const styleOf = (t) => STYLES[t.style] || STYLES.all;
 const VCSS = { day: 'linear-gradient(#5fb0e8,#4fa33f)', sunset: 'linear-gradient(#e8794a,#58a843)', night: 'linear-gradient(#14264a,#2f8a46)', rain: 'linear-gradient(#7b8890,#377d3b)', snow: 'linear-gradient(#aab6c4,#7f9aa3)' };
 const randVenue = () => ['day', 'day', 'sunset', 'sunset', 'night', 'night', 'rain', 'snow'][(Math.random() * 8) | 0];
 const teamOf = (app, id) => (id === 'me' ? app.team('me') : teamById(id));
@@ -23,6 +25,21 @@ const teamOf = (app, id) => (id === 'me' ? app.team('me') : teamById(id));
 const head = (app, title, back = 'home', arg) => h('div', { class: 'head' }, btn('rnd', icon('back'), () => app.go(back, arg), { snd: 'back', aria: '戻る' }), h('h1', { class: title.length > 7 ? 'lg' : '' }, title), h('span', { class: 'pill' }, coin(app.data.coins)));
 const flat = (bg, ...kids) => h('div', { class: 'scr flat', style: { '--bg': bg, '--fg': fg(bg) } }, kids);
 const seg = (opts, cur, fn) => { const w = h('div', { class: 'seg' }); for (const [v, l] of opts) w.append(btn(v === cur ? 'on' : '', l, (e) => { for (const c of w.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); fn(v); })); return w; };
+// 相手の強さ。右へ行くほど高くなる7本の棒から選ぶ
+function ladder(cur, fn) {
+  const nm = h('b'), nt = h('span'), w = h('div', { class: 'lad', role: 'group', 'aria-label': '相手の強さ' }, LV.map((l, i) => h('button', { type: 'button', 'aria-label': l, onclick: () => { audio.play('tap'); cur = i; draw(); fn(i); } }, h('i', { style: { height: 26 + i * 12.3 + '%' } }, i + 1))));
+  const draw = () => { [...w.children].forEach((c, i) => { c.classList.toggle('on', i <= cur); c.classList.toggle('cur', i === cur); c.setAttribute('aria-pressed', i === cur); }); nm.textContent = LV[cur]; nt.textContent = LV_NOTE[cur]; }; draw();
+  return h('div', { class: 'ladw' }, w, h('p', null, nm, nt));
+}
+// 世界カップとクラブの画面から、強さをその場で変える
+const lvBtn = (app) => btn('btn sm sub lvb', `相手の強さ　${LV[app.data.set.level]}`, () => dialog({ title: '相手の強さ', body: ladder(app.data.set.level, (v) => (app.data.set.level = v)), actions: [{ label: '決定', snd: 'ok', fn: () => { app.save(); app.refresh(); } }] }));
+// 持ち味でしぼって、チームを選ぶ
+function teamPick(app, ids, cur, fn) {
+  let only = null; const sty = (id) => teamOf(app, id).style || 'all', car = h('div', { class: 'car' }), have = new Set(ids.map(sty));
+  const fill = () => { clear(car); for (const id of ids) if (!only || sty(id) === only) { const t = teamOf(app, id); car.append(h('button', { type: 'button', class: id === cur ? 'on' : '', onclick: (e) => { audio.play('tap'); cur = id; for (const c of car.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); fn(id); } }, shirt(t.home, 44), h('span', null, t.short), h('small', null, styleOf(t).name))); } setTimeout(() => { const o = car.querySelector('.on'); if (o) car.scrollLeft = o.offsetLeft - car.firstChild.offsetLeft + 54 - car.clientWidth / 2; }, 0); };
+  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': '持ち味でしぼる' }, [[null, 'すべて'], ...Object.entries(STYLES).filter(([k]) => have.has(k)).map(([k, v]) => [k, v.name])].map(([k, l]) => btn(k ? '' : 'on', l, (e) => { only = k; for (const c of chips.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); if (k && sty(cur) !== k) { cur = ids.find((id) => sty(id) === k); fn(cur); } fill(); }))); fill();
+  return h('div', { class: 'tp' }, chips, car);
+}
 const news = (app) => { const a = checkAch(app.data); app.save(); a.forEach((x, i) => setTimeout(() => { toast(`実績「${x.name}」 +${x.coins}`); audio.play('coin'); }, 700 + i * 2300)); return a; };
 const bars = (p, keys) => h('div', { class: 'bars' }, keys.map(([l, v]) => [h('span', null, l), h('i', null, h('u', { style: { width: v + '%' } })), h('b', null, v)]));
 
@@ -55,7 +72,7 @@ export const SCREENS = {
       : h('button', { class: 'tile club', type: 'button', style: { '--c': col, '--cf': fg(col) }, onclick: () => { audio.play('tap'); app.go('create'); } }, h('span', null, h('b', null, '自分のクラブをつくる'), h('small', null, '4部からはじめて日本一をめざす')), h('span', { class: 'nx' }, shirt({ pat: 'sash', c1: '#ffffff', c2: '#17181c', num: '#17181c' }, 56, 10)), h('span', { class: 'go' }, 'クラブをつくる'));
     const nx = d.cup && !d.cup.out && !d.cup.champ, ink = (n, k, s = 88) => h('i', { style: 'opacity:.28;font-style:normal;font:400 88px/1 var(--d)' }, n);
     return h('div', { class: 'scr home' }, h('div', { class: 'top' }, h('h1', { class: 'logo' }, '一蹴'), h('div', null, h('span', { class: 'pill' }, coin(d.coins)), btn('rnd', icon('gear'), () => app.go('settings'), { aria: '設定' }))),
-      h('div', { class: 'tiles' }, club, tile('#17181c', 'クイックマッチ', '好きなチームですぐ試合', 'quick', ink('蹴')), tile('#1d58c9', '世界カップ', nx ? `${K.ROUND[d.cup.round]}へ進行中` : '16か国の頂点へ', 'cup', ink('杯')), tile('#1d8a54', '名場面チャレンジ', `星 ${starTotal(d.stars)}/72`, 'challenge', ink('星')), tile('#ffd23e', 'PK戦', '一発勝負の駆け引き', 'pk', ink('守'), '#17181c'),
+      h('div', { class: 'tiles' }, club, tile('#17181c', 'クイックマッチ', `チームと強さを選ぶ`, 'quick', ink('蹴')), tile('#1d58c9', '世界カップ', nx ? `${K.ROUND[d.cup.round]}へ進行中` : '16か国の頂点へ', 'cup', ink('杯')), tile('#1d8a54', '名場面チャレンジ', `星 ${starTotal(d.stars)}/72`, 'challenge', ink('星')), tile('#ffd23e', 'PK戦', '一発勝負の駆け引き', 'pk', ink('守'), '#17181c'),
         btn('mini', '練習', () => tutorial(app)), btn('mini', 'ショップ', () => app.go('shop')), btn('mini', '記録', () => app.go('records'))));
   },
   // ---- クイックマッチ ----
@@ -63,11 +80,12 @@ export const SCREENS = {
   pk: (app) => picker(app, { title: 'PK戦のチーム', cur: app.data.last.me, next: (id) => { app.data.last.me = id; app.save(); app.go('versus', { mode: 'pk' }); } }),
   versus(app, { mode }) {
     const d = app.data, s = d.set, pk = mode === 'pk'; if (d.last.op === d.last.me) d.last.op = d.last.me === 'bra' ? 'arg' : 'bra'; const ids = [...ALL].filter((i) => i !== d.last.me), me = teamOf(app, d.last.me);
-    const vs = h('div', { class: 'card' }), drawV = () => { const op = teamById(d.last.op); put(clear(vs), h('div', { class: 'scl', style: 'margin:0' }, shirt(me.home, 60), h('b', null, me.short), h('strong', { style: 'font-size:24px' }, '対'), h('b', null, op.short), shirt(op.home, 60)), bars(null, [['自分の戦力', me.str], ['相手の戦力', op.str]])); }; drawV();
-    const car = teamCar(ids, d.last.op, (id) => { d.last.op = id; drawV(); });
+    const vs = h('div', { class: 'card' }), drawV = () => { const op = teamById(d.last.op), nm = (t) => h('b', null, t.short, h('small', null, styleOf(t).name)); put(clear(vs), h('div', { class: 'scl', style: 'margin:0 0 4px' }, shirt(me.home, 52), nm(me), h('strong', { style: 'font-size:24px' }, '対'), nm(op), shirt(op.home, 52)), bars(null, [['自分の戦力', me.str], ['相手の戦力', op.str]])); }; drawV();
+    const tip = h('p', { class: 'tip' }), drawT = () => { const y = styleOf(teamById(d.last.op)); put(clear(tip), h('b', null, y.name), y.foe); }; drawT();
+    const car = teamPick(app, ids, d.last.op, (id) => { d.last.op = id; drawV(); drawT(); });
     const ven = h('div', { class: 'venues' }, Object.entries(VENUES).map(([k, v]) => btn(d.last.venue === k ? 'on' : '', v.name, (e) => { d.last.venue = k; for (const c of ven.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); }))); for (const [i, k] of Object.keys(VENUES).entries()) ven.children[i].style.background = VCSS[k];
     for (const v of ven.children) v.style.background = VCSS[Object.keys(VENUES)[[...ven.children].indexOf(v)]];
-    return flat('#17181c', head(app, pk ? 'PK戦の設定' : '試合の設定', pk ? 'pk' : 'quick'), h('div', { class: 'scroll' }, vs, h('label', { class: 'f' }, '相手チーム'), car, h('label', { class: 'f' }, '相手の強さ'), segD(LV.map((l, i) => [i, l]), s.level, (v) => (s.level = v)), pk ? '' : [h('label', { class: 'f' }, '試合の長さ（前後半それぞれ）'), segD([[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], s.half, (v) => (s.half = v))], h('label', { class: 'f' }, '会場'), ven),
+    return flat('#17181c', head(app, pk ? 'PK戦の設定' : '試合の設定', pk ? 'pk' : 'quick'), h('div', { class: 'scroll' }, vs, h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => (s.level = v)), h('label', { class: 'f' }, '相手チーム'), car, tip, pk ? '' : [h('label', { class: 'f' }, '試合の長さ（前後半それぞれ）'), segD([[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], s.half, (v) => (s.half = v))], h('label', { class: 'f' }, '会場'), ven),
       h('div', { class: 'foot' }, btn('btn', 'キックオフ', () => { app.save(); pk ? startPk(app) : startQuick(app); }, { snd: 'ok' })));
   },
   // ---- クラブ ----
@@ -87,13 +105,14 @@ export const SCREENS = {
     const body = h('div', { class: 'scroll' }), go = (t) => app.go('club', { ...a, tab: t }), redraw = () => app.refresh();
     if (tab === 'match') {
       const f = C.nextFixture(c), op = teamById(f.op), st = C.standings(c), v = venueOf(c);
-      put(body, h('div', { class: 'scl', style: 'margin:4px 0 8px' }, shirt(c.kit, 62, 10), h('b', null, c.short, h('br'), h('small', { class: 'mu' }, `戦力 ${C.strength(c)}`)), h('strong', { style: 'font-size:24px' }, '対'), h('b', null, op.short, h('br'), h('small', { class: 'mu' }, `戦力 ${op.str}`)), shirt(op.home, 62)), h('p', { class: 'mu', style: 'text-align:center;font-size:14px;margin-bottom:10px' }, `第${c.day + 1}節（全7節）　${f.home ? 'ホーム' : 'アウェー'}　${VENUES[v].name}`),
-        h('div', { class: 'row', style: 'margin-bottom:18px' }, btn('btn', '試合へ', () => startClub(app), { snd: 'ok' })), h('h3', { style: 'font-size:18px;margin-bottom:4px' }, `${C.DIV_NAME[c.div]}　${c.season}年目`), h('p', { class: 'mu', style: 'font-size:13px' }, [c.div > 1 ? '上位2クラブが昇格' : '1位で日本一', c.div < 4 ? '下位2クラブが降格' : ''].filter(Boolean).join('、')),
+      put(body, h('div', { class: 'scl', style: 'margin:4px 0 8px' }, shirt(c.kit, 62, 10), h('b', null, c.short, h('br'), h('small', { class: 'mu' }, styleOf(c).name, h('br'), `戦力 ${C.strength(c)}`)), h('strong', { style: 'font-size:24px' }, '対'), h('b', null, op.short, h('br'), h('small', { class: 'mu' }, styleOf(op).name, h('br'), `戦力 ${op.str}`)), shirt(op.home, 62)), h('p', { class: 'mu', style: 'text-align:center;font-size:14px;margin-bottom:10px' }, `第${c.day + 1}節（全7節）　${f.home ? 'ホーム' : 'アウェー'}　${VENUES[v].name}`),
+        h('div', { class: 'row', style: 'margin-bottom:18px' }, btn('btn', '試合へ', () => startClub(app), { snd: 'ok' })), h('div', { class: 'row', style: 'margin:-6px 0 18px' }, lvBtn(app)), h('h3', { style: 'font-size:18px;margin-bottom:4px' }, `${C.DIV_NAME[c.div]}　${c.season}年目`), h('p', { class: 'mu', style: 'font-size:13px' }, [c.div > 1 ? '上位2クラブが昇格' : '1位で日本一', c.div < 4 ? '下位2クラブが降格' : ''].filter(Boolean).join('、')),
         h('table', null, h('thead', null, h('tr', null, ['', 'クラブ', '勝点', '勝', '分', '負', '差'].map((x) => h('th', null, x)))), h('tbody', null, st.map((id, i) => { const t = c.table[id], q = id === 'me' ? { short: c.short, home: c.kit } : teamById(id); return h('tr', { class: [id === 'me' ? 'me' : '', c.div > 1 && i < 2 ? 'up' : '', c.div < 4 && i > 5 ? 'dn' : ''].join(' '), style: { '--c': col, '--cf': fg(col) } }, h('td', null, i + 1), h('td', null, shirt(q.home, 24), q.short), [t.p, t.w, t.d, t.l, (t.gf - t.ga > 0 ? '+' : '') + (t.gf - t.ga)].map((x) => h('td', null, x))); }))),
         c.history.length ? [h('h3', { style: 'font-size:18px;margin:20px 0 4px' }, 'これまでの歩み'), h('ul', { class: 'lst' }, c.history.slice(-8).reverse().map((x) => h('li', null, h('span', null, `${x.s}年目　${C.DIV_NAME[x.div]}`), h('b', null, `${x.rank}位　${x.w}勝${x.d}分${x.l}負`))))] : '');
     } else if (tab === 'squad') {
       const F = [['GK', 0, 0.05], ...FORMATIONS[c.form]], byId = (id) => c.squad.find((p) => p.id === id), sel = app.sel, tapP = (id) => { if (app.sel == null) app.sel = id; else if (app.sel === id) app.sel = null; else { const i = c.order.indexOf(app.sel), j = c.order.indexOf(id); if (i >= 0) C.swap(c, i, id); else if (j >= 0) C.swap(c, j, app.sel); app.sel = null; app.save(); audio.play('ok'); } redraw(); };
       put(body, seg(Object.keys(FORMATIONS).map((f) => [f, f]), c.form, (f) => { c.form = f; app.save(); redraw(); }), h('div', { class: 'row sp', style: 'margin:8px 0' }, h('span', { class: 'mu', style: 'font-size:14px' }, `${FORM_LABEL[c.form]}　戦力 ${C.strength(c)}`), btn('btn sm sub', 'おまかせ', () => { C.autoPick(c); app.sel = null; app.save(); redraw(); })),
+        h('label', { class: 'f' }, 'クラブの持ち味'), h('div', { class: 'chips lt' }, Object.entries(STYLES).map(([k, v]) => btn(k === (c.style || 'all') ? 'on' : '', v.name, () => { c.style = k; app.save(); redraw(); }))), h('p', { style: 'font-size:14px;margin:2px 0 10px' }, STYLES[c.style || 'all'].play),
         h('div', { class: 'field' }, F.map(([pos, x, z], i) => { const p = byId(c.order[i]); return h('button', { type: 'button', class: sel === p.id ? 'on' : '', style: { left: 50 + x * 42 + '%', top: 91 - z * 100 + '%' }, onclick: () => { audio.play('tap'); tapP(p.id); } }, shirt(i ? c.kit : { pat: 'plain', c1: '#ffd23e', c2: '#17181c', num: '#17181c' }, 40, p.num), h('span', null, p.name), h('em', null, overall(p) + (p.pos === pos ? '' : ' ↓'))); })),
         h('p', { class: 'mu', style: 'font-size:13px' }, sel == null ? '入れ替える2人を順番に選ぶ。↓は本職ではない位置' : `${byId(sel)?.name} と入れ替える選手を選ぶ`), c.squad.filter((p) => !c.order.includes(p.id)).map((p) => playerRow(p, () => tapP(p.id), h('span', { class: 'mu' }, sel === p.id ? '選択中' : '控え'))));
     } else if (tab === 'train') {
@@ -109,7 +128,7 @@ export const SCREENS = {
     const me = teamById(c.me), col = mainColor(me.home), end = c.out || c.champ, side = (id) => { const t = teamById(id); return [shirt(t.home, 28), h('span', null, t.short)]; };
     return flat(col, head(app, '世界カップ'), h('div', { class: 'scroll' }, c.champ ? h('div', { class: 'card', style: 'text-align:center' }, h('h2', { style: 'font-size:30px' }, '優勝'), h('p', null, `${me.name}が世界の頂点に立った`)) : c.out ? h('div', { class: 'card', style: 'text-align:center' }, h('h2', { style: 'font-size:24px' }, `${K.ROUND[c.round]}で敗退`), h('p', null, `優勝は${teamById(c.rounds.at(-1)[0]).name}`)) : '',
       c.rounds.slice(0, 4).map((l, r) => [h('h2', { class: 'rd' }, K.ROUND[r]), h('div', { class: 'brk' }, Array.from({ length: l.length / 2 }, (_, i) => { const s = c.scores[r]?.[i], a = l[i * 2], b = l[i * 2 + 1], w = c.rounds[r + 1]?.[i]; return h('div', { class: 'tie' + (a === c.me || b === c.me ? ' mine' : '') }, h('span', { class: w && w !== a ? 'lost' : '' }, side(a)), h('b', null, s ? `${s[0]} − ${s[1]}` : '対', s?.[2] ? h('small', null, `PK ${s[2][0]}−${s[2][1]}`) : ''), h('span', { class: w && w !== b ? 'lost' : '' }, side(b).reverse())); }))]).reverse()),
-      h('div', { class: 'foot' }, end ? btn('btn ink', '新しい大会に出る', () => { d.cup = null; app.save(); app.go('cup'); }) : btn('btn ink', `${K.ROUND[c.round]}　${teamById(K.opponent(c)).short}戦へ`, () => startCup(app), { snd: 'ok' })));
+      h('div', { class: 'foot' }, end ? btn('btn ink', '新しい大会に出る', () => { d.cup = null; app.save(); app.go('cup'); }) : [lvBtn(app), btn('btn ink', `${teamById(K.opponent(c)).short}戦へ`, () => startCup(app), { snd: 'ok' })]));
   },
   // ---- チャレンジ ----
   challenge(app) {
@@ -133,20 +152,23 @@ export const SCREENS = {
     return flat('#d9e4da', head(app, '設定'), h('div', { class: 'scroll' }, persistent ? '' : h('div', { class: 'card', style: 'margin-bottom:10px' }, 'この画面ではデータを保存できません。閉じると記録が消えます。'),
       h('div', { class: 'card' }, h('h3', null, '音'), rng('効果音', 'sfx'), rng('歓声', 'crowd'), rng('音楽', 'music')),
       h('div', { class: 'card' }, h('h3', null, '操作'), sg('ボタンの位置', [[false, '右手側'], [true, '左手側']], 'left'), sg('ボタンの大きさ', [[0.88, '小'], [1, '中'], [1.14, '大']], 'size'), sg('相手のシュートを止める', [['hand', '自分の指で'], ['auto', 'キーパーにまかせる']], 'save'), sg('振動', yn, 'vib'), h('div', { style: 'margin-top:16px' }, btn('btn sm sub', '操作のしかたを見る', () => howTo()))),
-      h('div', { class: 'card' }, h('h3', null, '試合'), sg('相手の強さ', LV.map((l, i) => [i, l]), 'level'), sg('試合の長さ（前後半それぞれ）', [[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], 'half'), sg('ゴールのリプレイ', yn, 'replay'), sg('画質', [['auto', '自動'], ['low', '軽い'], ['high', '高画質']], 'quality', (q) => app.R.setQuality(q))),
+      h('div', { class: 'card' }, h('h3', null, '試合'), h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => { s.level = v; app.save(); }), sg('試合の長さ（前後半それぞれ）', [[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], 'half'), sg('ゴールのリプレイ', yn, 'replay'), sg('画質', [['auto', '自動'], ['low', '軽い'], ['high', '高画質']], 'quality', (q) => app.R.setQuality(q))),
       h('div', { class: 'card' }, h('h3', null, 'このゲームについて'), h('p', { style: 'font-size:14px' }, '登場するクラブと選手はすべて架空です。国名は対戦相手の呼び名として使っており、実在の代表チームや団体とは関係ありません。'), h('div', { class: 'row', style: 'margin-top:12px;flex-wrap:wrap' }, btn('btn sm sub', 'プライバシー', () => dialog({ title: 'プライバシー', body: h('p', { style: 'text-align:left;font-size:14.5px' }, '記録と設定は、この端末の中にだけ保存します。名前や位置などの個人情報は集めず、外部へも送りません。広告と課金はありません。「はじめから」を選ぶか、アプリやブラウザのデータを消すと、記録はすべて消えます。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', '権利表記', () => dialog({ title: '権利表記', body: h('p', { style: 'text-align:left;font-size:14px' }, '3D表示：three.js（MIT License、three.js authors）。書体：Dela Gothic One、Zen Kaku Gothic New（SIL Open Font License 1.1）。音と映像はすべてこのゲームのために作ったものです。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', 'はじめから', () => dialog({ title: 'データを消しますか？', body: 'クラブ、コイン、記録がすべて消えます。元には戻せません。', actions: [{ label: 'やめる', cls: 'sub' }, { label: 'すべて消す', fn: () => { app.data = reset(); audio.setVolumes(app.vol()); app.go('title'); } }] })))),
-      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 1.2.0')));
+      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 1.3.0')));
   },
 };
 
 
 // ---- 部品 ----
 const segD = (...a) => { const s = seg(...a); s.style.background = 'rgba(255,255,255,.16)'; s.classList.add('dark'); return s; };
-function teamCar(ids, cur, fn) { const w = h('div', { class: 'car' }, ids.map((id) => { const t = teamById(id); return h('button', { type: 'button', class: id === cur ? 'on' : '', onclick: (e) => { audio.play('tap'); for (const c of w.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); fn(id); }, style: 'color:#17181c' }, shirt(t.home, 44), h('span', null, t.short)); })); setTimeout(() => { const o = w.querySelector('.on'); if (o) w.scrollLeft = o.offsetLeft - w.clientWidth / 2 + 38; }, 0); return w; }
-function picker(app, { title, cur, next, ids, label = 'このチームでいく' }) {
+function picker(app, { title, cur, next, ids, label = 'このチームでいく' }) { // 持ち味を前に出して選ぶ
   const L = ids || [...(app.data.club ? ['me'] : []), ...ALL]; if (!L.includes(cur)) cur = L[0]; const card = h('div', { class: 'card' }), nm = h('div', { class: 'nm' });
-  const draw = () => { const t = teamOf(app, cur), ps = (t.players || app.team(cur).players), av = (k, f = () => true) => { const q = ps.filter(f); return Math.round(q.reduce((a, p) => a + p.st[k], 0) / q.length); }, fl = (p) => p.pos !== 'GK'; app.stage(app.team(cur), { dist: 6.5, y: 1.1, h: 0.22, a: 0.16, fov: 40, ox: innerWidth > innerHeight * 1.2 ? 1.5 : 0 }); put(clear(nm), h('h2', null, t.name)); put(clear(card), bars(null, [['攻撃', av('sht', (p) => p.pos === 'FW')], ['組み立て', av('pas', fl)], ['速さ', av('spd', fl)], ['守備', av('def', (p) => p.pos === 'DF')]]), h('p', { class: 'mu', style: 'font-size:13.5px;margin-top:6px' }, `戦力 ${t.str}　${t.form} ${FORM_LABEL[t.form]}`)); };
-  const w = h('div', { class: 'car' }, L.map((id) => { const t = teamOf(app, id); return h('button', { type: 'button', class: id === cur ? 'on' : '', onclick: (e) => { audio.play('tap'); cur = id; for (const c of w.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); draw(); } }, shirt(t.home, 44), h('span', null, t.short)); })); draw(); setTimeout(() => { const o = w.querySelector('.on'); if (o) w.scrollLeft = o.offsetLeft - w.clientWidth / 2 + 38; }, 0);
+  const draw = () => {
+    const t = teamOf(app, cur), ps = (t.players || app.team(cur).players), av = (k, f = () => true) => { const q = ps.filter(f); return Math.round(q.reduce((a, p) => a + p.st[k], 0) / q.length); }, fl = (p) => p.pos !== 'GK', y = styleOf(t);
+    app.stage(app.team(cur), { dist: 6.5, y: 1.1, h: 0.22, a: 0.16, fov: 40, ox: innerWidth > innerHeight * 1.2 ? 1.5 : 0 }); put(clear(nm), h('h2', null, t.name));
+    put(clear(card), h('div', { class: 'sty' }, h('h3', null, y.name), h('span', { class: 'mu' }, `戦力 ${t.str}　${t.form}`)), h('p', { class: 'how' }, y.play), h('div', { class: 'b2' }, bars(null, [['攻撃', av('sht', (p) => p.pos === 'FW')], ['守備', av('def', (p) => p.pos === 'DF')]]), bars(null, [['パス', av('pas', fl)], ['速さ', av('spd', fl)]])));
+  };
+  const w = teamPick(app, L, cur, (id) => { cur = id; draw(); }); draw();
   return h('div', { class: 'scr pick' }, h('div', { class: 'head' }, btn('rnd', icon('back'), () => app.go('home'), { snd: 'back', aria: '戻る' }), h('h1', { style: 'color:#fff;font-size:22px;text-shadow:0 2px 0 rgba(0,0,0,.3)' }, title)), h('div', { style: 'flex:1' }), nm, w, card, h('div', { class: 'foot' }, btn('btn', label, () => next(cur), { snd: 'ok' })));
 }
 const best = (p) => { const e = Object.entries(p.st).filter(([k]) => (p.pos === 'GK') === (k === 'gk') || (p.pos !== 'GK' && k !== 'gk')).sort((a, b) => b[1] - a[1])[0]; return `得意 ${STAT_LABEL[e[0]]} ${e[1]}`; };
@@ -169,7 +191,9 @@ export function tutorial(app) {
 }
 export function startQuick(app, lv) {
   const l = app.data.last, level = lv ?? app.data.set.level, cfg = { teams: [l.me, l.op], level, venue: l.venue, label: 'クイックマッチ', retry: true, onQuit: () => app.go('home') };
-  cfg.onDone = (res, play) => { const lines = settle(app, res, level); resultPanel(app, play, { title: titleOf(res), res, lines, actions: [btn('btn', 'もう一度', () => app.start(cfg), { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', '相手を変える', () => app.go('versus', { mode: 'quick' })), btn('btn sub', 'ホームへ', () => app.go('home')))] }); }; app.start(cfg);
+  // 勝ったら一段上、続けて負けたら一段下をすすめる
+  cfg.onDone = (res, play) => { const lines = settle(app, res, level), at = (n) => () => { app.data.set.level = n; app.save(); startQuick(app); }; app.lose = res.diff < 0 ? (app.lose || 0) + 1 : 0; const up = res.diff > 0 && level < LV.length - 1, down = app.lose > 1 && level > 0, again = () => app.start(cfg), other = () => app.go('versus', { mode: 'quick' }), home = () => app.go('home');
+    resultPanel(app, play, { title: titleOf(res), res, lines, actions: up || down ? [btn('btn', up ? `次は「${LV[level + 1]}」に挑む` : `「${LV[level - 1]}」で立て直す`, at(up ? level + 1 : level - 1), { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', 'もう一度', again), btn('btn sub', '相手を変える', other)), btn('btn ghost', 'ホームへ', home)] : [btn('btn', 'もう一度', again, { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', '相手を変える', other), btn('btn sub', 'ホームへ', home))] }); }; app.start(cfg);
 }
 function startPk(app) {
   const l = app.data.last, level = app.data.set.level, cfg = { teams: [l.me, l.op], level, venue: l.venue, label: 'PK戦', half: 60, retry: true, noReplay: true, onQuit: () => app.go('home'), match: { noClock: true, setup: (m) => m.startShootout() } };

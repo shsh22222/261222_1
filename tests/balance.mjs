@@ -4,12 +4,12 @@ import { teamById, squadOf } from '../src/data/teams.js';
 import { hyp } from '../src/core/math.js';
 import { Bot } from './bot.mjs';
 export const mk = (id) => { const t = teamById(id); return { ...t, players: squadOf(t) }; };
-export const newMatch = (o = {}) => { const m = new Match({ teams: [mk(o.me || 'jpn'), mk(o.op || 'kor')], user: 0, level: o.level ?? 1, seed: o.seed || 1, halfSec: 120, noClock: o.noClock ?? true, ...o.more }); m.recording = false; m.start(); m.phase = 'play'; m.events.length = 0; return m; };
+export const newMatch = (o = {}) => { const m = new Match({ teams: [{ ...mk(o.me || 'jpn'), style: o.style || 'all' }, { ...mk(o.op || 'kor'), style: o.foe || 'all' }], user: 0, level: o.level ?? 1, seed: o.seed || 1, halfSec: 120, noClock: o.noClock ?? true, ...o.more }); m.recording = false; m.start(); m.phase = 'play'; m.events.length = 0; return m; };
 const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '-').padStart(5);
 
 // 誰にも邪魔されずに、距離・力加減・狙いごとに打つ。結果は goal / save / off / post
-export function shotTrial({ D, ang = 0, hold = 0.35, aim = 0, level = 1, seed = 1, team = 0, idx = null, defenders = false }) {
-  const m = newMatch({ level, seed }), s = m.dir(team), p = idx == null ? m.players.filter((q) => q.team === team && !q.gk).sort((a, b) => b.st.sht - a.st.sht)[0] : m.players[team * 7 + idx];
+export function shotTrial({ D, ang = 0, hold = 0.35, aim = 0, level = 1, seed = 1, team = 0, idx = null, defenders = false, style }) {
+  const m = newMatch({ level, seed, style }), s = m.dir(team), p = idx == null ? m.players.filter((q) => q.team === team && !q.gk).sort((a, b) => b.st.sht - a.st.sht)[0] : m.players[team * 7 + idx];
   for (const q of m.players) if (q !== p && !q.gk) { if (defenders && q.team !== team) continue; q.out = true; q.x = q.z = -99; }
   p.x = Math.sin(ang) * D; p.z = s * F.HL - s * Math.cos(ang) * D - s * 3; p.h = s > 0 ? 0 : Math.PI; m.ball.reset(p.x, p.z); m.owner = p; m.last = p; p.prot = 9;
   const g = m.gkOf(1 - team); g.x = 0; g.z = s * (F.HL - 2); m.setCtrl(team === m.user ? p : null);

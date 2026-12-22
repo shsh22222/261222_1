@@ -15,7 +15,7 @@ export function createClub({ name, short, kit, away, seed }) {
   autoPick(c); newSeason(c, r);
   return c;
 }
-export const myTeam = (c) => ({ id: 'me', name: c.name, short: c.short, home: c.kit, away: c.away, form: c.form, str: strength(c), div: c.div, region: 'jp', squad: c.order.map((id) => c.squad.find((p) => p.id === id)) });
+export const myTeam = (c) => ({ id: 'me', name: c.name, short: c.short, home: c.kit, away: c.away, form: c.form, style: c.style || 'all', str: strength(c), div: c.div, region: 'jp', squad: c.order.map((id) => c.squad.find((p) => p.id === id)) });
 export function strength(c) { const l = c.order.map((id) => c.squad.find((p) => p.id === id)).filter(Boolean); return l.length ? Math.round(l.reduce((a, p) => a + overall(p), 0) / l.length) : 0; }
 // 陣形の役割に合わせて先発を自動で選ぶ（order[0]=GK, 以降は陣形の並び）
 export function autoPick(c) {

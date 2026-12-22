@@ -238,7 +238,7 @@ export function shotValue(m, p) {
 }
 
 export function carrierAI(m, p, dt) {
-  const s = m.dir(p.team), lv = m.lv(p.team), r = m.rng;
+  const s = m.dir(p.team), lv = m.lv(p.team), r = m.rng, fx = m.fx[p.team];
   if (p.state !== 'run' && p.state !== 'trap') { p.dx = p.dz = 0; return; }
   if (p.pend) return;
   const no = m.nearestOpp(p.x, p.z, p.team, true), press = no.d;
@@ -248,14 +248,14 @@ export function carrierAI(m, p, dt) {
     const D = hyp(p.x, F.HL - p.z * s);
     // 必殺
     if (p.team !== m.user && m.user >= 0 && m.gauge[p.team] >= 1 && D < 25 && D > 9 && p.z * s > 8 && press > 1 && r.chance(0.3)) { m.startZone(p); return; }
-    const sv = shotValue(m, p) * r.range(0.8, 1.2) * (1 + (lv.bold || 0)); // bold: 打ちたがり
+    const sv = shotValue(m, p) * r.range(0.8, 1.2) * (1 + (lv.bold || 0) + fx.bold); // bold: 打ちたがり
     let bestV = 0.42 + 0.42 * clamp01((press - 0.9) / 3.2) + (p.z * s) * 0.004, act = 'drib', arg = null, kind = 'ground';
     // 前が空いていれば運ぶ
     let ahead = 9;
     for (const q of m.players) if (q.team !== p.team && !q.out && !q.gk) { const dx = q.x - p.x, dz = (q.z - p.z) * s; if (dz > -0.5 && Math.abs(dx) < 2.2 + dz * 0.25) ahead = Math.min(ahead, hyp(dx, dz)); }
-    bestV += clamp01((ahead - 2) / 7) * 0.28;
+    bestV += clamp01((ahead - 2) / 7) * 0.28 - fx.short;
     // 遠い・寄せられているときは無理に打たず、もう一歩運ぶか味方を使う。前が空いた決定力のある選手だけ、たまに遠くから狙う
-    const wait = D < 9 ? -0.12 : (D - 12) * 0.025 + (press < 1.6 ? 0.1 : 0), far = D > 17 && press > 2.4 && sv > 0.05 && r.chance(0.06 * clamp01((p.st.sht - 55) / 30));
+    const wait = D < 9 ? -0.12 : (D - 12) * 0.025 + (press < 1.6 ? 0.1 : 0), far = D > 17 && press > 2.4 && sv > 0.05 && r.chance(0.06 * fx.far * clamp01((p.st.sht - 55) / 30));
     if (far || (sv > 0.27 + r.range(0, 0.22) + wait && sv * 1.7 > bestV * 0.85)) {
       const g = m.gkOf(1 - p.team);
       let side = g.x > p.x * 0.3 + 0.2 ? -1 : g.x < p.x * 0.3 - 0.2 ? 1 : r.pick([-1, 1]);
@@ -274,7 +274,7 @@ export function carrierAI(m, p, dt) {
       const back = q.gk ? -0.45 : 0;
       let v = safe * (0.4 + 0.3 * open + adv) - (1 - safe) * 0.85 + back - Math.max(0, d - 20) * 0.02 + (1 - clamp01(press / 3)) * 0.2 * safe;
       // 走り込みへのスルーパス
-      if (q.run > 0.25 && (q.z - p.z) * s > 0 && d < 24) { const tz = lz + s * 6, sf = m.laneSafety(p.x, p.z, lx, tz, p.team); const vt = sf * (0.62 + adv + 0.2) - (1 - sf) * 0.4; if (vt > v) { v = vt; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'through'; } continue; } }
+      if (q.run > 0.25 && (q.z - p.z) * s > 0 && d < 24) { const tz = lz + s * 6, sf = m.laneSafety(p.x, p.z, lx, tz, p.team); const vt = sf * (0.62 + adv + 0.2 + fx.through) - (1 - sf) * 0.4; if (vt > v) { v = vt; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'through'; } continue; } }
       if (d > 16 && safe < 0.4 && open > 0.85) { const vl = 0.16 + open * 0.22 + adv * 0.42; if (vl > v) { v = vl; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'lob'; } continue; } }
       if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'ground'; }
     }
@@ -287,7 +287,7 @@ export function carrierAI(m, p, dt) {
     if (p.z * s < -F.HL + 14 && press < 1.6 && act === 'drib') { act = 'pass'; kind = 'lob'; arg = null; }
     if (act === 'pass') { const q = arg; p.pend = { t: 0.05, fn: () => { if (kind === 'lob' && q && m.cross !== false && Math.abs(p.x) > 9 && p.z * s > F.HL - 13) m.cross = true; m.pass(p, q ? 0 : -Math.sign(p.x) * 0.3, q ? 0 : s, kind, q); } }; return; }
     // かわす
-    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.1 + p.st.dri / 350)) { const a = Math.atan2(no.p.x - p.x, no.p.z - p.z) + (r.chance(0.5) ? 0.9 : -0.9); m.feint(p, Math.sin(a), Math.cos(a)); }
+    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.1 + p.st.dri / 350 + fx.feint)) { const a = Math.atan2(no.p.x - p.x, no.p.z - p.z) + (r.chance(0.5) ? 0.9 : -0.9); m.feint(p, Math.sin(a), Math.cos(a)); }
     steer(m, p, s);
   }
   const v = m.vmax(p) * (press < 3 || p.sprintT ? 1.15 : 1);

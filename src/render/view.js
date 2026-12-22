@@ -120,7 +120,7 @@ export class MatchView {
       const s = m.dir(S.team); rig.save(dt, S.kind === 'shot' ? { x: S.cross.x * 0.4 } : S.stage === 'fly' ? { x: S.ox || 0 } : ((S.ox = b.x), b), s, S.stage === 'fly' ? clamp01(S.ft / S.T) : 0);
       if (S.stage !== 'cut' || S.kind === 'shot') {
         const a = m.saveAim || { x: 0, y: 1 }; k.aim.visible = true; k.aim.position.set(a.x, a.y, s * (F.HL + 0.05)); k.aim.scale.setScalar(((S.gk && S.gk.r) || 0.9) / 0.3); k.aim.rotation.set(0, 0, 0); k.gloves.visible = true; k.aim.material.color.set('#ffffff');
-        if (S.stage === 'fly') { const u = S.ft / S.T, from = S.mark ?? [0.12, 0.25, 0.42, 0.58, 0.75][m.level]; if (u > from && u < 1) { const q = clamp01((u - from) / Math.max(0.05, 1 - from)), hot = S.gk && hyp(a.x - S.cross.x, (a.y - S.cross.y) * 0.9) < S.gk.r; k.hit.visible = true; k.hit.position.set(S.cross.x, S.cross.y, s * (F.HL + 0.06)); k.hitRing.scale.setScalar(0.28 + (1 - q) * 0.8); const c = hot ? '#5dff8a' : '#ffd23e'; k.hitRing.material.color.set(c); k.hitDot.material.color.set(c); } }
+        if (S.stage === 'fly') { const u = S.ft / S.T, from = S.mark ?? [0.12, 0.25, 0.42, 0.58, 0.7, 0.74, 0.78][m.level]; if (u > from && u < 1) { const q = clamp01((u - from) / Math.max(0.05, 1 - from)), hot = S.gk && hyp(a.x - S.cross.x, (a.y - S.cross.y) * 0.9) < S.gk.r; k.hit.visible = true; k.hit.position.set(S.cross.x, S.cross.y, s * (F.HL + 0.06)); k.hitRing.scale.setScalar(0.28 + (1 - q) * 0.8); const c = hot ? '#5dff8a' : '#ffd23e'; k.hitRing.material.color.set(c); k.hitDot.material.color.set(c); } }
       }
     } else if (this.mode === 'intro') {
       this.t += dt; const u = clamp01(this.t / 3.4), e = u * u * (3 - 2 * u);

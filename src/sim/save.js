@@ -9,9 +9,11 @@ export const SAVE = [
   { time: 1.2, r: 0.86, mark: 0.3, auto: 0.14 },
   { time: 1.12, r: 0.83, mark: 0.33, auto: 0.14 },
   { time: 1.04, r: 0.8, mark: 0.37, auto: 0.18 },
-  { time: 0.98, r: 0.76, mark: 0.4, auto: 0.15 },
+  { time: 0.98, r: 0.76, mark: 0.4, auto: 0.13 },
+  { time: 0.92, r: 0.73, mark: 0.43, auto: 0.1 },
+  { time: 0.86, r: 0.7, mark: 0.46, auto: 0.08 },
 ];
-const NEAR = [1.1, 0.62, 0.62, 0.62, 0.62]; // キーパーが必ず取る横幅
+const NEAR = [1.1, 0.62, 0.62, 0.62, 0.62, 0.58, 0.55]; // キーパーが必ず取る横幅
 const P = [];
 
 // ゴール線を越える場所と時刻
@@ -42,7 +44,7 @@ export function watchShot(m) {
 }
 
 function beginSave(m, c, s) {
-  const g = m.gkOf(m.user), L = SAVE[m.level], gs = clamp01((g.st.gk + m.mine) / 100), again = m.time - (m.saveEnd ?? -9) < 0.7;
+  const g = m.gkOf(m.user), L = SAVE[m.level], gs = clamp01((g.st.gk + m.mine + m.fx[g.team].gk) / 100), again = m.time - (m.saveEnd ?? -9) < 0.7;
   const shooter = m.last.team !== m.user ? m.last : m.shotBy || m.last;
   // 遠くからの球ほど見やすく、届きやすい
   const far = clamp01((hyp(shooter.x - c.x, shooter.z - s * F.HL) - 9) / 16);
@@ -51,7 +53,7 @@ function beginSave(m, c, s) {
   m.phase = 'special'; m.pt = 0; m.set = null; m.queue = null;
   g.x = clamp(g.x * 0.45, -1.3, 1.3); g.z = s * (F.HL - 0.55); g.vx = g.vz = g.dx = g.dz = 0; g.react = null; m.setState(g, 'run'); g.h = Math.atan2(m.ball.x - g.x, m.ball.z - g.z); g.face = null;
   const aim = (m.saveAim = again && m.saveAim ? { ...m.saveAim } : { x: g.x, y: 1.05 });
-  m.special = { kind: 'shot', mode: 'save', team: 1 - m.user, shooter, stage: 'cut', rt: again ? 1 : 0, ft: 0, T: Math.max(0.05, c.t), cross: { x: c.x, y: c.y }, block: 0.7, aim0: aim, slow: clamp(c.t / L.time, 0.03, 0.62), mark: L.mark * (1 - far * 0.6), gk: { user: true, r: lerp(0.84, 1.06, gs) * L.r * (1 + far * 0.3), auto } };
+  m.special = { kind: 'shot', mode: 'save', team: 1 - m.user, shooter, stage: 'cut', rt: again ? 1 : 0, ft: 0, T: Math.max(0.05, c.t), cross: { x: c.x, y: c.y }, block: 0.7, aim0: aim, slow: clamp(c.t / L.time, 0.03, 0.62), mark: L.mark * (1 - far * 0.6), gk: { user: true, r: lerp(0.84, 1.06, gs) * L.r * m.fx[g.team].hand * (1 + far * 0.3), auto } };
   m.ts = 0.03;
   for (const p of m.players) p.special = 0;
   if (!again) m.cut();

@@ -62,7 +62,19 @@ export const CLUBS = [
   C('mus', '無双アルティマ', '無双', 1, 88, '2-2-2', kit('band', '#16161a', '#e3e3e6', '#16161a', '#e3e3e6', '#ffffff'), kit('plain', '#e3e3e6', '#16161a', '#16161a')),
   C('hao', '覇道エンペラーズ', '覇道', 1, 91, '2-3-1', kit('sash', '#7d1025', '#e0b64c', '#7d1025', '#e0b64c', '#f3d98a'), kit('plain', '#e9e4d6', '#7d1025', '#e9e4d6')),
 ];
+// チームの持ち味。選ぶチームで遊び方が変わる（効き目は sim/style.js）
+export const STYLES = {
+  all: { name: '万能', play: 'くせがなく、何でもこなす。迷ったらこのチーム', foe: '弱点が少ない。正面からの勝負になる' },
+  speed: { name: '韋駄天', play: '足が速く、ばてにくい。スルーで裏へ走らせて置き去りにする', foe: '裏へ抜けるのが速い。前がかりは危ない' },
+  pass: { name: 'つなぎ', play: 'パスが正確で切られにくい。つなぐほど「一蹴」が早くたまる', foe: '回されると「一蹴」が来る。早めに寄せたい' },
+  cannon: { name: '大砲', play: 'シュートが重い。ほかのチームなら止められる20m前後からも狙える', foe: '遠くからでも打ってくる。止める準備を' },
+  dribble: { name: 'かわし屋', play: '体を寄せられても失わない。「かわす」で何人も抜いていく', foe: '飛び込むと抜かれる。待って奪う' },
+  zone: { name: '必殺', play: '「一蹴」がどんどんたまる。線を描く時間も長く、よく決まる', foe: '「一蹴」を何度も打ってくる。指で止める' },
+  wall: { name: '鉄壁', play: '奪う力とキーパーが強い。守って、奪って、1点で勝つ', foe: '引いて守る。崩すまで辛抱がいる' },
+};
+const STYLE_OF = { jpn: 'pass', bra: 'dribble', arg: 'zone', fra: 'speed', ger: 'all', ita: 'wall', esp: 'pass', eng: 'cannon', ned: 'cannon', por: 'dribble', bel: 'zone', cro: 'pass', mar: 'wall', kor: 'speed', usa: 'all', mex: 'dribble', iso: 'speed', tak: 'wall', nek: 'dribble', yuk: 'pass', kit: 'wall', tai: 'cannon', rai: 'speed', hos: 'zone', kir: 'dribble', kur: 'wall', sak: 'pass', kaz: 'speed', yun: 'all', oni: 'cannon', hyo: 'speed', sui: 'pass', kin: 'cannon', sou: 'wall', gur: 'zone', gin: 'dribble', shi: 'pass', sid: 'speed', dai: 'wall', tei: 'all', ten: 'speed', sir: 'zone', ryu: 'cannon', tsu: 'dribble', tor: 'cannon', mus: 'all', hao: 'zone' };
 export const ALL_TEAMS = [...NATIONS, ...CLUBS];
+for (const t of ALL_TEAMS) t.style = STYLE_OF[t.id];
 export const teamById = (id) => ALL_TEAMS.find((t) => t.id === id);
 
 const NAMES = {

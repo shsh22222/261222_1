@@ -1,7 +1,7 @@
 // 1試合の進行役。エンジン・3D・音・操作をつなぐ
 import { Match, F } from '../sim/match.js';
 import { MatchView } from '../render/view.js';
-import { pickKits, mainColor, luma, FORMATIONS, FORM_LABEL } from '../data/teams.js';
+import { pickKits, mainColor, luma, FORMATIONS, STYLES } from '../data/teams.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { audio } from '../audio/audio.js';
@@ -25,7 +25,7 @@ export class Play {
   async wake() { try { this.lock = await navigator.wakeLock?.request('screen'); } catch { /* 非対応 */ } }
 
   vs() {
-    const T = this.cfg.teams, side = (i) => { const k = this.kits[i], c = mainColor(k); return h('div', { class: 'vs' + i, style: { background: c, color: luma(c) > 0.55 ? '#17181c' : '#ffffff' } }, h('div', null, shirt(k, 118, T[i].players[6].num), h('h2', null, T[i].name), h('p', null, `${FORM_LABEL[T[i].form] || ''}　戦力 ${T[i].str}`))); };
+    const T = this.cfg.teams, side = (i) => { const k = this.kits[i], c = mainColor(k); return h('div', { class: 'vs' + i, style: { background: c, color: luma(c) > 0.55 ? '#17181c' : '#ffffff' } }, h('div', null, shirt(k, 118, T[i].players[6].num), h('h2', null, T[i].name), h('p', null, `${STYLES[T[i].style]?.name || ''}　戦力 ${T[i].str}`))); };
     this.vsEl = h('div', { class: 'vs' }, side(1), side(0), h('div', { class: 'vsm' }, h('small', null, this.cfg.label || ''), h('b', null, '対')), h('p', { class: 'vst' }, 'タップで開始')); this.hud.el.append(this.vsEl);
   }
   begin() { if (this.state !== 'intro') return; this.state = 'play'; this.busy = false; const e = this.vsEl; if (e) { e.classList.add('out'); setTimeout(() => e.remove(), 500); this.hud.wipe(0); } this.view.mode = 'play'; this.view.rig.cut(); this.m.start(); this.cfg.judge && this.say(this.cfg.judge.c.desc); this.cfg.tutorial?.init(this); }
