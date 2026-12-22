@@ -9,7 +9,7 @@ const STEPS = [
   { t: 'シュート', s: '「シュート」を押して力をため、離すと蹴る。倒した方向の隅へ飛ぶ。1点決めよう', n: 1 },
   { t: 'ボールを奪う', s: '相手に近づいて「プレス」を押し続ける。「タックル」で滑り込み。1回奪おう', n: 1 },
   { t: '必殺シュート「一蹴」', s: '光る「一蹴」を押すと時間が止まる。ボールからゴールへ線を描こう。曲げてもいい', n: 1 },
-  { t: 'ゴールを守る', s: '相手の決定機では、指でグローブを動かす。球が来る所に合わせて1本止めよう', n: 1 },
+  { t: 'ゴールを守る', s: 'シュートが枠に飛ぶと時間がゆるむ。指をすべらせ、グローブを黄色い輪に重ねよう', n: 1 },
 ];
 export class Tutorial {
   constructor(done) { this.i = -1; this.done = done; this.k = 0; this.w = 0; }
@@ -23,8 +23,8 @@ export class Tutorial {
   setup() {
     const m = this.m, i = this.i; this.shot = 0; this.redo = 0; this.lost = 0; m.special = null; m.ts = 1; m.set = null; m.kickoff(0); m.phase = 'play'; m.pt = 1; m.gauge[0] = 0; const d = m.players.filter((q) => q.team === 1 && !q.gk && !q.out), me = m.players[5];
     d.forEach((q, j) => { q.x = j ? 14 : -14; q.z = -26; }); const give = (p, x, z) => { p.x = x; p.z = z; p.vx = p.vz = 0; m.ball.reset(x, z); m.owner = p; m.last = p; if (p.team === 0) m.setCtrl(p); };
-    this.freeze = i < 2; if (i === 0) { give(me, 0, 12); this.mark(); } if (i === 1) give(me, 0, 8); if (i === 2) { give(me, 2, -19); d.forEach((q) => { q.z = 10; }); } if (i === 3) { give(d[0], 0, 0); d[0].prot = 0.8; me.x = 1; me.z = 8; m.setCtrl(me); } if (i === 4) { give(me, 3, -13); m.gauge[0] = 1; } if (i === 5) { m.penalty(1); }
-    m.cut(); this.p.view.mode = i === 5 ? 'save' : 'play'; this.p.view.rig.cut();
+    this.freeze = i < 2; if (i === 0) { give(me, 0, 12); this.mark(); } if (i === 1) give(me, 0, 8); if (i === 2) { give(me, 2, -19); d.forEach((q) => { q.z = 10; }); } if (i === 3) { give(d[0], 0, 0); d[0].prot = 0.8; me.x = 1; me.z = 8; m.setCtrl(me); } if (i === 4) { give(me, 3, -13); m.gauge[0] = 1; } if (i === 5) { const q = d[0]; m.players.forEach((o) => { if (o.team === 0 && !o.gk) o.z = -8; }); give(q, m.rng.range(-4, 4), 19); q.prot = 9; q.h = 0; me.x = 6; me.z = 8; m.setCtrl(me); this.kick = 1.1; }
+    m.cut(); this.p.view.mode = 'play'; this.p.view.rig.cut();
   }
   mark() { const s = [[-9, 4], [10, -6], [0, -18]][this.k] || [0, 0]; this.tx = s[0]; this.tz = s[1]; }
   hit() { this.k++; audio.play('star'); this.show(); if (this.k >= STEPS[this.i].n) { this.w = 1.3; this.p.hud.popup('できた！'); } }
@@ -35,7 +35,7 @@ export class Tutorial {
     if (i === 3 && (e.type === 'steal' || e.type === 'tackle' || e.type === 'intercept') && e.p.team === 0) this.hit();
     if (i === 4 && e.type === 'goal' && e.team === 0) this.hit();
     if (i === 4 && e.type === 'launch') this.shot = 0.001;
-    if (i === 5) { if (e.type === 'save' && e.p.team === 0) this.hit(); else if (e.type === 'goal' || e.type === 'miss' || e.type === 'post') this.redo = 1.6; }
+    if (i === 5) { if (e.type === 'save' && e.p.team === 0) this.hit(); else if (e.type === 'goal' || e.type === 'miss' || e.type === 'post' || e.type === 'block') this.redo = 1.6; }
     if (i === 2 && e.type === 'miss') this.redo = 1;
   }
   afterGoal() { if (this.w) { this.w = 0.01; } else this.setup(); this.redo = 0; return true; }
@@ -45,6 +45,8 @@ export class Tutorial {
     if (this.redo > 0 && (this.redo -= dt) <= 0) { this.setup(); return; }
     // 撃ったあと決まらなければ、同じ場面をもう一度
     if (this.shot && !m.special && (this.shot += dt) > 1.3) { this.setup(); return; }
+    if (this.i === 5 && this.kick > 0 && (this.kick -= dt) <= 0) { const q = m.owner; if (q?.team === 1) m.shoot(q, 0.4, 0, 0, { x: m.rng.pick([-1, 1]) * m.rng.range(1.2, 2.4), y: m.rng.range(0.5, 1.5) }); else this.setup(); }
+    if (this.i === 5 && !m.special && !this.redo && this.kick <= 0 && m.phase === 'play' && (this.idle = (this.idle || 0) + dt) > 2.5) { this.idle = 0; this.setup(); return; }
     m.gauge[1] = 0; if (this.i !== 4) m.gauge[0] = 0; else if (!m.special && m.phase === 'play') m.gauge[0] = 1;
     if (this.i === 0) { v.k.place(v.k.land, this.tx, this.tz); v.k.land.rotation.set(0, 0, 0); v.k.land.scale.setScalar(2 + Math.sin(performance.now() / 150) * 0.15); v.k.land.material.color.set('#ffd23e'); if (m.ctrl && hyp(m.ctrl.x - this.tx, m.ctrl.z - this.tz) < 2.2) { this.hit(); this.mark(); } }
     // ボールを失ったり外に出たらやり直し

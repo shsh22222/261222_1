@@ -59,10 +59,10 @@ export class MatchView {
       const j = n * SNAP_P; s.ready = i % 7 === 0 && Math.abs(Bf[j + 2] - s.z) < 32;
       c.apply(s, dt);
     }
-    const j = n * SNAP_P, far = hyp(A[j] - Bf[j], A[j + 2] - Bf[j + 2]) > 4, a = far ? 1 : al, b = this.b, oz = b.z;
+    const j = n * SNAP_P, far = hyp(A[j] - Bf[j], A[j + 2] - Bf[j + 2]) > 4, a = far ? 1 : al, b = this.b, oz = b.z, ox = b.x;
     b.x = lerp(A[j], Bf[j], a); b.y = lerp(A[j + 1], Bf[j + 1], a); b.z = lerp(A[j + 2], Bf[j + 2], a); b.f = Bf[j + 3];
     b.vz = dt > 0 && !far ? damp(b.vz, clamp((b.z - oz) / dt, -30, 30), 6, dt) : 0;
-    if (far) { this.trail.clear(); this.trailOpp.clear(); }
+    if (far || hyp(b.x - ox, b.z - oz) > 5) { this.trail.clear(); this.trailOpp.clear(); }
     this.ball.set(b.x, b.y, b.z, dt);
     const opp = b.f === 2 && this.m.special && !this.m.isUser(this.m.special.shooter) || (this.oppFire && b.f === 2);
     if (b.f === 2) this.oppFire = opp;
@@ -83,6 +83,7 @@ export class MatchView {
       case 'save': rig.kick(0.5); this.p.burst(b.x, b.y, b.z, ['#ffffff', '#d7e7f2'], 16, 5); break;
       case 'goal': this.st.setScore(this.m.score, 'ゴール!'); this.hero = null; this.clip = null; this.t = 0; this.mode = 'goal'; rig.kick(0.8); this.cheer = e.team; break;
       case 'kickoff': this.st.setScore(this.m.score); this.mode = 'play'; this.rig.cut(); this.clip = null; this.oppFire = false; break;
+      case 'incoming': if (this.mode !== 'save' || !e.again) { this.mode = 'save'; this.rig.cut(); } break;
       case 'aim': this.mode = e.mode === 'save' ? 'save' : 'draw'; break;
       case 'special': this.mode = e.mode === 'save' ? 'save' : 'draw'; this.rig.cut(); this.trail.clear(); break;
       case 'zone': this.mode = e.mode === 'save' ? 'save' : 'draw'; break;
@@ -101,7 +102,7 @@ export class MatchView {
     if (this.sl) { this.sl.t -= sdt; const s = this.s[this.sl.p.id]; if (this.sl.t > 0 && Math.random() < 0.6) this.p.grass(s.x, s.z, 2, VENUES[this.o.venue || 'day'].g1); else if (this.sl.t <= 0) this.sl = null; }
 
     // 必殺シュートやPKが終わったら、通常のカメラと操作に戻す
-    if (!S && (this.mode === 'draw' || this.mode === 'save') && (m.phase === 'play' || m.phase === 'set' || m.phase === 'out')) this.mode = 'play';
+    if (!S && (this.mode === 'draw' || this.mode === 'save') && (m.phase === 'play' || m.phase === 'set' || m.phase === 'out')) { if (this.mode === 'save') rig.cut(); this.mode = 'play'; }
     if (this.mode === 'goal') {
       this.t += dt;
       const h = m.cele?.hero, s = h && this.s[h.id];
@@ -115,10 +116,10 @@ export class MatchView {
       rig.draw(dt, S.shooter, S.stage === 'fly' ? { x: S.ox, z: S.oz } : ((S.ox = b.x), (S.oz = b.z), b), m.dir(S.team));
       if (this.draw && S.stage === 'aim') { const q = m.pathFor(this.draw); k.setPath(q.a, q.b, q.c, rig.cam, dt); k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(this.draw.x, this.draw.y, m.dir(S.team) * F.HL); k.aim.scale.setScalar(1.3 + Math.sin(this.time * 9) * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(Math.abs(this.draw.x) < F.GW && this.draw.y < F.GH ? '#ffffff' : '#ff5a3c'); }
     } else if (S && this.mode === 'save') {
-      const s = m.dir(S.team); rig.save(dt, S.stage === 'fly' ? { x: S.ox || 0 } : ((S.ox = b.x), b), s, S.stage === 'fly' ? clamp01(S.ft / S.T) : 0);
-      if (S.stage !== 'cut') {
+      const s = m.dir(S.team); rig.save(dt, S.kind === 'shot' ? { x: S.cross.x * 0.4 } : S.stage === 'fly' ? { x: S.ox || 0 } : ((S.ox = b.x), b), s, S.stage === 'fly' ? clamp01(S.ft / S.T) : 0);
+      if (S.stage !== 'cut' || S.kind === 'shot') {
         const a = m.saveAim || { x: 0, y: 1 }; k.aim.visible = true; k.aim.position.set(a.x, a.y, s * (F.HL + 0.05)); k.aim.scale.setScalar(((S.gk && S.gk.r) || 0.9) / 0.3); k.aim.rotation.set(0, 0, 0); k.gloves.visible = true; k.aim.material.color.set('#ffffff');
-        if (S.stage === 'fly') { const u = S.ft / S.T, from = [0.12, 0.25, 0.42, 0.58, 0.75][m.level]; if (u > from && u < 1) { k.place(k.land, S.cross.x, s * (F.HL + 0.02), S.cross.y); k.land.rotation.set(-Math.PI / 2, 0, 0); k.land.scale.setScalar(0.35 + (1 - u) * 1.6); k.land.material.color.set('#ffd23e'); k.land.material.depthTest = false; } }
+        if (S.stage === 'fly') { const u = S.ft / S.T, from = S.mark ?? [0.12, 0.25, 0.42, 0.58, 0.75][m.level]; if (u > from && u < 1) { const q = clamp01((u - from) / Math.max(0.05, 1 - from)), hot = S.gk && hyp(a.x - S.cross.x, (a.y - S.cross.y) * 0.9) < S.gk.r; k.hit.visible = true; k.hit.position.set(S.cross.x, S.cross.y, s * (F.HL + 0.06)); k.hitRing.scale.setScalar(0.28 + (1 - q) * 0.8); const c = hot ? '#5dff8a' : '#ffd23e'; k.hitRing.material.color.set(c); k.hitDot.material.color.set(c); } }
       }
     } else if (this.mode === 'intro') {
       this.t += dt; const u = clamp01(this.t / 3.4), e = u * u * (3 - 2 * u);
@@ -146,7 +147,7 @@ export class MatchView {
   finish(dt, sdt, b) { this.clearView(this.mode === 'goal' && this.t > 0.9 ? this.m.cele?.hero : this.mode === 'end' ? this.hero : null); if (this.mode === 'draw' && this.m.special) this.clearNear(this.m.special.shooter); this.p.update(this.mode === 'draw' || this.mode === 'save' ? Math.max(sdt, dt * 0.35) : dt); this.st.update(dt, { x: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.x : clamp(b.x, -20, 20), z: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.z : this.rig.look.z }); this.nearSide(); }
   // 手前のスタンドがカメラを遮るときは消す
   nearSide() { const p = this.rig.cam.position, s = this.st.sides; const near = p.z > F.HL + 5.5 && p.y < 34, far = p.z < -F.HL - 5.5; s.near.visible = !near; s.far.visible = !far; s.right.visible = !(p.x > F.HW + 6 && p.y < 34); s.left.visible = !(p.x < -F.HW - 6 && p.y < 34); for (const q of this.st.nearBoards) q.visible = !(p.z > F.HL + 4 && p.y < 6); }
-  keepCam(dt, b) { const s = this.m.goalInfo ? Math.sign(b.z) : -1; if (this.m.goalInfo.zone || this.m.goalInfo.kind === 'pk' || this.m.goalInfo.kind === 'fk') { this.rig.apply(dt, 1); } else this.playCam(dt, b, this.m); }
+  keepCam(dt, b) { const s = this.m.goalInfo ? Math.sign(b.z) : -1; if (this.m.goalInfo.late != null || this.m.goalInfo.zone || this.m.goalInfo.kind === 'pk' || this.m.goalInfo.kind === 'fk') { this.rig.apply(dt, 1); } else this.playCam(dt, b, this.m); }
   playCam(dt, b, m) { this.rig.zoom = damp(this.rig.zoom, Math.abs(b.z) > 20 ? 1.1 : 1, 1.4, dt); this.rig.play(dt, b, 0); }
   marks(dt, m, b) {
     const k = this.k, c = m.ctrl; if (m.user < 0) return;

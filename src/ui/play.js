@@ -14,7 +14,7 @@ export class Play {
   constructor(app, cfg) {
     this.app = app; this.cfg = cfg; this.demo = false; const d = app.data;
     this.kits = pickKits(cfg.teams[0], cfg.teams[1]);
-    this.m = new Match({ teams: cfg.teams, user: 0, level: cfg.level, halfSec: cfg.half, weather: cfg.venue === 'rain' || cfg.venue === 'snow' ? cfg.venue : null, ...cfg.match });
+    this.m = new Match({ teams: cfg.teams, user: 0, level: cfg.level, halfSec: cfg.half, weather: cfg.venue === 'rain' || cfg.venue === 'snow' ? cfg.venue : null, autoSave: d.set.save === 'auto' && !cfg.tutorial, ...cfg.match });
     this.view = new MatchView(app.R, this.m, { venue: cfg.venue, kits: this.kits, ball: d.use.ball, trail: d.use.trail, accent: '#ef4123' });
     this.hud = new Hud(this); this.input = new Input(this);
     this.paused = false; this.busy = true; this.state = 'intro'; this.t = 0; this.chain = 0; this.extra = {};
@@ -91,6 +91,7 @@ export class Play {
         case 'foul': H.popup(e.card === 'red' ? '一発退場' : e.card === 'yellow' ? 'イエローカード' : '反則', 'card ' + (e.card || '')); if (e.pk) this.say('ペナルティーキック！'); buzz(30); break;
         case 'off': this.say(`${e.p.name}が退場`); break;
         case 'zone': audio.play('zone'); H.cutin(e.p, mine, mine ? '一蹴' : '強襲'); setTimeout(() => H.clearBig(), 900); buzz(60); break;
+        case 'incoming': this.wasSave = true; if (!e.again) { H.hint('止めろ！', 1.6); audio.play('beat'); buzz(45); } break;
         case 'aim': this.wasSave = e.mode === 'save'; H.hint(e.mode === 'draw' ? 'ボールからゴールへ線を引け' : e.mode === 'save' ? '指でグローブを動かして止めろ' : '', e.k === 'zone' ? 5 : 8); if (m.special?.kind === 'so') H.pens(m.pens, m.special.team); break;
         case 'fire': H.hint(e.k && m.special?.mode === 'save' ? '来るぞ！' : ''); break;
         case 'launch': audio.play('launch'); buzz(50); break;
