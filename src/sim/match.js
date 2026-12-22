@@ -459,9 +459,10 @@ export class Match {
       return false;
     }
     const q = this.queue && this.isCtrl(p) && this.queue.t > this.time ? this.queue : null;
+    if (p.wall > this.time && b.y > 1.75) return false;
     // 空中戦
     if (b.y > 1.25) {
-      if (b.y > 2.55 || bd > 0.95 || p.headCd > 0) return false;
+      if (b.y > 2.55 || bd > 0.95 || p.headCd > 0 || (b.vy > 2 && sp > 14)) return false; // 蹴られた直後の上がる球は触れない
       if (b.y < 1.75 && !q && !this.wantHeader(p)) { if (bd < 0.6 && sp < 17) { this.control(p); return true; } return false; }
       if (!q && !this.wantHeader(p)) return false;
       p.headCd = 0.4;
@@ -921,8 +922,12 @@ export class Match {
     }
     if (S.type === 'fk' && !user) {
       // 相手の直接フリーキック
-      const side = this.rng.pick([-1, 1]);
-      this.shoot(p, 0.62, 0, 0, { x: side * (F.GW - 0.6), y: this.rng.range(1.3, 2.3), curl: -side * 3 * s, arc: 1.42 });
+      const side = this.rng.pick([-1, 1]), b = this.ball, gz = s * (F.HL + 0.35), tx = side * this.rng.range(1.6, 3.4), ty = this.rng.range(1.2, 2.7);
+      this.shoot(p, 0.6, 0, 0, { x: tx, y: ty });
+      const D = hyp(tx - b.x, gz - b.z), bend = this.rng.range(1.5, 3) * Math.sign(b.x || 1) * s;
+      b.reset(S.x, S.z);
+      b.path = { a: [b.x, b.y, b.z], b: [(b.x + tx) / 2 - ((gz - b.z) / D) * bend, ty / 2 + D * 0.15, (b.z + gz) / 2 + ((tx - b.x) / D) * bend], c: [tx, ty, gz], t: 0, T: D / 20 };
+      this.predTick = 0;
       return;
     }
     if (S.type === 'goalkick') {
@@ -1086,6 +1091,13 @@ export class Match {
       this.endSpecial(false);
     }
   }
+  // 描いた線に対応する3D軌道（予測線の表示と実際の球筋で同じ式を使う）
+  pathFor(o, tx = o.x, ty = Math.max(BR + 0.02, o.y)) {
+    const S = this.special, b = this.ball, s = this.dir(S.team), gz = s * (F.HL + 0.35), D = hyp(o.x - b.x, gz - b.z);
+    const ux = (o.x - b.x) / D, uz = (gz - b.z) / D, k = (o.bend || 0) * 2; // 横の膨らみは進行方向の右を正とする
+    const lift = o.lift ?? (S.kind === 'fk' ? 1.6 + D * 0.11 : 0.4 + D * 0.055);
+    return { a: [b.x, b.y, b.z], b: [(b.x + tx) / 2 - uz * k, Math.max(BR, (b.y + ty) / 2 + lift), (b.z + gz) / 2 + ux * k], c: [tx, ty, gz], ux, uz };
+  }
   launch() {
     const S = this.special, b = this.ball, s = this.dir(S.team), p = S.shooter, o = S.shot;
     const gz = s * (F.HL + 0.35), D = hyp(o.x - b.x, gz - b.z);
@@ -1093,10 +1105,8 @@ export class Match {
     const tx = o.x + this.rng.gauss() * e * 0.5, ty = Math.max(BR + 0.02, o.y + this.rng.gauss() * e * 0.35);
     const v = (S.kind === 'zone' ? 27 + sk * 7 : S.kind === 'fk' ? 21 + sk * 4 : 20 + sk * 4) * (o.speed || 1);
     const T = Math.max(0.3, (D * (1 + Math.min(0.25, Math.abs(o.bend || 0) * 0.02))) / v);
-    const ux = (o.x - b.x) / D, uz = (gz - b.z) / D; // 横の膨らみは進行方向の右を正とする
-    const bx = -uz * (o.bend || 0) * 2, bz = ux * (o.bend || 0) * 2;
-    const lift = o.lift ?? 0.4 + D * 0.055;
-    b.path = { a: [b.x, b.y, b.z], b: [(b.x + tx) / 2 + bx, Math.max(BR, (b.y + ty) / 2 + lift), (b.z + gz) / 2 + bz], c: [tx, ty, gz], t: 0, T };
+    const q = this.pathFor(o, tx, ty), ux = q.ux, uz = q.uz, bx = -uz * (o.bend || 0) * 2;
+    b.path = { a: q.a, b: q.b, c: q.c, t: 0, T };
     b.fire = S.kind === 'zone';
     S.stage = 'fly'; S.ft = 0; S.T = T; S.cross = { x: tx, y: ty };
     this.setLast(p); p.cd = 0.8; this.predTick = 0; this.owner = null;
