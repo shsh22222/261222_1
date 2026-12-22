@@ -33,7 +33,7 @@ export function keeperAI(m, g, dt) {
   if (m.phase === 'set' && m.set && m.set.taker === g) return;
 
   // 枠に飛んでくる球を察知
-  const toward = !m.owner && b.vz * -s > 7;
+  const toward = !m.owner && b.vz * -s > 7 && m.passTo !== g; // 味方の戻しには飛ばない
   if (toward) {
     const L = crossing(m, gz, -s); // ゴール線での到達点。前に出ていると、頭上を越えて枠に落ちる球を見誤るため
     if (L && Math.abs(L.x) < F.GW + 0.7 && L.y < F.GH + 0.5) {
@@ -114,9 +114,14 @@ export function keeperContact(m, ox, oy, oz) {
   const b = m.ball, S = m.special;
   for (let t = 0; t < 2; t++) {
     const g = m.gkOf(t);
+    const s = m.dir(t), gs = skill(m, g), sure = !S && g.sure && t === m.user;
+    // やさしい球は任されたキーパーが必ず取る（取りこぼしによる「触れない失点」を作らない）
+    if (sure) {
+      if (m.time > g.sure.until) g.sure = null;
+      else if ((g.z - b.z) * -s <= 0.1 && (g.z - oz) * -s > -1 && (-s * F.HL - b.z) * -s > -0.6) { const c = g.sure; g.sure = null; b.z = g.z + s * 0.2; b.y = Math.max(BR, b.y); g.x = lerp(g.x, b.x, 0.6); save(m, g, c.sp < 21 || Math.abs(c.dx) < 0.6, s, c.dx, 14); return true; }
+    }
     if (g.cd > 0 && !S) { continue; }
     if (S && (S.team === t)) continue;
-    const s = m.dir(t), gs = skill(m, g);
     // ユーザーの手で止める場面。球がゴール線を越える瞬間に決める。直前に一度でも輪に重なっていれば止まる
     if (S && S.gk && S.gk.user) {
       if (S.gk.checked) return false;
@@ -128,11 +133,6 @@ export function keeperContact(m, ox, oy, oz) {
       m.ev('savetry', { d: k, r: S.gk.r });
       if (k < S.gk.r && Math.abs(c.x) < F.GW + 0.2 && c.y < F.GH + 0.2) { b.x = c.x; b.y = c.y; b.z = -s * (F.HL - 0.25); save(m, g, k < S.gk.r * (m.level < 2 ? 0.55 : 0.42), s, c.x - g.x, 26); return true; }
       return false;
-    }
-    // やさしい球は任されたキーパーが必ず取る（取りこぼしによる「触れない失点」を作らない）
-    if (!S && g.sure && t === m.user) {
-      if (m.time > g.sure.until) g.sure = null;
-      else if ((g.z - b.z) * -s <= 0.1 && (g.z - oz) * -s > -1 && (-s * F.HL - b.z) * -s > -0.6) { const c = g.sure; g.sure = null; b.z = g.z + s * 0.2; b.y = Math.max(BR, b.y); g.x = lerp(g.x, b.x, 0.6); save(m, g, c.sp < 21 || Math.abs(c.dx) < 0.6, s, c.dx, 14); return true; }
     }
     // 相手キーパーの特別な場面。止めるかどうかは蹴った瞬間に決めてある
     if (S && S.gk && S.gk.ok != null) {
@@ -164,8 +164,8 @@ export function keeperContact(m, ox, oy, oz) {
     }
     if (!hit) continue;
     // 反応が間に合わない至近弾はすり抜けることもある
-    if (sp > 14 && !dive && m.time - m.shotAt < 0.5 && m.rng.chance(clamp01((sp - 14) / 40) * (1.1 - gs))) { g.cd = 0.4; continue; }
-    if (sp > 17 && m.last && m.last.team !== t && m.rng.chance((0.05 + (1 - gs) * 0.15) * clamp01((sp - 16) / 8) * (m.time - m.shotAt < 0.7 ? 1 : 0.3))) { g.cd = 0.4; b.vx *= 0.7; b.vz *= 0.7; m.predTick = 0; continue; } // 弾いたが入る
+    if (!sure && sp > 14 && !dive && m.time - m.shotAt < 0.5 && m.rng.chance(clamp01((sp - 14) / 40) * (1.1 - gs))) { g.cd = 0.4; continue; }
+    if (!sure && sp > 17 && m.last && m.last.team !== t && m.rng.chance((0.05 + (1 - gs) * 0.15) * clamp01((sp - 16) / 8) * (m.time - m.shotAt < 0.7 ? 1 : 0.3))) { g.cd = 0.4; b.vx *= 0.7; b.vz *= 0.7; m.predTick = 0; continue; } // 弾いたが入る
     save(m, g, m.rng.chance(clamp(1.32 - sp / 26 - off * 0.32 + gs * 0.25, 0.04, 1)), s, x - g.x, sp);
     return true;
   }

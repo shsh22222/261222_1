@@ -39,7 +39,7 @@ test('必殺シュート: 四隅は入りやすく正面は止められる', () 
   assert.ok(corner > 0.5 && curve >= corner - 0.05 && mid < 0.35);
 });
 test('守りの場面: 手が合えば止まる', () => {
-  const rate = (save) => { let sv = 0; for (let i = 0; i < 40; i++) { const m = make({ seed: 300 + i }); run(m, 1); m.penalty(1); const b = new Bot(m, { save }); const ev = run(m, 8, b, (m) => m.phase !== 'special'); if (has(ev, 'save')) sv++; } return sv / 40; };
+  const rate = (save) => { let sv = 0; for (let i = 0; i < 120; i++) { const m = make({ seed: 300 + i }); run(m, 1); m.penalty(1); const b = new Bot(m, { save }); const ev = run(m, 8, b, (m) => m.phase !== 'special'); if (has(ev, 'save')) sv++; } return sv / 120; };
   const good = rate(1), bad = rate(0); console.log('PKを止める割合 上手い', good, '下手', bad);
   assert.ok(good > 0.55 && bad < 0.45 && good > bad + 0.2);
 });
@@ -56,13 +56,13 @@ test('流れの中のシュートも、手が合えば必ず止まる', () => {
   let n = 0; for (let i = 0; i < 60; i++) { const { ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x + 0.4, y: S.cross.y }; }); if (has(ev, 'incoming')) { n++; assert.ok(has(ev, 'save') && !has(ev, 'goal'), `seed ${i}`); } } assert.ok(n > 25, `場面 ${n}`);
 });
 test('流れの中の失点には、必ず自分で止める機会がある', () => {
-  let goals = 0; for (let i = 0; i < 60; i++) { const { ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x > 0 ? -3 : 3, y: 1 }; }); if (has(ev, 'goal')) { goals++; assert.ok(has(ev, 'savetry')); } } assert.ok(goals > 20, `失点 ${goals}`);
+  let goals = 0; for (let i = 0; i < 90; i++) { const { ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x > 0 ? -3 : 3, y: 1 }; }); if (has(ev, 'goal')) { goals++; assert.ok(has(ev, 'savetry')); } } assert.ok(goals > 20, `失点 ${goals}`);
 });
 test('止める場面のあとも試合が続く', () => {
   for (let i = 0; i < 20; i++) { const { m, ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x + (i % 3) * 0.4, y: S.cross.y }; }); if (!has(ev, 'save')) continue; run(m, 3); assert.ok(!m.special || m.special.kind !== 'shot' || m.special.stage !== 'done'); assert.equal(m.ts, m.special ? m.ts : 1); }
 });
 test('任せたやさしい球を、キーパーが取りこぼさない', () => {
-  let n = 0; for (let i = 0; i < 40; i++) {
+  let n = 0; for (let i = 0; i < 80; i++) {
     const m = make({ seed: 700 + i, level: i % 5 }); run(m, 1); const q = m.players[8 + (i % 5)], g = m.gkOf(0); for (const p of m.players) if (p !== q && !p.gk) { p.x = -20; p.z = -20; }
     q.x = ((i % 7) - 3) * 1.5; q.z = F.HL - 8 - (i % 6) * 2; m.phase = 'play'; m.set = null; m.pt = 1; m.ball.reset(q.x, q.z); m.owner = q; m.last = q; g.x = q.x * 0.1; g.z = F.HL - 1; m.shoot(q, 0.3 + (i % 5) * 0.12, 0, 0, { x: g.x + ((i % 3) - 1) * 0.5, y: 0.4 + (i % 4) * 0.4 });
     const ev = run(m, 4, null, (m, ev) => has(ev, 'goal') || has(ev, 'save') || has(ev, 'miss')); if (has(ev, 'incoming')) continue; if (has(ev, 'save')) n++; assert.ok(!has(ev, 'goal'), `seed ${i}`);

@@ -157,7 +157,7 @@ export class MatchView {
       k.arrow.visible = true; k.arrow.position.set(s.x, 2.95 + Math.sin(this.time * 5) * 0.08, s.z); k.arrow.rotation.y = this.time * 2;
     }
     if (m.phase === 'play' && m.owner === c && c && !c.gk) {
-      this.pickT -= dt; if (this.pickT <= 0) { this.pickT = 0.09; this.pick = m.pickTarget(c, m.stick.x, m.stick.z, 'ground'); }
+      this.pickT -= dt; if (this.pickT <= 0) { this.pickT = 0.04; this.pick = m.nextTarget(); }
       if (this.pick && !this.pick.out) { const s = this.s[this.pick.id]; k.place(k.next, s.x, s.z); }
       const ch = m.charge(); if (ch > 0) { const s = m.dir(c.team); k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(m.shotAim(c, m.stick.x, m.stick.z), m.shotRise(Math.max(0.18, ch), F.HL - c.z * s), s * F.HL); k.aim.rotation.set(this.rig.side ? 0 : -0.5, this.rig.side ? Math.PI / 3 : 0, 0); k.aim.scale.setScalar(2); k.aim.material.color.set(ch > 0.88 ? '#ff5a3c' : '#ffffff'); }
     } else this.pick = null;

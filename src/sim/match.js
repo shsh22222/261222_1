@@ -18,7 +18,9 @@ export const LEVELS = [
   { name: '超一流', speed: 1.0, think: 0.2, err: 1.05, press: 0.9, react: 0, steal: 1, gauge: 0.9, keeper: 4, mine: 2 },
   { name: '伝説', speed: 1.04, think: 0.13, err: 0.8, press: 1.1, react: -0.03, steal: 1.2, gauge: 1.1, keeper: 8, mine: 0 },
 ];
-const EVEN = { name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
+// パスまわりの難しさ: lag=こちらのパスに反応するまでの秒, cut=通り道で足に当てる確率, reach=足の届く幅(m), calm=受けた直後に奪われない秒, grip=体を寄せてから奪いにかかるまでの秒
+[[0.55, 0.62, 0.56, 0.1, 0.7], [0.42, 0.78, 0.64, 0.14, 0.55], [0.34, 0.83, 0.7, 0.18, 0.42], [0.25, 0.9, 0.76, 0.22, 0.32], [0.18, 0.96, 0.82, 0.26, 0.25]].forEach(([lag, cut, reach, calm, grip], i) => Object.assign(LEVELS[i], { lag, cut, reach, calm, grip }));
+const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
 
 const SNAP_P = 12, SNAP_B = 4;
 
@@ -31,6 +33,8 @@ export class Match {
     this.user = o.user ?? 0; // 操作側チーム。-1 で自動対戦
     this.level = o.level ?? 1;
     this.mine = this.user >= 0 ? LEVELS[this.level].mine : 0; // 低難度では味方キーパーが少し上手い
+    const h = 1 - this.level / 4; // やさしいほど、味方は相手のパスをよく読む
+    this.ours = { ...EVEN, lag: lerp(0.32, 0.14, h), cut: lerp(0.7, 0.95, h), reach: lerp(0.7, 0.88, h), grip: 0.18 };
     this.halfSec = o.halfSec ?? 120;
     this.wet = o.weather === 'rain' ? 0.8 : o.weather === 'snow' ? 1.35 : 1;
     this.mental = [0, 0]; // -1 守備的 .. +1 攻撃的
@@ -53,7 +57,7 @@ export class Match {
     this.predTick = 0;
     this.tick = 0;
     this.acc = 0;
-    this.stick = { x: 0, z: 0, m: 0, touched: 0 };
+    this.stick = { x: 0, z: 0, m: 0, lx: 0, lz: 0, lt: -9 };
     this.held = {};
     this.queue = null; // 先行入力（ダイレクトプレー）
     this.ctrl = null;
@@ -88,7 +92,7 @@ export class Match {
 
   // ---- 共通ヘルパ ----
   dir(t) { return t === 0 ? -1 : 1; }
-  lv(t) { return this.user < 0 ? EVEN : t === this.user ? EVEN : LEVELS[this.level]; }
+  lv(t) { return this.user < 0 ? EVEN : t === this.user ? this.ours : LEVELS[this.level]; }
   mates(p) { return this.players.filter((q) => q.team === p.team && q !== p && !q.out); }
   opps(t) { return this.players.filter((q) => q.team !== t && !q.out); }
   gkOf(t) { return this.players[t * 7]; }
@@ -268,14 +272,14 @@ export class Match {
     if (p.gk) return;
     if (this.phase === 'set' && this.set && this.set.taker === p) return;
     const m = st.m;
-    // パスの受け手は、指を入れ直すまで自動でボールを迎えに行く
-    const receiving = !this.owner && this.passTo === p && st.touched < this.passAt;
+    // パスの受け手は、指を動かしていても必ずボールを迎えに行く
+    if (!this.owner && this.passTo === p && this.meet(p)) return;
     const foe = this.owner && this.owner.team !== p.team && !this.owner.gk ? this.owner : null;
     if (this.owner && this.owner.team === p.team) this.hadT = this.time;
     // 相手の持ち主へ向かって走れば、ボタンを押さなくてもプレスになる
     const fx = foe ? foe.x - p.x : 0, fz = foe ? foe.z - p.z : 0, fd = hyp(fx, fz), toward = foe && m > 0.5 && fd < 7 && fx * st.x + fz * st.z > fd * m * 0.6;
     const chaseHold = toward || (this.held.press && (!this.owner || this.owner.team !== p.team));
-    if (m > 0.12 && !receiving && !chaseHold) {
+    if (m > 0.12 && !chaseHold) {
       const v = this.vmax(p);
       const spr = m > 0.82 && p.en > 0.03;
       const k = spr ? 1.22 : lerp(0.35, 1, clamp01((m - 0.12) / 0.6));
@@ -292,6 +296,18 @@ export class Match {
     } else if (this.owner === p) { p.dx = p.dz = 0; p.sprint = false; }
     else if (chaseHold) { this.chase(p, 1); }
     // それ以外は thinkTeam が決めた自動の動きのまま
+  }
+  // 受け手の動き。ふだんは一番早く触れる所（thinkTeam が決めた動き）へ。球の進む向きへ倒していて敵が遠ければ、前へ流しながら受ける
+  meet(p) {
+    const it = interceptOf(this, p), st = this.stick, b = this.ball, sp = hyp(b.vx, b.vz) || 1, w = clamp01((st.x * b.vx + st.z * b.vz) / sp) * st.m;
+    if (it.t > 2.2 && st.m > 0.12) return false; // とても届かない球は、指のとおりに動く
+    if (w < 0.3 || b.y > 1) return true;
+    const t = it.t + 0.6 * w, i = Math.min(this.pred.length / 3 - 1, Math.round(t * 30)) * 3;
+    for (const q of this.players) if (q.team !== p.team && !q.out && interceptOf(this, q).t < t + 0.25) return true;
+    const x = this.pred[i], z = this.pred[i + 2]; if (!(Math.abs(x) < F.HW - 0.8 && Math.abs(z) < F.HL - 0.8)) return true;
+    const ex = x - p.x, ez = z - p.z, d = hyp(ex, ez) || 1, v = Math.min(this.vmax(p) * 1.2, d / Math.max(0.12, t - 0.05));
+    p.dx = (ex / d) * v; p.dz = (ez / d) * v; p.sprint = v > this.vmax(p) * 1.05;
+    return true;
   }
   // ボール（保持者）へ寄せる
   chase(p, aggr) {
@@ -449,10 +465,12 @@ export class Match {
   touch(ox, oy, oz, dt) {
     const b = this.ball;
     if (this.noTouch > 0) { this.noTouch -= dt; return false; }
-    const sp = hyp(b.vx, b.vz);
+    const sp = hyp(b.vx, b.vz), from = this.passFrom, age = this.time - this.passAt;
     let best = null, bd = 9;
     for (const p of this.players) {
       if (p.out || p.gk || p.cd > 0 || p.state === 'slide' || p.state === 'fall') continue;
+      // 蹴られてから反応するまでは、球の正面に体がある相手だけに当たる（横に密着していただけ、すれ違っただけでは奪えない）
+      if (from && p.team !== from.team && age < this.lv(p.team).lag) { const rx = p.x - ox, rz = p.z - oz; if (rx * b.vx + rz * b.vz < 0.3 * sp || Math.abs(rx * b.vz - rz * b.vx) > 0.38 * sp) continue; }
       const { d } = segDist(p.x, p.z, ox, oz, b.x, b.z);
       if (d < 1.15 && d < bd) { bd = d; best = p; }
     }
@@ -481,7 +499,9 @@ export class Match {
       return true;
     }
     if (q && bd < 1.05) { this.queue = null; this.firstTime(p, q); return true; }
-    if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : 0.68)) return false;
+    const lv = this.lv(p.team);
+    if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : lv.reach)) return false;
+    if (from && p.team !== from.team && age < lv.lag && !this.rng.chance(lv.cut)) { p.cd = 0.3; return false; } // 反応する前の足元は、抜けることもある（股抜き）
     // 速い球は、受ける準備がないと体に当たって弾む
     const expect = this.passTo === p || this.last?.team === p.team;
     if (sp > (expect ? 23 : 15.5)) {
@@ -491,7 +511,7 @@ export class Match {
       this.ev('block', { p });
       return true;
     }
-    if (!expect && sp > 8 && !this.rng.chance(0.62)) {
+    if (!expect && sp > 8 && !this.rng.chance(lv.cut)) {
       // 足先に当たってこぼれる
       if (this.rng.chance(0.5)) this.deflect(p, 0.45);
       p.cd = 0.3; return true;
@@ -515,8 +535,10 @@ export class Match {
     const b = this.ball, prev = this.last;
     this.owner = p; b.path = null; b.curl = 0;
     p.en = Math.min(p.enMax, p.en + 0.04);
+    p.prot = Math.max(p.prot, 0.1);
     if (prev && prev !== p) {
       if (prev.team === p.team && this.passFrom === prev) {
+        p.prot = Math.max(p.prot, this.lv(p.team).calm); // 通ったパスは、最初のひと触りを落ち着いてできる
         this.stats[p.team].passOk++; prev.s.po++;
         this.prevPass = prev;
         this.addGauge(p.team, 0.03);
@@ -525,7 +547,6 @@ export class Match {
     }
     this.passFrom = null; this.passTo = null;
     this.setLast(p);
-    p.prot = Math.max(p.prot, 0.22);
     if (hyp(b.vx, b.vz) > 6 || b.y > 0.6) this.setState(p, 'trap', 0.18);
     this.ev('trap', { p });
     p.think = Math.max(p.think, this.lv(p.team).think * 0.8 + 0.1);
@@ -545,25 +566,63 @@ export class Match {
     const L = hyp(x1 - x0, z1 - z0);
     for (const q of this.players) {
       if (q.team === team || q.out || q.stun > 0.4) continue;
-      const { d, t } = segDist(q.x, q.z, x0, z0, x1, z1);
+      // 球が横を通るころ、相手がどこにいるか
+      const k = clamp(((q.x - x0) * (x1 - x0) + (q.z - z0) * (z1 - z0)) / (L || 1) / v, 0, 0.3), { d, t } = segDist(q.x + q.vx * k, q.z + q.vz * k, x0, z0, x1, z1);
       if (t < 0.02) continue;
       const cover = 0.8 + Math.max(0, (t * L) / v - 0.3) * 6.2;
       safe = Math.min(safe, clamp01((d - cover + 0.9) / 2.4));
     }
     return safe;
   }
+  // 出す相手を選ぶ。向きが第一で、同じくらいの向きなら、開いていて道のある前の味方を優先する
   pickTarget(p, dx, dz, kind) {
     let best = null, bs = 1e9;
-    const s = this.dir(p.team);
+    const s = this.dir(p.team), th = kind === 'through';
     const has = hyp(dx, dz) > 0.15, a = has ? Math.atan2(dx, dz) : p.h;
     for (const m of this.players) {
       if (m.team !== p.team || m === p || m.out) continue;
-      const lx = m.x + m.vx * 0.45, lz = m.z + m.vz * 0.45 + (kind === 'through' ? s * 4 : 0);
-      const d = hyp(lx - p.x, lz - p.z), ad = Math.abs(wrapAngle(Math.atan2(lx - p.x, lz - p.z) - a));
+      const lx = m.x + m.vx * 0.45, lz = m.z + m.vz * 0.45, d = hyp(m.x - p.x, m.z - p.z), f = clamp((m.z - p.z) * s, -8, 10);
+      // 見えている位置と、走っていく先のどちらへ倒しても、その味方をねらったとみなす
+      const ad = Math.min(Math.abs(wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - a)), Math.abs(wrapAngle(Math.atan2(lx - p.x, lz + (th ? s * 4 : 0) - p.z) - a)));
       if (ad > (has ? 1.15 : 1.6) || d < 2) continue;
-      const safe = this.laneSafety(p.x, p.z, lx, lz, p.team);
-      const c = ad * (has ? 2.1 : 0.9) + Math.abs(d - 13) * 0.022 + (1 - safe) * (kind === 'lob' ? 0.1 : 0.45) + (m.gk ? 0.9 : 0) - (kind === 'through' ? ((lz - p.z) * s) * 0.02 : 0);
+      const safe = this.laneSafety(p.x, p.z, lx, lz, p.team), open = Math.min(7, this.nearestOpp(m.x, m.z, p.team).d);
+      const c = ad * ad * (has ? 3.9 : 0.6) + ad * 0.5 + (1 - safe) * (kind === 'lob' ? 0.1 : 0.4) + (7 - open) * 0.22 + Math.max(0, d - 18) * 0.05 + Math.max(0, 5 - d) * 0.5 + (m.gk ? 1.8 : 0) - f * (th ? 0.05 : 0.04) - (th && m.run > 0 ? 0.3 : 0);
       if (c < bs) { bs = c; best = m; }
+    }
+    return best;
+  }
+  // (x,z) へ初速 v0 で転がしたとき、相手が触れるより何秒早く受け手に届くか。相手の動きの見積もりは interceptOf と同じ
+  passMargin(p, m, x, z, v0) {
+    const b = this.ball, L = hyp(x - b.x, z - b.z) || 1, ux = (x - b.x) / L, uz = (z - b.z) / L, vm = this.vmax(m) * 1.15, mu = 2.6 * this.wet, kg = 0.32 * this.wet;
+    let v = v0, r = 0, worst = 9;
+    for (let i = 1; i <= 30; i++) {
+      v -= (mu + kg * v) * 0.08; if (v < 1.5) return { m: -1, t: 9 }; r += v * 0.08;
+      const t = i * 0.08, px = b.x + ux * r, pz = b.z + uz * r;
+      for (const q of this.players) if (q.team !== p.team && !q.out && q.stun <= 0) {
+        const qx = q.x - b.x, qz = q.z - b.z; if (r < 2 && qx * ux + qz * uz < 0) continue; // 蹴る瞬間に横や後ろにいる相手
+        const lv = this.lv(q.team), k = Math.min(t, lv.lag), d = hyp(q.x + q.vx * k - px, q.z + q.vz * k - pz); // 反応するまでは今の勢いのまま動く
+        worst = Math.min(worst, t < lv.lag ? (d < 0.45 ? -0.3 : 9) : (d - lv.reach) / (this.vmax(q) * 1.15) + 0.08 + lv.lag - t);
+      }
+      const ex = px - m.x, ez = pz - m.z, e = hyp(ex, ez) || 1, turn = 0.16 * (1 - (m.vx * ex + m.vz * ez) / e / vm); // 止まっている、逆へ走っている受け手は出足が遅れる
+      if (e - 0.6 <= vm * Math.max(0, t - 0.1 - turn)) return { m: worst, t };
+      if (Math.abs(px) > F.HW - 0.5 || Math.abs(pz) > F.HL - 0.5) return { m: -1, t: 9 };
+    }
+    return { m: -1, t: 9 };
+  }
+  // 出す場所と速さを決める。まず走っている先へ素直に出し、危ないときだけ、敵から遠い側へ少しずらすか強くする
+  aimPass(p, m, kind, dx, dz) {
+    const b = this.ball, s = this.dir(p.team), th = kind === 'through', C = [];
+    let x = m.x, z = m.z;
+    for (let i = 0; i < 3; i++) { const d = hyp(x - b.x, z - b.z), T = groundTime(d, groundSpeed(d, 8, this.wet), this.wet), lead = Math.min(0.95, T) * 0.85; x = m.x + m.vx * lead; z = m.z + m.vz * lead; }
+    const D = hyp(x - b.x, z - b.z) || 1, nx = -(z - b.z) / D, nz = (x - b.x) / D;
+    // ずらせる幅。相手チームは難しさ（正確さ）に応じて狭くなる
+    const k = this.isUser(p) ? 1 : clamp01(1.9 - this.lv(p.team).err * 0.9);
+    if (th) for (const run of [4, 6.5, 9, 12]) for (const lat of [0, -2.5, 2.5]) C.push([m.x + m.vx * 0.5 + lat + (hyp(dx, dz) > 0.2 ? dx * 1.5 : 0) - Math.sign(m.x) * 0.6, m.z + m.vz * 0.4 + s * run, 4.5, Math.abs(lat) * 0.02 - run * 0.035], [m.x + m.vx * 0.5 + lat, m.z + m.vz * 0.4 + s * run, 7, 0.05 + Math.abs(lat) * 0.02 - run * 0.035]);
+    else for (const va of k > 0.5 ? [7.5, 10.5] : [7.5]) for (const o of k > 0.1 ? [0, 0.7, -0.7, 1.4, -1.4] : [0]) for (const g of [1, 0.4]) C.push([lerp(m.x, x, g) + nx * o * k, lerp(m.z, z, g) + nz * o * k, va, Math.abs(o) * 0.05 + (va > 8 ? 0.05 : 0) + (1 - g) * 0.06]);
+    let best = null, bs = -99;
+    for (const [cx, cz, va, pen] of C) {
+      const tx = clamp(cx, -F.HW + 1.2, F.HW - 1.2), tz = clamp(cz, -F.HL + 1.5, F.HL - 1.5), v0 = groundSpeed(hyp(tx - b.x, tz - b.z), va, this.wet), r = this.passMargin(p, m, tx, tz, v0), sc = Math.min(r.m, 0.45) - pen - (th ? 0 : r.t * 0.05);
+      if (sc > bs) { bs = sc; best = { x: tx, z: tz, v: v0 }; }
     }
     return best;
   }
@@ -571,25 +630,20 @@ export class Match {
   pass(p, dx, dz, kind = 'ground', to = null, first = false) {
     const b = this.ball, s = this.dir(p.team), lv = this.lv(p.team);
     const m = to || this.pickTarget(p, dx, dz, kind);
-    let tx, tz;
-    if (m) {
+    let tx, tz, v0 = 0;
+    if (m && kind === 'lob') {
       // 走っている先へ出す
       tx = m.x; tz = m.z;
-      for (let i = 0; i < 3; i++) {
-        const d = hyp(tx - b.x, tz - b.z), T = kind === 'lob' ? 0.55 + d * 0.038 : groundTime(d, groundSpeed(d, kind === 'through' ? 5 : 8, this.wet), this.wet);
-        const lead = kind === 'through' ? Math.min(1.5, T) : Math.min(0.95, T) * 0.92;
-        tx = m.x + m.vx * lead; tz = m.z + m.vz * lead;
-        if (kind === 'through') { const run = 3.2 + d * 0.13; tz += s * run; tx += (hyp(dx, dz) > 0.2 ? dx * 2.2 : 0) - Math.sign(m.x) * 0.6; }
-      }
-    } else {
+      for (let i = 0; i < 3; i++) { const lead = Math.min(0.95, 0.55 + hyp(tx - b.x, tz - b.z) * 0.038) * 0.92; tx = m.x + m.vx * lead; tz = m.z + m.vz * lead; }
+    } else if (m) { const q = this.aimPass(p, m, kind, dx, dz); tx = q.x; tz = q.z; v0 = q.v; } else {
       const a = hyp(dx, dz) > 0.15 ? Math.atan2(dx, dz) : p.h, d = kind === 'ground' ? 13 : 20;
       tx = b.x + Math.sin(a) * d; tz = b.z + Math.cos(a) * d;
     }
     tx = clamp(tx, -F.HW + 1.2, F.HW - 1.2); tz = clamp(tz, -F.HL + 1.5, F.HL - 1.5);
     let ex = tx - b.x, ez = tz - b.z;
     const d = Math.max(1, hyp(ex, ez));
-    const user = this.isUser(p) && this.user >= 0;
-    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.7) * (first ? 1.35 : 1) * (user ? 0.7 : lv.err);
+    const user = this.isUser(p) && this.user >= 0, facing = Math.abs(wrapAngle(Math.atan2(ex, ez) - p.h));
+    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * (user ? 0.7 : lv.err); // 密着されたとき、体の向きと逆へ出すときは乱れる
     const c = Math.cos(err), sn = Math.sin(err);
     [ex, ez] = [ex * c - ez * sn, ex * sn + ez * c];
     if (kind === 'lob') {
@@ -597,7 +651,7 @@ export class Match {
       const v = loftVel(ex, ez, b.y, this.cross ? 1.9 : 0.5, T);
       this.release(p, v.vx, v.vy, v.vz, 0);
     } else {
-      const v = groundSpeed(d, kind === 'through' ? 5 : 8, this.wet) * (1 + this.rng.gauss() * 0.03 * lv.err);
+      const v = (v0 || groundSpeed(d, kind === 'through' ? 5 : 8, this.wet)) * (1 + this.rng.gauss() * 0.03 * lv.err);
       this.release(p, (ex / d) * v, d > 18 ? 1.4 : 0.2, (ez / d) * v, 0);
     }
     this.cross = false;
@@ -655,7 +709,7 @@ export class Match {
     this.passCredit(p);
     this.owner = p; this.setLast(p);
     if (q.k === 'shoot') this.shoot(p, clamp(q.power ?? 0.55, 0.3, 0.85), this.stick.x, this.stick.z, { first: true });
-    else this.pass(p, this.stick.x, this.stick.z, q.k === 'through' ? 'through' : 'ground', null, true);
+    else { const a = this.stick.m > 0.15 ? this.stick : q; this.pass(p, a.x, a.z, q.k === 'through' ? 'through' : 'ground', null, true); }
     this.ev('direct', { p, k: q.k, y: b.y });
     this.addGauge(p.team, 0.04);
   }
@@ -675,7 +729,8 @@ export class Match {
       const tx = this.isCtrl(p) && this.stick.m > 0.2 ? this.shotAim(p, this.stick.x, this.stick.z) : this.rng.pick([-1, 1]) * (F.GW - 0.8);
       this.shoot(p, 0.4, 0, 0, { x: tx + this.rng.gauss() * lerp(1.5, 0.7, p.st.sht / 100), y: this.rng.range(0.3, 2.5), mul: 0.68, first: true, curl: 0 });
     } else if (!own || (q && q.k !== 'shoot')) {
-      this.pass(p, this.isCtrl(p) ? this.stick.x : 0, this.isCtrl(p) ? this.stick.z : s, 'ground', null, true);
+      const a = this.isCtrl(p) ? this.aimDir() : { x: 0, z: s };
+      this.pass(p, a.x, a.z, 'ground', null, true);
     } else {
       const a = Math.atan2(this.rng.range(-0.9, 0.9) + Math.sign(p.x) * 0.5, s), v = this.rng.range(11, 15);
       this.release(p, Math.sin(a) * v, 5.5, Math.cos(a) * v);
@@ -693,11 +748,13 @@ export class Match {
     if (!o || o.gk || o.prot > 0 || o.feint > 0) return;
     for (const p of this.players) {
       if (p.team === o.team || p.out || p.gk || p.stun > 0 || p.state !== 'run' || p.tackleCd > 0) continue;
-      const d = hyp(p.x - b.x, p.z - b.z);
-      if (d > 0.92) continue;
+      const d = hyp(p.x - b.x, p.z - b.z), lv = this.lv(p.team);
+      // 触れる距離に入った瞬間には奪えない。体を寄せ続けるほど奪いやすくなるので、持つ側は気づいてから逃げられる
+      if (d > 0.92) { p.duel = Math.max(0, (p.duel || 0) - dt * 2); continue; }
+      p.duel = Math.min(1, (p.duel || 0) + dt / lv.grip);
       const press = this.isCtrl(p) ? (this.held.press ? 1.35 : 1) : p.presser ? 0.9 : 0.45;
       const back = Math.cos(p.h - o.h) > 0.55 ? 0.45 : 1; // 後ろからは奪いにくい
-      const rate = 2.1 * press * back * lerp(0.55, 1.5, clamp01(0.5 + (p.st.def - o.st.dri) / 90)) * (o.sprint ? 1.25 : 1) * this.lv(p.team).steal;
+      const rate = 2.1 * press * back * lerp(0.55, 1.5, clamp01(0.5 + (p.st.def - o.st.dri) / 90)) * (o.sprint ? 1.25 : 1) * lv.steal * p.duel * 1.35;
       if (this.rng.chance(rate * dt)) { this.steal(p, o); return; }
     }
   }
@@ -894,7 +951,7 @@ export class Match {
     const p = S.taker, s = this.dir(S.team), user = this.isUser(p);
     this.set = null; this.phase = 'play'; this.pt = 0; p.face = null;
     this.owner = p; this.setLast(p); p.state = 'run';
-    const dx = user ? this.stick.x : 0, dz = user ? this.stick.z : 0;
+    const { x: dx, z: dz } = user ? this.aimDir(this.time - 0.1) : { x: 0, z: 0 };
     if (S.type === 'throw') {
       const has = hyp(dx, dz) > 0.2;
       let best = null, bs = -99;
@@ -1142,7 +1199,7 @@ export class Match {
     // キーパー
     const g = this.gkOf(1 - p.team), gs = clamp01((g.st.gk + this.lv(g.team).keeper) / 100);
     if (S.mode === 'save') {
-      S.gk = { user: true, r: lerp(0.62, 1.02, gs) * [1.25, 1.1, 1, 0.94, 0.88][this.level] };
+      S.gk = { user: true, r: lerp(0.62, 1.02, gs) * [1.2, 1, 0.88, 0.82, 0.77][this.level] * (S.kind === 'zone' ? 1 : 0.88) };
     } else {
       // 止められるかは、狙った所の難しさ・距離・曲がり・キーパーの力で決める。近くて隅ほど入り、遠くて甘いほど止まる
       const r = this.rng, bend = clamp01(Math.abs(o.bend || 0) / 1.8), pen = S.kind === 'pk' || S.kind === 'so', sd = Math.sign(tx) || 1;
@@ -1213,9 +1270,13 @@ export class Match {
   // ---- ユーザー操作 ----
   setStick(x, z) {
     const m = Math.min(1, hyp(x, z)), st = this.stick;
-    if (st.m < 0.2 && m >= 0.2) st.touched = this.time;
     st.m = m; if (m > 0.02) { st.x = x / hyp(x, z); st.z = z / hyp(x, z); } else { st.x = st.z = 0; }
+    if (m > 0.2) { st.lx = st.x; st.lz = st.z; st.lt = this.time; }
   }
+  // パスの向き。親指はボタンとほぼ同時に離れるので、直前（押し始めからは0.3秒前まで）に倒していた向きも使う
+  aimDir(t0 = this.time) { const st = this.stick; return st.m > 0.15 ? { x: st.x, z: st.z } : st.lt >= t0 - 0.3 ? { x: st.lx, z: st.lz } : { x: 0, z: 0 }; }
+  // 今パスを出したら誰に渡るか（足元の輪の表示と、実際のパスの両方で使う）
+  nextTarget(k) { const h = this.held, a = this.aimDir(h.through || h.pass || this.time); k ||= h.through ? 'through' : h.pass && this.time - h.pass > 0.32 ? 'lob' : 'ground'; return this.owner ? this.pickTarget(this.owner, a.x, a.z, k) : null; }
   // 攻撃側か（ボタン表示の切り替えに使う）
   get attacking() {
     const u = this.user;
@@ -1247,12 +1308,11 @@ export class Match {
     if (this.owner === p) {
       if (p.pend) return;
       if (a === 'shoot') p.pend = { t: 0.07, fn: () => this.shoot(p, Math.max(0.18, power), this.stick.x, this.stick.z) };
-      else if (a === 'pass') p.pend = { t: 0.03, fn: () => this.pass(p, this.stick.x, this.stick.z, hold > 0.32 ? 'lob' : 'ground') };
-      else if (a === 'through') p.pend = { t: 0.03, fn: () => this.pass(p, this.stick.x, this.stick.z, 'through') };
+      else if (a === 'pass' || a === 'through') { const k = a === 'through' ? a : hold > 0.32 ? 'lob' : 'ground', d = this.aimDir(t0), to = this.pickTarget(p, d.x, d.z, k); p.pend = { t: 0.03, fn: () => this.pass(p, d.x, d.z, k, to) }; } // 向きと相手は離した瞬間に決める
       return;
     }
     // ボールが来る前に押しておくとダイレクト
-    if (!this.owner && (a === 'shoot' || a === 'pass' || a === 'through') && this.passTo === p) this.queue = { k: a, power, t: this.time + 1.1 };
+    if (!this.owner && (a === 'shoot' || a === 'pass' || a === 'through') && this.passTo === p) { const d = this.aimDir(t0); this.queue = { k: a, power, t: this.time + 1.1, x: d.x, z: d.z }; }
   }
   charge() { const t = this.held.shoot; return t && this.owner && this.ctrl === this.owner && this.phase === 'play' ? clamp((this.time - t) / 0.75, 0, 1) : 0; }
 

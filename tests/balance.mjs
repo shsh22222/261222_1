@@ -37,24 +37,26 @@ function shots(level, n) {
   }
 }
 // 相手が普通に守る中でのパス。人が選びそうな「開いている味方」へ、向きに誤差をつけて出す
-// flick: ボタンを離すのと同時に、スティックの指も離す
-export function passTrial({ level = 1, seed = 1, kind = 'pass', err = 0.15, warm = 3, flick = false }) {
+// flick: ボタンを離すのと同時に、スティックの指も離す  again: 出したあと指を離し、すぐ前（相手ゴール）へ倒し直す
+export function passTrial({ level = 1, seed = 1, kind = 'pass', err = 0.15, warm = 3, flick = false, again = false }) {
   const m = newMatch({ level, seed, noClock: true }), bot = new Bot(m, { skill: 0.6 }), r = m.rng; let t = 0;
   // 少し試合を進めて自然な配置を作り、自分が持った瞬間を待つ
   while (t < 40) { bot.step(1 / 60); m.advance(1 / 60); m.events.length = 0; t += 1 / 60; if (m.phase === 'goal' && m.pt > 1) m.afterGoal(); if (t > warm && m.phase === 'play' && m.owner && m.owner === m.ctrl && !m.owner.gk && m.owner.state === 'run' && !m.special && m.owner.z * m.dir(0) > -24) break; }
   const p = m.owner; if (!p || p.team !== 0) return null; const s = m.dir(0); m.gauge[0] = 0;
   const c = m.mates(p).filter((q) => !q.gk).map((q) => { const d = hyp(q.x - p.x, q.z - p.z); return { q, d, o: m.nearestOpp(q.x, q.z, 0).d }; }).filter((a) => a.d > 4 && a.d < 24 && a.o > 1.6).sort((a, b) => (b.o * 0.3 + (b.q.z - p.z) * s * 0.05 - b.d * 0.03) - (a.o * 0.3 + (a.q.z - p.z) * s * 0.05 - a.d * 0.03));
-  if (!c.length) return null; const T = c[0], press = m.nearestOpp(p.x, p.z, 0).d, safe = m.laneSafety(p.x, p.z, T.q.x, T.q.z, 0); m.events.length = 0; if (bot.pressing) { m.releaseBtn(bot.pressing.a); }
+  if (!c.length) return null; const T = c[0], press = m.nearestOpp(p.x, p.z, 0).d, safe = m.laneSafety(p.x, p.z, T.q.x, T.q.z, 0); m.events.length = 0; m.held = {}; // ボットが押しかけたボタンは取り消す（離すと、その分のシュートやパスまで出てしまう）
   const a = Math.atan2(T.q.x - p.x, T.q.z - p.z) + r.gauss() * err; m.setStick(Math.sin(a), Math.cos(a)); m.press(kind); let rel = false, got = null, to = null; t = 0; const hold = 0.06;
-  while (t < 4 && !got) { t += 1 / 60; if (!rel && t > hold) { m.releaseBtn(kind); rel = true; if (flick) m.setStick(0, 0); } m.advance(1 / 60); if (m.passTo && !to && m.passFrom === p) to = m.passTo; for (const e of m.events.splice(0)) { if (e.type === 'passok') got = 'ok'; else if (e.type === 'intercept') got = 'cut'; else if (e.type === 'out') got = 'out'; else if (e.type === 'steal' || e.type === 'tackle') got = 'steal'; else if (e.type === 'foul') got = 'foul'; } if (rel && m.owner && m.owner !== p && !got) got = m.owner.team === 0 ? 'ok' : 'cut'; if (rel && m.owner === p && t > 1.5) got = 'self'; }
-  return { got: got || 'none', right: to === T.q, d: T.d, press, safe, o: T.o };
+  while (t < 4 && !got) { t += 1 / 60; if (!rel && t > hold) { m.releaseBtn(kind); rel = true; if (flick) m.setStick(0, 0); } if (again && t > 0.2) m.setStick(0, t < 0.3 ? 0 : s); m.advance(1 / 60); if (m.passTo && !to && m.passFrom === p) to = m.passTo; for (const e of m.events.splice(0)) { if (e.type === 'passok') got = 'ok'; else if (e.type === 'intercept') got = 'cut'; else if (e.type === 'out') got = 'out'; else if (e.type === 'steal' || e.type === 'tackle') got = 'steal'; else if (e.type === 'foul') got = 'foul'; } if (rel && m.owner && m.owner !== p && !got) got = m.owner.team === 0 ? 'ok' : 'cut'; if (rel && m.owner === p && t > 1.5) got = 'self'; }
+  // 受けたあと1.2秒持っていられたか
+  let keep = got === 'ok'; if (keep) for (let k = 0; k < 72; k++) { m.advance(1 / 60); for (const e of m.events.splice(0)) if (['steal', 'tackle', 'intercept'].includes(e.type) && e.p.team === 1) keep = false; }
+  return { got: got || 'none', keep, right: to === T.q, d: T.d, press, safe, o: T.o };
 }
 function passes(level, n) {
   console.log(`■ パスのつながり（難易度${level}）`);
-  for (const [kind, err, flick] of [['pass', 0.1, false], ['pass', 0.35, false], ['pass', 0.1, true], ['through', 0.1, false]]) {
-    const c = {}, by = {}; let k = 0, right = 0;
-    for (let i = 0; i < n; i++) { const r = passTrial({ level, seed: i * 7 + 3, kind, err, flick, warm: 2 + (i % 9) }); if (!r || r.got === 'foul') continue; k++; c[r.got] = (c[r.got] || 0) + 1; right += r.right; const b = r.d < 9 ? '近' : r.d < 15 ? '中' : '遠'; (by[b] ||= [0, 0])[1]++; if (r.got === 'ok') by[b][0]++; const b2 = r.safe > 0.6 ? '道あり' : '道なし'; (by[b2] ||= [0, 0])[1]++; if (r.got === 'ok') by[b2][0]++; }
-    console.log(kind === 'pass' ? 'パス　' : 'スルー', `向きの誤差${err}${flick ? '・同時に指を離す' : ''}`, '成功', pct(c.ok || 0, k), 'ねらった相手へ', pct(right, k), JSON.stringify(c), Object.entries(by).map(([a, b]) => a + pct(...b)).join(' '));
+  for (const [kind, err, flick, again] of [['pass', 0.1], ['pass', 0.35], ['pass', 0.1, true], ['pass', 0.1, false, true], ['through', 0.1]]) {
+    const c = {}, by = {}; let k = 0, right = 0, keep = 0;
+    for (let i = 0; i < n; i++) { const r = passTrial({ level, seed: i * 7 + 3, kind, err, flick, again, warm: 2 + (i % 9) }); if (!r || r.got === 'foul') continue; k++; c[r.got] = (c[r.got] || 0) + 1; right += r.right; keep += r.keep; const b = r.d < 9 ? '近' : r.d < 15 ? '中' : '遠'; (by[b] ||= [0, 0])[1]++; if (r.got === 'ok') by[b][0]++; const b2 = r.safe > 0.6 ? '道あり' : '道なし'; (by[b2] ||= [0, 0])[1]++; if (r.got === 'ok') by[b2][0]++; }
+    console.log(kind === 'pass' ? 'パス　' : 'スルー', `向きの誤差${err}${flick ? '・同時に指を離す' : again ? '・出したあと前へ倒し直す' : ''}`, '成功', pct(c.ok || 0, k), 'ねらった相手へ', pct(right, k), '1.2秒後も保持', pct(keep, k), JSON.stringify(c), Object.entries(by).map(([a, b]) => a + pct(...b)).join(' '));
   }
 }
 // 自分の手で止める場面。グローブのずれごとの阻止率
