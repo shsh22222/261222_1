@@ -45,11 +45,12 @@ export function passTrial({ level = 1, seed = 1, kind = 'pass', err = 0.15, warm
   const p = m.owner; if (!p || p.team !== 0) return null; const s = m.dir(0); m.gauge[0] = 0;
   const c = m.mates(p).filter((q) => !q.gk).map((q) => { const d = hyp(q.x - p.x, q.z - p.z); return { q, d, o: m.nearestOpp(q.x, q.z, 0).d }; }).filter((a) => a.d > 4 && a.d < 24 && a.o > 1.6).sort((a, b) => (b.o * 0.3 + (b.q.z - p.z) * s * 0.05 - b.d * 0.03) - (a.o * 0.3 + (a.q.z - p.z) * s * 0.05 - a.d * 0.03));
   if (!c.length) return null; const T = c[0], press = m.nearestOpp(p.x, p.z, 0).d, safe = m.laneSafety(p.x, p.z, T.q.x, T.q.z, 0); m.events.length = 0; m.held = {}; // ボットが押しかけたボタンは取り消す（離すと、その分のシュートやパスまで出てしまう）
-  const a = Math.atan2(T.q.x - p.x, T.q.z - p.z) + r.gauss() * err; m.setStick(Math.sin(a), Math.cos(a)); m.press(kind); let rel = false, got = null, to = null; t = 0; const hold = 0.06;
-  while (t < 4 && !got) { t += 1 / 60; if (!rel && t > hold) { m.releaseBtn(kind); rel = true; if (flick) m.setStick(0, 0); } if (again && t > 0.2) m.setStick(0, t < 0.3 ? 0 : s); m.advance(1 / 60); if (m.passTo && !to && m.passFrom === p) to = m.passTo; for (const e of m.events.splice(0)) { if (e.type === 'passok') got = 'ok'; else if (e.type === 'intercept') got = 'cut'; else if (e.type === 'out') got = 'out'; else if (e.type === 'steal' || e.type === 'tackle') got = 'steal'; else if (e.type === 'foul') got = 'foul'; } if (rel && m.owner && m.owner !== p && !got) got = m.owner.team === 0 ? 'ok' : 'cut'; if (rel && m.owner === p && t > 1.5) got = 'self'; }
+  const a = Math.atan2(T.q.x - p.x, T.q.z - p.z) + r.gauss() * err; m.setStick(Math.sin(a), Math.cos(a)); m.press(kind); let rel = false, got = null, to = null, off = 9; // off: 倒した向きと、実際に渡した相手の向きの差
+  t = 0; const hold = 0.06;
+  while (t < 4 && !got) { t += 1 / 60; if (!rel && t > hold) { m.releaseBtn(kind); rel = true; if (flick) m.setStick(0, 0); } if (again && t > 0.2) m.setStick(0, t < 0.3 ? 0 : s); m.advance(1 / 60); if (m.passTo && !to && m.passFrom === p) { to = m.passTo; const e = Math.atan2(to.x - p.x, to.z - p.z) - a; off = Math.abs(Math.atan2(Math.sin(e), Math.cos(e))); } for (const e of m.events.splice(0)) { if (e.type === 'passok') got = 'ok'; else if (e.type === 'intercept') got = 'cut'; else if (e.type === 'out') got = 'out'; else if (e.type === 'steal' || e.type === 'tackle') got = 'steal'; else if (e.type === 'foul') got = 'foul'; } if (rel && m.owner && m.owner !== p && !got) got = m.owner.team === 0 ? 'ok' : 'cut'; if (rel && m.owner === p && t > 1.5) got = 'self'; }
   // 受けたあと1.2秒持っていられたか
   let keep = got === 'ok'; if (keep) for (let k = 0; k < 72; k++) { m.advance(1 / 60); for (const e of m.events.splice(0)) if (['steal', 'tackle', 'intercept'].includes(e.type) && e.p.team === 1) keep = false; }
-  return { got: got || 'none', keep, right: to === T.q, d: T.d, press, safe, o: T.o };
+  return { got: got || 'none', keep, right: to === T.q || off < 0.25, /* ほぼ同じ向きに2人いたら、どちらでも狙いどおり */ d: T.d, press, safe, o: T.o };
 }
 function passes(level, n) {
   console.log(`■ パスのつながり（難易度${level}）`);

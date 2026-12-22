@@ -195,7 +195,7 @@ export function thinkTeam(m, t, dt) {
     let x = p.bx, z = p.bz, urgent = false;
     if (mk) {
       const q = mk[1], gx = goalX - q.x, gz = goalZ - q.z, gd = hyp(gx, gz) || 1;
-      const tight = q.z * s < -12 ? 1.1 : 2.2;
+      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1); // やさしい相手ほど、離れてついてくる
       const mx = q.x + (gx / gd) * tight + q.vx * 0.25 + (bx - q.x) * 0.06, mz = q.z + (gz / gd) * tight + q.vz * 0.25 + (bz - q.z) * 0.06;
       const w = clamp01(1.15 - hyp(q.x - p.bx, q.z - p.bz) / 13);
       x = lerp(x, mx, w); z = lerp(z, mz, w);
@@ -248,7 +248,7 @@ export function carrierAI(m, p, dt) {
     const D = hyp(p.x, F.HL - p.z * s);
     // 必殺
     if (p.team !== m.user && m.user >= 0 && m.gauge[p.team] >= 1 && D < 25 && D > 9 && p.z * s > 8 && press > 1 && r.chance(0.3)) { m.startZone(p); return; }
-    const sv = shotValue(m, p) * r.range(0.8, 1.2);
+    const sv = shotValue(m, p) * r.range(0.8, 1.2) * (1 + (lv.bold || 0)); // bold: 打ちたがり
     let bestV = 0.42 + 0.42 * clamp01((press - 0.9) / 3.2) + (p.z * s) * 0.004, act = 'drib', arg = null, kind = 'ground';
     // 前が空いていれば運ぶ
     let ahead = 9;

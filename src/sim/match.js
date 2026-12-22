@@ -14,11 +14,11 @@ export const DT = 1 / 60;
 // speed=足 think=判断の間隔 err=ぶれ press=寄せ react=キーパーの反応の遅れ steal=奪う力 gauge=一蹴のたまり方 keeper=相手GKの補正 mine=自分のGKの補正
 // lag=こちらのパスに反応するまでの秒 cut=通り道で足に当てる確率 reach=足の届く幅(m) calm=受けた直後に奪われない秒 grip=体を寄せてから奪いにかかるまでの秒
 export const LEVELS = [
-  { name: '入門', speed: 0.86, think: 0.46, err: 2.0, press: 0.3, react: 0.14, steal: 0.45, gauge: 0.2, keeper: -18, mine: 12, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7 },
-  { name: 'ふつう', speed: 0.94, think: 0.31, err: 1.3, press: 0.52, react: 0.1, steal: 0.62, gauge: 0.55, keeper: -13, mine: 7, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55 },
-  { name: '手ごわい', speed: 0.98, think: 0.24, err: 1.1, press: 0.74, react: 0.06, steal: 0.84, gauge: 0.75, keeper: -7, mine: 3, lag: 0.34, cut: 0.83, reach: 0.67, calm: 0.18, grip: 0.48 },
-  { name: '超一流', speed: 1.0, think: 0.19, err: 0.98, press: 0.9, react: 0.03, steal: 0.95, gauge: 0.85, keeper: -3, mine: 1, lag: 0.3, cut: 0.88, reach: 0.71, calm: 0.22, grip: 0.4 },
-  { name: '伝説', speed: 1.02, think: 0.14, err: 0.8, press: 1.05, react: 0, steal: 1.12, gauge: 0.95, keeper: 3, mine: 0, lag: 0.24, cut: 0.94, reach: 0.76, calm: 0.26, grip: 0.32 },
+  { name: '入門', aid: 1, speed: 0.86, think: 0.42, err: 1.7, press: 0.26, react: 0.18, steal: 0.4, gauge: 0.3, keeper: -28, mine: 10, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7, bold: 0.35, own: { lag: 0.26, cut: 0.8, reach: 0.76, press: 0.5, steal: 0.65 } },
+  { name: 'ふつう', aid: 0.8, speed: 0.96, think: 0.24, err: 0.95, press: 0.38, react: 0.15, steal: 0.5, gauge: 0.85, keeper: -24, mine: 0, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55, bold: 0.5, own: { lag: 0.34, cut: 0.65, reach: 0.68, press: 0.38, steal: 0.52 } },
+  { name: '手ごわい', aid: 0.55, speed: 0.98, think: 0.22, err: 1, press: 0.6, react: 0.1, steal: 0.7, gauge: 0.85, keeper: -14, mine: 0, lag: 0.36, cut: 0.82, reach: 0.67, calm: 0.18, grip: 0.5, bold: 0.3, own: { lag: 0.32, cut: 0.7, reach: 0.7, press: 0.55, steal: 0.7 } },
+  { name: '超一流', aid: 0.3, speed: 1.0, think: 0.19, err: 0.95, press: 0.8, react: 0.05, steal: 0.88, gauge: 0.85, keeper: -6, mine: 0, lag: 0.3, cut: 0.88, reach: 0.71, calm: 0.22, grip: 0.42, bold: 0.15, own: { lag: 0.29, cut: 0.74, reach: 0.73, press: 0.75, steal: 0.85 } },
+  { name: '伝説', aid: 0.1, speed: 1.02, think: 0.14, err: 0.8, press: 1.0, react: 0.02, steal: 1.05, gauge: 0.95, keeper: 1, mine: 0, lag: 0.25, cut: 0.93, reach: 0.75, calm: 0.26, grip: 0.34, bold: 0, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
 ];
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
 
@@ -32,9 +32,9 @@ export class Match {
     this.teams = o.teams;
     this.user = o.user ?? 0; // 操作側チーム。-1 で自動対戦
     this.level = o.level ?? 1;
+    this.aid = this.user >= 0 ? LEVELS[this.level].aid : 0; // 手助けの強さ。おおざっぱな向きや短い押し方でも、つながり、枠の隅へ飛ぶ
     this.mine = this.user >= 0 ? LEVELS[this.level].mine : 0; // 低難度では味方キーパーが少し上手い
-    const h = 1 - this.level / 4; // やさしいほど、味方は相手のパスをよく読む
-    this.ours = { ...EVEN, lag: lerp(0.32, 0.14, h), cut: lerp(0.7, 0.95, h), reach: lerp(0.7, 0.88, h), grip: 0.18 };
+    this.ours = { ...EVEN, grip: 0.18, ...LEVELS[this.level].own, ...(o.ours || {}) }; // 操作していない味方の守備。やさしい難度では任せきりにせず、攻め合いになるようにする
     this.halfSec = o.halfSec ?? 120;
     this.wet = o.weather === 'rain' ? 0.8 : o.weather === 'snow' ? 1.35 : 1;
     this.mental = [0, 0]; // -1 守備的 .. +1 攻撃的
@@ -106,7 +106,7 @@ export class Match {
   vmax(p) { return (5.6 + p.st.spd * 0.021) * this.lv(p.team).speed * (this.wet > 1 ? 0.95 : 1); }
   addGauge(t, v) {
     if (this.special || this.noGauge) return;
-    if (t !== this.user && this.user >= 0) v *= LEVELS[this.level].gauge;
+    if (this.user >= 0) v *= t === this.user ? 1 + this.aid * 0.5 : LEVELS[this.level].gauge; // やさしいほど必殺が早くたまる
     if (this.score[t] < this.score[1 - t]) v *= 1.25;
     const was = this.gauge[t];
     this.gauge[t] = clamp01(was + v);
@@ -472,7 +472,8 @@ export class Match {
       if (p.out || p.gk || p.cd > 0 || p.state === 'slide' || p.state === 'fall') continue;
       // 蹴られてから反応するまでは、球の正面に体がある相手だけに当たる（横に密着していただけ、すれ違っただけでは奪えない）
       if (from && p.team !== from.team && age < this.lv(p.team).lag) { const rx = p.x - ox, rz = p.z - oz; if (rx * b.vx + rz * b.vz < 0.3 * sp || Math.abs(rx * b.vz - rz * b.vx) > 0.38 * sp) continue; }
-      const { d } = segDist(p.x, p.z, ox, oz, b.x, b.z);
+      let { d } = segDist(p.x, p.z, ox, oz, b.x, b.z);
+      if (from && p.team !== from.team && this.isUser(from)) d += this.aid * 0.32; // 手助け: 足元の取り合いは受け手が優先
       if (d < 1.15 && d < bd) { bd = d; best = p; }
     }
     if (!best) return false;
@@ -500,9 +501,9 @@ export class Match {
       return true;
     }
     if (q && bd < 1.05) { this.queue = null; this.firstTime(p, q); return true; }
-    const lv = this.lv(p.team);
-    if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : lv.reach)) return false;
-    if (from && p.team !== from.team && age < lv.lag && !this.rng.chance(lv.cut)) { p.cd = 0.3; return false; } // 反応する前の足元は、抜けることもある（股抜き）
+    const lv = this.lv(p.team), ease = from && this.isUser(from) && p.team !== from.team ? 1 - this.aid * 0.32 : 1; // 手助け: 味方のパスは切られにくい
+    if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : lv.reach * (ease * 0.4 + 0.6))) return false;
+    if (from && p.team !== from.team && age < lv.lag && !this.rng.chance(lv.cut * ease)) { p.cd = 0.3; return false; } // 反応する前の足元は、抜けることもある（股抜き）
     // 速い球は、受ける準備がないと体に当たって弾む
     const expect = this.passTo === p || this.last?.team === p.team;
     if (sp > (expect ? 23 : 15.5)) {
@@ -510,12 +511,12 @@ export class Match {
       if (this.last && this.last.team === p.team && sp > 18) return false; // 味方のシュートは避ける
       // 相手のシュートに体で当たれるのは、ほぼ正面だけ。反応する前の至近距離では、横や股の間を抜けることも多い
       const shotAge = this.shotBy && this.last === this.shotBy ? this.time - this.shotAt : 9;
-      if (shotAge < 1.4 && (bd > 0.38 || !this.rng.chance(lv.cut * (shotAge < 0.25 ? 0.55 : 0.85)))) { p.cd = 0.3; return false; }
+      if (shotAge < 1.4 && (bd > 0.38 || !this.rng.chance(lv.cut * (shotAge < 0.25 ? 0.55 : 0.85) * (this.isUser(this.shotBy) ? 1 - this.aid * 0.45 : 1)))) { p.cd = 0.3; return false; }
       this.deflect(p, 0.35);
       this.ev('block', { p });
       return true;
     }
-    if (!expect && sp > 8 && !this.rng.chance(lv.cut)) {
+    if (!expect && sp > 8 && !this.rng.chance(lv.cut * ease)) {
       // 足先に当たってこぼれる
       if (this.rng.chance(0.5)) this.deflect(p, 0.45);
       p.cd = 0.3; return true;
@@ -542,7 +543,7 @@ export class Match {
     p.prot = Math.max(p.prot, 0.1);
     if (prev && prev !== p) {
       if (prev.team === p.team && this.passFrom === prev) {
-        p.prot = Math.max(p.prot, this.lv(p.team).calm); // 通ったパスは、最初のひと触りを落ち着いてできる
+        p.prot = Math.max(p.prot, this.lv(p.team).calm + (this.isUser(p) ? this.aid * 0.35 : 0)); // 通ったパスは、最初のひと触りを落ち着いてできる
         this.stats[p.team].passOk++; prev.s.po++;
         this.prevPass = prev;
         this.addGauge(p.team, 0.022);
@@ -579,21 +580,23 @@ export class Match {
     return safe;
   }
   // 出す相手を選ぶ。向きが第一で、同じくらいの向きなら、開いていて道のある前の味方を優先する
-  pickTarget(p, dx, dz, kind) {
+  pickTarget(p, dx, dz, kind, wide = 0) {
     let best = null, bs = 1e9;
     const s = this.dir(p.team), th = kind === 'through';
-    const has = hyp(dx, dz) > 0.15, a = has ? Math.atan2(dx, dz) : p.h;
+    const has = hyp(dx, dz) > 0.15, a = has ? Math.atan2(dx, dz) : p.h, aid = this.isUser(p) ? this.aid : 0;
     for (const m of this.players) {
       if (m.team !== p.team || m === p || m.out) continue;
       const lx = m.x + m.vx * 0.45, lz = m.z + m.vz * 0.45, d = hyp(m.x - p.x, m.z - p.z), f = clamp((m.z - p.z) * s, -8, 10);
       // 見えている位置と、走っていく先のどちらへ倒しても、その味方をねらったとみなす
       const ad = Math.min(Math.abs(wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - a)), Math.abs(wrapAngle(Math.atan2(lx - p.x, lz + (th ? s * 4 : 0) - p.z) - a)));
-      if (ad > (has ? 1.15 : 1.6) || d < 2) continue;
-      const safe = this.laneSafety(p.x, p.z, lx, lz, p.team), open = Math.min(7, this.nearestOpp(m.x, m.z, p.team).d);
-      const c = ad * ad * (has ? 3.9 : 0.6) + ad * 0.5 + (1 - safe) * (kind === 'lob' ? 0.1 : 0.4) + (7 - open) * 0.22 + Math.max(0, d - 18) * 0.05 + Math.max(0, 5 - d) * 0.5 + (m.gk ? 1.8 : 0) - f * (th ? 0.05 : 0.04) - (th && m.run > 0 ? 0.3 : 0);
+      if (ad > (wide || (has ? 1.15 + aid * 0.2 : 1.6)) || d < 2) continue;
+      let safe = this.laneSafety(p.x, p.z, lx, lz, p.team);
+      if (aid && kind !== 'lob') safe = lerp(safe, clamp01(this.passMargin(p, m, lx, lz, groundSpeed(d, th ? 5 : 8, this.wet)).m / 0.3 + 0.25), aid); // 本当に通るかまで見て選ぶ
+      const open = Math.min(7, this.nearestOpp(m.x, m.z, p.team).d);
+      const c = ad * ad * (has ? 3.9 - aid * 1.7 : 0.6) + ad * (0.5 + aid * 0.8) + (1 - safe) * (kind === 'lob' ? 0.1 : 0.4 + aid * 0.9) * (has ? clamp01((ad - 0.12) / 0.3) * 0.75 + 0.25 : 1) + (7 - open) * 0.22 + Math.max(0, d - 18) * 0.05 + Math.max(0, 5 - d) * 0.5 + (m.gk ? 1.8 : 0) - f * (th ? 0.05 : 0.04) - (th && m.run > 0 ? 0.3 : 0);
       if (c < bs) { bs = c; best = m; }
     }
-    return best;
+    return best || !aid || wide ? best : this.pickTarget(p, dx, dz, kind, 2.5); // 倒した先に誰もいなければ、近い向きの味方を探す
   }
   // (x,z) へ初速 v0 で転がしたとき、相手が触れるより何秒早く受け手に届くか。相手の動きの見積もりは interceptOf と同じ
   passMargin(p, m, x, z, v0) {
@@ -626,7 +629,7 @@ export class Match {
     let best = null, bs = -99;
     for (const [cx, cz, va, pen] of C) {
       const tx = clamp(cx, -F.HW + 1.2, F.HW - 1.2), tz = clamp(cz, -F.HL + 1.5, F.HL - 1.5), v0 = groundSpeed(hyp(tx - b.x, tz - b.z), va, this.wet), r = this.passMargin(p, m, tx, tz, v0), sc = Math.min(r.m, 0.45) - pen - (th ? 0 : r.t * 0.05);
-      if (sc > bs) { bs = sc; best = { x: tx, z: tz, v: v0 }; }
+      if (sc > bs) { bs = sc; best = { x: tx, z: tz, v: v0, m: r.m }; }
     }
     return best;
   }
@@ -634,12 +637,17 @@ export class Match {
   pass(p, dx, dz, kind = 'ground', to = null, first = false) {
     const b = this.ball, s = this.dir(p.team), lv = this.lv(p.team);
     const m = to || this.pickTarget(p, dx, dz, kind);
-    let tx, tz, v0 = 0;
+    let tx, tz, v0 = 0, q0 = null;
+    if (m && kind !== 'lob') {
+      q0 = this.aimPass(p, m, kind, dx, dz);
+      // 手助け: 地面の道が塞がれているときは、相手の頭を越して届ける
+      if (this.isUser(p) && this.aid > 0.3 && !first && q0.m < 0.04 && hyp(m.x - p.x, m.z - p.z) > 5 && this.nearestOpp(m.x, m.z, p.team).d > 2.8) kind = 'lob';
+    }
     if (m && kind === 'lob') {
       // 走っている先へ出す
       tx = m.x; tz = m.z;
       for (let i = 0; i < 3; i++) { const lead = Math.min(0.95, 0.55 + hyp(tx - b.x, tz - b.z) * 0.038) * 0.92; tx = m.x + m.vx * lead; tz = m.z + m.vz * lead; }
-    } else if (m) { const q = this.aimPass(p, m, kind, dx, dz); tx = q.x; tz = q.z; v0 = q.v; } else {
+    } else if (m) { tx = q0.x; tz = q0.z; v0 = q0.v; } else {
       const a = hyp(dx, dz) > 0.15 ? Math.atan2(dx, dz) : p.h, d = kind === 'ground' ? 13 : 20;
       tx = b.x + Math.sin(a) * d; tz = b.z + Math.cos(a) * d;
     }
@@ -647,7 +655,7 @@ export class Match {
     let ex = tx - b.x, ez = tz - b.z;
     const d = Math.max(1, hyp(ex, ez));
     const user = this.isUser(p) && this.user >= 0, facing = Math.abs(wrapAngle(Math.atan2(ex, ez) - p.h));
-    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * (user ? 0.7 : lv.err); // 密着されたとき、体の向きと逆へ出すときは乱れる
+    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * (user ? 0.7 - this.aid * 0.4 : lv.err); // 密着されたとき、体の向きと逆へ出すときは乱れる
     const c = Math.cos(err), sn = Math.sin(err);
     [ex, ez] = [ex * c - ez * sn, ex * sn + ez * c];
     if (kind === 'lob') {
@@ -677,7 +685,9 @@ export class Match {
     const r = clamp((g.z - b.z) / (gz - b.z || s), 0.35, 1), kx = clamp(b.x + (g.x - b.x) / r, -F.GW, F.GW);
     const x = at ? b.x + (ax * (gz - b.z)) / az : kx, off = x - kx;
     const side = Math.abs(off) > 0.3 ? Math.sign(off) : Math.abs(kx) > 0.15 ? -Math.sign(kx) : p.x > 0 ? -1 : 1;
-    return clamp(x + ((side * 0.56) / r) * (1 - clamp01(Math.abs(off) / 2)), -F.GW + 0.45, F.GW - 0.45);
+    const px = clamp(x + ((side * 0.56) / r) * (1 - clamp01(Math.abs(off) / 2)), -F.GW + 0.45, F.GW - 0.45), aid = this.isUser(p) ? this.aid : 0;
+    // 手助け: 倒した側の、キーパーから遠い隅へ寄せる
+    return lerp(px, (Math.abs(px - kx) > 0.05 ? Math.sign(px - kx) : side) * (F.GW - 0.62), aid * 0.75);
   }
   // 押した長さで決まる高さ。力みすぎ（赤い所）はバーの上へ浮きやすい
   shotRise(power, D) { return lerp(0.35, 2.0, smoothPow(power)) + clamp01((power - 0.88) / 0.12) * (0.3 + D * 0.02); }
@@ -685,11 +695,12 @@ export class Match {
     const s = this.dir(p.team), gz = s * F.HL, b = this.ball, lv = this.lv(p.team), user = this.isUser(p);
     let tx = o.x ?? this.shotAim(p, ax, az);
     const D = Math.max(1.5, hyp(tx - b.x, gz - b.z));
+    if (user) power = Math.max(power, clamp(0.34 + D * 0.02, 0.3, 0.74) * Math.min(1, this.aid * 1.25) * (1 - clamp01((D - 20) / 6) * 0.35)); // 手助け: チョン押しでも、距離に見合った強さで打つ
     let ty = o.y ?? this.shotRise(power, D);
     const v = (15.5 + power * 13 + p.st.sht * 0.055) * (o.mul || 1);
     const over = clamp01((power - 0.88) / 0.12); // 力みすぎ。大きくぶれる
     const facing = Math.abs(wrapAngle(Math.atan2(tx - b.x, gz - b.z) - p.h));
-    const sig = lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * 0.8) * (1 + Math.max(0, facing - 0.7) * 0.6) * (o.first ? 1.3 : 1) * (user ? 0.62 : Math.max(lv.err, lv.err ** 1.4)); // 易しい相手ほど枠を外す
+    const sig = lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * (user ? 0.8 - this.aid * 0.65 : 0.8)) * (1 + Math.max(0, facing - 0.7) * (user ? 0.6 - this.aid * 0.4 : 0.6)) * (o.first ? 1.3 : 1) * (user ? 0.66 - this.aid * 0.2 : Math.max(lv.err, lv.err ** 1.4)); // 易しい相手ほど枠を外す
     tx += (this.rng.gauss() * sig) / Math.max(0.4, Math.abs(gz - b.z) / D); ty = Math.max(BR, ty + this.rng.gauss() * sig * 0.38);
     const T = flightTime(D, Math.max(v, D * 0.35)) * (o.arc || 1), curl = o.curl ?? clamp((tx - b.x) * -0.12, -1.6, 1.6) * (0.4 + p.st.sht / 160);
     // カーブで流れる分を先に引いておく

@@ -7,7 +7,7 @@ import { finishSave } from './save.js';
 const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez); if (d < 0.08) { g.dx = g.dz = 0; return; } const v = Math.min(m.vmax(g) * k, d * 7); g.dx = (ex / d) * v; g.dz = (ez / d) * v; };
 
 // 遠くから打たれたか 0..1。遠い球は見る時間があるので、やさしい相手のキーパーでも落ち着いて止める
-const far = (m) => (m.time - m.shotAt < 2.5 ? clamp01(((m.shotD || 0) - 13) / 9) : 0);
+const far = (m) => (m.time - m.shotAt < 2.5 ? clamp01(((m.shotD || 0) - 15.5) / 8) : 0);
 // 難易度を含めた、このキーパーの腕前 0..1
 const skill = (m, g) => clamp01((g.st.gk + lerp(g.team === m.user ? m.mine : m.lv(g.team).keeper, 6, far(m))) / 100);
 // 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）

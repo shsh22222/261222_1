@@ -6,12 +6,12 @@ import { F, BR } from './ball.js';
 // 難しさごと: time=球が届くまでの実時間 r=グローブの大きさ mark=着弾点が見え始める時点(飛行の割合) auto=何もしないときに止める率
 export const SAVE = [
   { time: 1.5, r: 1.1, mark: 0.12, auto: 0.36 },
-  { time: 1.24, r: 0.94, mark: 0.28, auto: 0.27 },
-  { time: 1.12, r: 0.86, mark: 0.33, auto: 0.22 },
+  { time: 1.2, r: 0.86, mark: 0.3, auto: 0.14 },
+  { time: 1.12, r: 0.83, mark: 0.33, auto: 0.14 },
   { time: 1.04, r: 0.8, mark: 0.37, auto: 0.18 },
   { time: 0.98, r: 0.76, mark: 0.4, auto: 0.15 },
 ];
-const NEAR = [1.1, 0.85, 0.8, 0.75, 0.7]; // キーパーが必ず取る横幅
+const NEAR = [1.1, 0.62, 0.62, 0.62, 0.62]; // キーパーが必ず取る横幅
 const P = [];
 
 // ゴール線を越える場所と時刻
