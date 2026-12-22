@@ -49,7 +49,13 @@ export function keeperAI(m, g, dt) {
 
   const own = m.owner, inBox = (x, z) => Math.abs(x) < F.BOXW && z * -s > F.HL - F.BOXL;
   // こぼれ球に飛び出す
-  if (!own && m.phase === 'play') {
+  // 浮いたクロスには、近くに落ちるときだけ、ときどき飛び出す
+  let stay = false;
+  if (!own && m.passKind === 'cross' && m.last && m.last.team !== g.team && m.passFrom && b.y > 0.9) {
+    if (g.crossAt !== m.passAt) { g.crossAt = m.passAt; g.crossGo = m.rng.chance(0.22 + gs * 0.38); }
+    const it = interceptOf(m, g); stay = !g.crossGo || Math.abs(it.x) > 4.2 || (it.z - gz) * s > 4.4;
+  }
+  if (!own && !stay && m.phase === 'play') {
     const it = interceptOf(m, g);
     if (inBox(it.x, it.z)) {
       let opp = 9; for (const q of m.players) if (q.team !== g.team && !q.out) opp = Math.min(opp, interceptOf(m, q).t);

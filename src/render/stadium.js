@@ -82,7 +82,7 @@ export class Stadium {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = this.add(g, new T.MeshLambertMaterial({ map: tex, vertexColors: true })); m.receiveShadow = true;
     // 外側の地面
-    const o = this.add(new T.PlaneGeometry(320, 320), new T.MeshLambertMaterial({ color: mix(v.g2, '#2c3a34', v.weather === 'snow' ? 0.15 : 0.45) })); o.rotation.x = -Math.PI / 2; o.position.y = -0.06; o.receiveShadow = true;
+    const o = this.add(new T.PlaneGeometry(320, 320), new T.MeshLambertMaterial({ color: mix(v.g2, '#1d3a22', v.weather === 'snow' ? 0.12 : 0.22) })); o.rotation.x = -Math.PI / 2; o.position.y = -0.06; o.receiveShadow = true;
     this.lines();
   }
   lines() {
@@ -209,7 +209,7 @@ export class Stadium {
   screen() {
     const cv = (this.scv = document.createElement('canvas')); cv.width = 512; cv.height = 224; this.stex = this.keep(new T.CanvasTexture(cv)); this.stex.colorSpace = T.SRGBColorSpace;
     const m = new T.Mesh(this.keep(new T.PlaneGeometry(17, 7.4)), this.keep(new T.MeshBasicMaterial({ map: this.stex, fog: false }))), f = new T.Mesh(this.keep(new T.BoxGeometry(18, 8.4, 0.8)), this.keep(new T.MeshLambertMaterial({ color: '#20242b' })));
-    m.position.set(0, 21.5, -F.HL - 20.4); f.position.set(0, 21.5, -F.HL - 21); this.g.add(m, f); this.setScore([0, 0]);
+    m.position.set(0, 21.5, -F.HL - 20.4); f.position.set(0, 21.5, -F.HL - 21); this.g.add(m, f); this.board = m; this.boardF = f; this.setScore([0, 0]);
   }
   setScore(s, msg) {
     const c = this.scv.getContext('2d'), [k0, k1] = this.o.kits; c.fillStyle = '#0d0f13'; c.fillRect(0, 0, 512, 224); c.textAlign = 'center'; c.textBaseline = 'middle';

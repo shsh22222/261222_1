@@ -122,7 +122,7 @@ export class MatchView {
       this.t += dt; const u = clamp01(this.t / 3.4), e = u * u * (3 - 2 * u);
       const a = lerp(2.5, 0.1, e), d = lerp(58, 30, e); rig.free(dt, Math.sin(a) * d, lerp(7, 24, e), Math.cos(a) * d * 1.05, 0, lerp(7, 0, e), 0, rig.side ? 44 : 62, 30);
     } else if (this.mode === 'end') {
-      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.hero(dt, h.x, h.z, 1.5, 0.3 + this.t * 0.12, 5.6, 1.9);
+      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.side ? rig.hero(dt, h.x - 1.6, h.z, 1.2, 0.3 + this.t * 0.1, 5.6, 1.9) : rig.hero(dt, h.x, h.z, -0.55, 0.3 + this.t * 0.1, 6.6, 1.5);
       if (this.cheer != null && Math.random() < dt * 22) { const kt = this.kits[this.cheer]; this.p.confetti(h.x, 6, h.z, [mainColor(kt), kt.c2, '#ffffff', '#f2c22b'], 6, 16); }
     } else this.playCam(dt, b, m);
 
@@ -132,7 +132,11 @@ export class MatchView {
     this.st.excite = S ? 0.8 : hot;
     this.finish(dt, sdt, b);
   }
-  finish(dt, sdt, b) { this.p.update(this.mode === 'draw' || this.mode === 'save' ? Math.max(sdt, dt * 0.35) : dt); this.st.update(dt, { x: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.x : clamp(b.x, -20, 20), z: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.z : this.rig.look.z }); this.nearSide(); }
+  // 主役を写す場面では、カメラとの間に立つ選手を隠す
+  clearView(h) {
+    const c = this.rig.cam.position; for (const p of this.m.players) { const s = this.s[p.id], q = this.ch[p.id]; if (!q) continue; let hide = false; if (h && p !== h) { const t = this.s[h.id], vx = t.x - c.x, vz = t.z - c.z, L = hyp(vx, vz) || 1, a = ((s.x - c.x) * vx + (s.z - c.z) * vz) / L, d = Math.abs((s.x - c.x) * vz - (s.z - c.z) * vx) / L; hide = a > -1 && a < L + 0.4 && d < 1.7; } if (h || q.hid) { q.hid = hide; if (!s.out) q.mesh.visible = !hide; } }
+  }
+  finish(dt, sdt, b) { this.clearView(this.mode === 'goal' && this.t > 0.9 ? this.m.cele?.hero : this.mode === 'end' ? this.hero : null); this.p.update(this.mode === 'draw' || this.mode === 'save' ? Math.max(sdt, dt * 0.35) : dt); this.st.update(dt, { x: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.x : clamp(b.x, -20, 20), z: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.z : this.rig.look.z }); this.nearSide(); }
   // 手前のスタンドがカメラを遮るときは消す
   nearSide() { const p = this.rig.cam.position, s = this.st.sides; const near = p.z > F.HL + 5.5 && p.y < 34, far = p.z < -F.HL - 5.5; s.near.visible = !near; s.far.visible = !far; s.right.visible = !(p.x > F.HW + 6 && p.y < 34); s.left.visible = !(p.x < -F.HW - 6 && p.y < 34); for (const q of this.st.nearBoards) q.visible = !(p.z > F.HL + 4 && p.y < 6); }
   keepCam(dt, b) { const s = this.m.goalInfo ? Math.sign(b.z) : -1; if (this.m.goalInfo.zone || this.m.goalInfo.kind === 'pk' || this.m.goalInfo.kind === 'fk') { this.rig.apply(dt, 1); } else this.playCam(dt, b, this.m); }
@@ -178,7 +182,7 @@ export function gkKit(kits, t) {
 export class Showcase {
   constructor(R, o) {
     this.R = R; this.rig = R.rig; this.scene = R.scene; this.o = o; this.t = 0; this.time = 0;
-    this.st = new Stadium(this.scene, { venue: o.venue || 'sunset', kits: o.kits, names: o.names || ['一蹴', '入魂'], quality: R.tier }); this.st.excite = 0.35;
+    this.st = new Stadium(this.scene, { venue: o.venue || 'sunset', kits: o.kits, names: o.names || ['一蹴', '入魂'], quality: R.tier }); this.st.excite = 0.35; this.st.board.visible = this.st.boardF.visible = false;
     this.ball = new BallView(this.scene, BALLS.find((b) => b.id === o.ball) || BALLS[0]); this.p = new Particles(this.scene, 120);
     this.act = o.act || 'juggle'; this.view = { x: 0, dist: 5.2, y: 1.35, h: 1.25, a: 0.12, fov: 40, ox: 0 }; this.setPlayer(o.player); this.rig.cut();
   }

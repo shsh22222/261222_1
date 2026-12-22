@@ -67,6 +67,8 @@ export class ChallengeJudge {
     if (this.done !== null) return;
     if (m.phase === 'play' || (m.phase === 'special' && m.special?.stage === 'fly')) this.t += dt * m.ts;
     const g = this.c.goal;
+    // コーナーの場面は、相手に渡ったらもう一度けり直す
+    if (this.c.again) { this.lost = m.phase === 'play' && m.owner && m.owner.team === 1 ? (this.lost || 0) + dt : 0; if (this.lost > 0.5 || (m.phase === 'play' && m.pt > 6.5) || (m.phase === 'set' && m.set && m.set.type !== this.c.again)) { this.lost = 0; m.set = null; this.c.setup(m); m.ev('retry'); return; } }
     if (this.pkOver && (m.phase === 'play' || m.phase === 'goal' || m.phase === 'out') && m.pt > 0.7) {
       this.pkOver = false; this.k.pk++; const of = this.c.pks || 1;
       if (g.save) { if (this.k.pk >= of || this.k.save + of - this.k.pk < g.save) this.finish(this.k.save >= g.save, m); else { m.goalInfo = null; m.penalty(1); m.ev('retry'); } } else this.finish(false, m);

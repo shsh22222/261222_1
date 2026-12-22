@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>一蹴</title>
+<meta name="claude:search" content="縦画面で遊べる3Dサッカーゲーム「一蹴」。7人制の試合をスティックとボタンで操作し、時間が止まる必殺シュートでは指で描いた線どおりにボールが飛ぶ。クラブ育成、世界カップ、名場面チャレンジ、PK戦を収録したスマホ向けサッカーアクション。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="指で描いた線の通りにボールが飛ぶ、縦持ちの3Dサッカーゲーム。">
+<meta name="theme-color" content="#17181c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="一蹴">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<style>#boot{position:fixed;inset:0;background:#ef4123;color:#fff;display:grid;place-content:center;justify-items:center;gap:22px;z-index:99;transition:opacity .3s;font-family:"Dela Gothic One",sans-serif}#boot b{font-size:min(38vw,190px);line-height:1;font-weight:400;letter-spacing:-.05em}#boot i{width:180px;height:8px;border-radius:8px;background:rgba(0,0,0,.2);overflow:hidden}#boot u{display:block;height:100%;width:8%;background:#fff;border-radius:8px;transition:width .3s}#boot p{font-size:15px;margin:0;padding:0 24px;text-align:center;line-height:1.7}</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="app"><div id="toast" role="status"></div></div>
+<div id="boot"><b>一蹴</b><i><u id="bar"></u></i><p id="msg"></p></div>
+<noscript>このゲームはJavaScriptを有効にすると遊べます。</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

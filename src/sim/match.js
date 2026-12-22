@@ -467,7 +467,8 @@ export class Match {
       if (!q && !this.wantHeader(p)) return false;
       p.headCd = 0.4;
       const rivals = this.players.filter((r) => r.team !== p.team && !r.out && !r.gk && hyp(r.x - b.x, r.z - b.z) < 1.3);
-      const pw = 0.86 - rivals.length * 0.22 + (p.st.def - 60) * 0.002;
+      const up = this.queue && this.queue.t > this.time ? this.ctrl : null; // 合わせるボタンを押した選手は競り合いに強い
+      const pw = 0.86 - rivals.length * 0.22 + (p.st.def - 60) * 0.002 + (q ? 0.1 : 0) - (up && up !== p && rivals.includes(up) ? 0.25 : 0);
       if (!this.rng.chance(pw)) return false;
       this.header(p, q);
       return true;
@@ -663,7 +664,7 @@ export class Match {
     const own = p.z * s < 0;
     if (!own && (!q || q.k === 'shoot')) {
       const tx = this.isCtrl(p) && this.stick.m > 0.2 ? this.shotAim(p, this.stick.x, this.stick.z) : this.rng.pick([-1, 1]) * (F.GW - 0.8);
-      this.shoot(p, 0.4, 0, 0, { x: tx, y: this.rng.range(0.4, 2), mul: 0.72, first: true, curl: 0 });
+      this.shoot(p, 0.4, 0, 0, { x: tx + this.rng.gauss() * lerp(1.5, 0.7, p.st.sht / 100), y: this.rng.range(0.3, 2.5), mul: 0.68, first: true, curl: 0 });
     } else if (!own || (q && q.k !== 'shoot')) {
       this.pass(p, this.isCtrl(p) ? this.stick.x : 0, this.isCtrl(p) ? this.stick.z : s, 'ground', null, true);
     } else {
@@ -996,7 +997,16 @@ export class Match {
     p.vx *= 0.3; p.vz *= 0.3;
     this.special = { kind: 'zone', mode: user ? 'draw' : 'save', team: t, shooter: p, stage: 'cut', rt: 0, limit: 6, block: 0.7 };
     this.ts = 0.05;
-    p.h = Math.atan2(-p.x * 0.6, this.dir(t) * F.HL - p.z);
+    const b = this.ball, dx = -p.x, dz = this.dir(t) * F.HL - p.z, D = hyp(dx, dz) || 1, ux = dx / D, uz = dz / D, S = this.special;
+    p.h = Math.atan2(ux, uz); S.bx = clamp(p.x + ux * 0.9, -F.HW + 0.5, F.HW - 0.5); S.bz = p.z + uz * 0.9;
+    b.x = S.bx; b.z = S.bz; b.y = BR; p.x = S.bx - ux * 1.35 + uz * 0.6; p.z = S.bz - uz * 1.35 - ux * 0.6;
+    // 目の前の相手は半歩ずらし、線を引ける道を見せる
+    for (const q of this.players) {
+      if (q === p || q.out || q.gk) continue;
+      const ax = (q.x - S.bx) * ux + (q.z - S.bz) * uz, lat = (q.x - S.bx) * uz - (q.z - S.bz) * ux, w = 1.7 - clamp01((ax - 4) / 5) * 0.7;
+      if (ax > -3 && ax < 9 && Math.abs(lat) < w) { const k = (lat >= 0 ? w : -w) - lat; q.x += uz * k; q.z -= ux * k; }
+    }
+    this.cut();
     this.ev('zone', { p, team: t, mode: this.special.mode });
   }
   freekick(team, x, z) {
@@ -1061,7 +1071,7 @@ export class Match {
     S.stage = 'run'; S.shot = o; S.rt = 0;
     this.ts = S.kind === 'zone' ? 0.6 : 1;
     this.pt = 0;
-    S.runT = S.kind === 'zone' ? 0.14 : 0.42;
+    S.runT = S.kind === 'zone' ? 0.2 : 0.42;
     this.ev('fire', { p: S.shooter, k: S.kind });
   }
   specialSim(dt) {
@@ -1069,14 +1079,14 @@ export class Match {
     for (const q of this.players) if (q !== p) { if (S.kind === 'zone' && S.stage !== 'fly') { q.dx *= 0.98; q.dz *= 0.98; } else if (S.stage !== 'fly') q.dx = q.dz = 0; }
     if (S.stage === 'cut' || S.stage === 'aim') {
       p.dx = p.dz = 0;
-      if (S.kind === 'zone') { this.owner = null; const tx = p.x + Math.sin(p.h) * 0.75, tz = p.z + Math.cos(p.h) * 0.75; b.x = damp(b.x, tx, 6, dt * 12); b.z = damp(b.z, tz, 6, dt * 12); b.y = BR; b.vx = b.vz = b.vy = 0; }
+      if (S.kind === 'zone') { this.owner = null; b.x = S.bx; b.z = S.bz; b.y = BR; }
       b.vx = b.vz = b.vy = 0;
       return;
     }
     if (S.stage === 'run') {
       const d = hyp(b.x - p.x, b.z - p.z);
       b.vx = b.vz = b.vy = 0;
-      if (this.pt < S.runT) { if (S.kind !== 'zone' && d > 0.75) { p.vx = ((b.x - p.x) / d) * 4.4; p.vz = ((b.z - p.z) / d) * 4.4; p.dx = p.vx; p.dz = p.vz; } return; }
+      if (this.pt < S.runT) { if (d > 0.75) { const v = S.kind === 'zone' ? 5 : 4.4; p.vx = ((b.x - p.x) / d) * v; p.vz = ((b.z - p.z) / d) * v; p.dx = p.vx; p.dz = p.vz; } return; }
       this.launch();
       return;
     }
@@ -1127,8 +1137,8 @@ export class Match {
       const guessSide = S.kind === 'pk' || S.kind === 'so';
       let ex = lerp(tx - s * 0 + bx * 0.9 * (real ? 0 : 1), tx, 0.35 + gs * 0.3), ey = ty + this.rng.gauss() * 0.3;
       if (guessSide && !this.rng.chance(0.42 + gs * 0.22)) ex = -Math.sign(tx || 1) * this.rng.range(1.2, 2.6);
-      ex += this.rng.gauss() * lerp(1.1, 0.35, gs) * (1 + fool);
-      S.gk = { at: (guessSide ? 0.02 : lerp(0.3, 0.17, gs)) + Math.max(0, this.lv(g.team).react), ex, ey, gs, done: false };
+      ex += this.rng.gauss() * lerp(0.95, 0.3, gs) * (1 + fool) * clamp(Math.abs(tx) / 1.6 + fool, 0.3, 1);
+      S.gk = { at: (guessSide ? 0.02 : lerp(0.27, 0.13, gs)) + Math.max(0, this.lv(g.team).react), ex, ey, gs, done: false };
     }
     this.ev('launch', { p, k: S.kind, on, T, bend: o.bend || 0 });
   }
@@ -1145,7 +1155,7 @@ export class Match {
       if (!K.dived) { g.dx = clamp((a.x * 0.35 - g.x) * 6, -3, 3); g.dz = 0; }
       return;
     }
-    if (!K.done && S.ft >= K.at) { K.done = true; this.dive(g, clamp(K.ex, -F.GW - 0.2, F.GW + 0.2), clamp(K.ey, 0.1, F.GH), Math.max(0.16, S.T - S.ft)); }
+    if (!K.done && S.ft >= K.at) { K.done = true; if (Math.abs(K.ex - g.x) < 0.6 && K.ey < 2.1) return; this.dive(g, clamp(K.ex, -F.GW - 0.2, F.GW + 0.2), clamp(K.ey, 0.1, F.GH), Math.max(0.16, S.T - S.ft)); }
   }
   dive(g, x, y, T, force) {
     const dx = x - g.x, gs = g.st.gk / 100, reach = 0.95;

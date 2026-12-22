@@ -1,0 +1,39 @@
+// 戦績・実績・報酬
+export const starTotal = (s) => Object.values(s).reduce((a, b) => a + b, 0);
+const stars = (d) => starTotal(d.stars);
+export const LV_RATE = [0.7, 1, 1.4, 1.9, 2.6];
+export const ACH = [
+  ['win1', '初勝利', '試合に勝つ', 100, (d) => [d.rec.win, 1]],
+  ['zone1', '一蹴の目覚め', '「一蹴」でゴールを決める', 100, (d) => [d.rec.zone, 1]],
+  ['goal10', 'ストライカー', '通算10ゴール', 150, (d) => [d.rec.goal, 10]],
+  ['save5', '最後の砦', '自分の手で5回セーブする', 150, (d) => [d.rec.save, 5]],
+  ['head5', '空の王者', 'ヘディングで5ゴール', 200, (d) => [d.rec.head, 5]],
+  ['clean5', '鉄壁', '無失点で5回勝つ', 200, (d) => [d.rec.clean, 5]],
+  ['pk1', '心臓に毛が生えた', 'PK戦に勝つ', 150, (d) => [d.rec.pk, 1]],
+  ['five', '五月雨ゴール', '1試合で5点取る', 200, (d) => [d.rec.best, 5]],
+  ['streak5', '止まらない', '5連勝する', 300, (d) => [d.rec.maxStreak, 5]],
+  ['up1', 'のぼり坂', 'クラブを3部に昇格させる', 300, (d) => [d.club && d.club.peak <= 3 ? 1 : 0, 1]],
+  ['zone25', '線の達人', '「一蹴」で25ゴール', 400, (d) => [d.rec.zone, 25]],
+  ['star24', '名場面コレクター', 'チャレンジで星を24個集める', 400, (d) => [stars(d), 24]],
+  ['cup1', '世界の頂', '世界カップで優勝する', 800, (d) => [d.rec.cup, 1]],
+  ['goal100', '百発百中', '通算100ゴール', 600, (d) => [d.rec.goal, 100]],
+  ['lv3', '壁を越えた', '「超一流」の相手に勝つ', 500, (d) => [d.rec.lv3 || 0, 1]],
+  ['title1', '日本一', 'クラブを1部で優勝させる', 1500, (d) => [d.rec.title, 1]],
+  ['lv4', '伝説を倒す', '「伝説」の相手に勝つ', 1000, (d) => [d.rec.lv4 || 0, 1]],
+  ['star72', '完全制覇', 'チャレンジの星をすべて集める', 2000, (d) => [stars(d), 72]],
+].map(([id, name, desc, coins, fn]) => ({ id, name, desc, coins, fn }));
+
+// 新しく達成した実績を返し、コインを加える
+export function checkAch(d) { const out = []; for (const a of ACH) { if (d.ach[a.id]) continue; const [x, y] = a.fn(d); if (x >= y) { d.ach[a.id] = 1; d.coins += a.coins; out.push(a); } } return out; }
+
+// 試合結果を記録し、コインの内訳を返す
+export function book(d, res, level) {
+  const r = d.rec, [a, b] = res.score, my = res.goals.filter((g) => g.team === 0 && !g.own), k = LV_RATE[level] ?? 1, lines = [];
+  const pay = (n, v) => { v = Math.round((v * k) / 5) * 5; if (v > 0) { lines.push([n, v]); d.coins += v; } };
+  r.match++; r.goal += a; r.against += b; r.zone += my.filter((g) => g.zone).length; r.head += my.filter((g) => g.kind === 'head').length; r.save += res.saves || 0; r.best = Math.max(r.best, a);
+  if (res.diff > 0) { r.win++; r.streak++; r.maxStreak = Math.max(r.maxStreak, r.streak); if (level >= 3) r.lv3 = (r.lv3 || 0) + 1; if (level >= 4) r.lv4 = (r.lv4 || 0) + 1; if (b === 0) { r.clean++; } } else if (res.diff === 0) { r.draw++; } else { r.lose++; r.streak = 0; }
+  if (res.pens && res.diff > 0) r.pk++;
+  pay(res.diff > 0 ? '勝利' : res.diff === 0 ? '引き分け' : '健闘', res.diff > 0 ? 180 : res.diff === 0 ? 90 : 50);
+  pay('ゴール', Math.min(a, 8) * 25); if (b === 0) pay('無失点', 50); const z = my.filter((g) => g.zone).length; if (z) pay('一蹴ゴール', Math.min(z, 5) * 20);
+  return lines;
+}
