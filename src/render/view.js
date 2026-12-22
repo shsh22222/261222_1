@@ -64,6 +64,7 @@ export class MatchView {
     b.vz = dt > 0 && !far ? damp(b.vz, clamp((b.z - oz) / dt, -30, 30), 6, dt) : 0;
     if (far || hyp(b.x - ox, b.z - oz) > 5) { this.trail.clear(); this.trailOpp.clear(); }
     this.ball.set(b.x, b.y, b.z, dt);
+    this.ball.mesh.scale.setScalar(this.mode === 'save' && this.m.special ? 1.5 : 1); // 止める場面では球を見つけやすく
     const opp = b.f === 2 && this.m.special && !this.m.isUser(this.m.special.shooter) || (this.oppFire && b.f === 2);
     if (b.f === 2) this.oppFire = opp;
     this.trail.update(b.x, b.y, b.z, opp ? 0 : b.f, this.rig.cam, dt); this.trailOpp.update(b.x, b.y, b.z, opp ? 2 : 0, this.rig.cam, dt);

@@ -39,3 +39,14 @@ test('チャレンジ: 全24種が始まり、必ず決着する', () => {
   console.log('ボットの達成', log.join(' '));
 });
 test('チャレンジは少しずつ解放される', () => { assert.equal(unlockedCount({}), 6); assert.equal(unlockedCount(Object.fromEntries(CHALLENGES.map((c) => [c.id, 3]))), 24); });
+test('チャレンジ: PKを止められなければ失敗になる', () => {
+  const mk = (id) => { const t = teamById(id); return { ...t, players: squadOf(t) }; };
+  for (const id of ['c06', 'c14']) {
+    const c = CHALLENGES.find((q) => q.id === id), m = new Match({ teams: c.t.map(mk), user: 0, level: c.lv, seed: 3, halfSec: c.sec, half: 2, setup: c.setup }); m.recording = false; const j = new ChallengeJudge(c); m.start(); let n = 0;
+    for (let k = 0; k < 60 * 120 && j.done === null; k++) {
+      if (m.special?.cross) m.saveAim = { x: m.special.cross.x > 0 ? -3 : 3, y: 1 }; m.advance(1 / 60); for (const e of m.events.splice(0)) { if (e.type === 'goal') n++; j.event(e, m); }
+      if (m.phase === 'goal' && m.pt > 1) { m.afterGoal(); if (j.done === null) c.setup(m); } else j.tick(1 / 60, m);
+    }
+    assert.equal(j.done, false, id); assert.ok(n <= (c.pks || 1), `${id} 失点 ${n}`);
+  }
+});

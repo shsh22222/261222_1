@@ -54,7 +54,7 @@ export class ChallengeJudge {
     if (e.type === 'miss' && (g.save || this.c.one)) this.pkOver = true;
     if ((e.type === 'save' && e.p.team === 1 || e.type === 'block') && this.c.one) this.pkOver = true;
     if (e.type === 'goal') {
-      if (e.team === 1) { k.against++; k.pass = 0; if (g.save) this.pkOver = true; if (g.hold && m.score[1] >= m.score[0]) this.finish(false); return; }
+      if (e.team === 1) { k.against++; k.pass = 0; if (g.save) { this.pkOver = false; this.pkEnd(m); } if (g.hold && m.score[1] >= m.score[0]) this.finish(false); return; }
       if (e.zone) k.zone++;
       const direct = this.dir && this.dir.p === e.p && m.time - this.dir.t < 2.4;
       const ok = !e.own && (!g.how || (g.how === 'direct' ? direct : e.kind === g.how)) && (!g.pass || k.pass >= g.pass) && (!g.dist || e.D >= g.dist) && (!g.beat || k.beat >= g.beat) && (!g.bend || (e.zone && this.bend >= g.bend));
@@ -70,10 +70,11 @@ export class ChallengeJudge {
     // コーナーの場面は、相手に渡ったらもう一度けり直す
     if (this.c.again) { this.lost = m.phase === 'play' && m.owner && m.owner.team === 1 ? (this.lost || 0) + dt : 0; if (this.lost > 0.5 || (m.phase === 'play' && m.pt > 6.5) || (m.phase === 'set' && m.set && m.set.type !== this.c.again)) { this.lost = 0; m.set = null; this.c.setup(m); m.ev('retry'); return; } }
     if (this.pkOver && (m.phase === 'play' || m.phase === 'goal' || m.phase === 'out') && m.pt > 0.7) {
-      this.pkOver = false; this.k.pk++; const of = this.c.pks || 1;
-      if (g.save) { if (this.k.pk >= of || this.k.save + of - this.k.pk < g.save) this.finish(this.k.save >= g.save, m); else { m.goalInfo = null; m.penalty(1); m.ev('retry'); } } else this.finish(false, m);
+      this.pkOver = false; if (g.save) { if (this.pkEnd(m)) { m.goalInfo = null; m.penalty(1); m.ev('retry'); } } else { this.k.pk++; this.finish(false, m); }
     }
   }
+  // PKを1本数える。続きがあれば true
+  pkEnd(m) { const k = this.k, n = this.c.goal.save, of = this.c.pks || 1; k.pk++; if (k.pk >= of || k.save >= of || k.save + of - k.pk < n) { this.finish(k.save >= n, m); return false; } return true; }
   timeUp(m) { if (this.done !== null) return; const g = this.c.goal, d = m.score[0] - m.score[1]; this.finish(g.hold ? d > 0 : g.win ? d > 0 && (!g.zone || this.k.zone > 0) : false, m); }
   finish(ok, m) {
     this.done = ok; this.stars = 0; if (!ok) return; const k = this.k, b = k.best, d = m ? m.score[0] - m.score[1] : 0;

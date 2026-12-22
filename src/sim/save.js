@@ -1,16 +1,17 @@
 // 自分のゴールへ飛んでくる球を、自分の手で止める場面。
 // 流れの中で枠に飛んだ球は必ずここを通すので、「触れないまま失点」が起きない。
-import { clamp, clamp01, lerp, hyp } from '../core/math.js';
+import { clamp, clamp01, lerp, hyp, damp } from '../core/math.js';
 import { F, BR } from './ball.js';
 
 // 難しさごと: time=球が届くまでの実時間 r=グローブの大きさ mark=着弾点が見え始める時点(飛行の割合) auto=何もしないときに止める率
 export const SAVE = [
   { time: 1.5, r: 1.1, mark: 0.12, auto: 0.36 },
-  { time: 1.24, r: 0.94, mark: 0.3, auto: 0.27 },
-  { time: 1.1, r: 0.84, mark: 0.36, auto: 0.22 },
-  { time: 1, r: 0.78, mark: 0.4, auto: 0.18 },
-  { time: 0.92, r: 0.74, mark: 0.42, auto: 0.15 },
+  { time: 1.24, r: 0.94, mark: 0.28, auto: 0.27 },
+  { time: 1.12, r: 0.86, mark: 0.33, auto: 0.22 },
+  { time: 1.04, r: 0.8, mark: 0.37, auto: 0.18 },
+  { time: 0.98, r: 0.76, mark: 0.4, auto: 0.15 },
 ];
+const NEAR = [1.25, 1, 0.9, 0.85, 0.8]; // キーパーが必ず取る横幅
 const P = [];
 
 // ゴール線を越える場所と時刻
@@ -32,9 +33,11 @@ export function watchShot(m) {
   if (v < 1.5 || left <= 0.15 || left > v * 0.62 + 0.5) return;
   const g = m.gkOf(m.user), c = crossing(m, gz, s);
   if (g.out || !c || c.t > 0.6 || Math.abs(c.x) > F.GW - BR || c.y > F.GH - BR) return;
-  // 正面のゆるい球や味方の戻しは、いつものキーパーに任せる。取りこぼしそうなら引き取る
-  const near = hyp(g.x - c.x, g.z - gz) < 2.6 && Math.abs(g.x - c.x) < 0.8 && c.y < 1.9, back = m.last.team === m.user && m.passTo === g;
-  if ((hyp(b.vx, b.vz) < 9 || (near && hyp(b.vx, b.vz) < 14) || back) && c.t > 0.16) return;
+  // 体の近くの球・ゆるい球・直前に止めたばかりのときは、キーパーが必ず取る。場面の数を抑え、「触れない失点」も作らない
+  const dx = c.x - g.x, sp = hyp(b.vx, b.vz), D = Math.abs(dx);
+  if (g.sure) { if (Math.abs(g.sure.x - c.x) < 0.5) { g.sure.until = m.time + c.t + 0.1; if (g.state !== 'dive') g.x = damp(g.x, c.x, 5, 1 / 60); return; } g.sure = null; }
+  const soon = m.time - (m.saveEnd ?? -99) < 12, back = m.last.team === m.user && m.passTo === g;
+  if (hyp(dx, g.z - gz) < 6 && ((D < NEAR[m.level] && c.y < 1.9) || (sp < 9 && D < 2.6) || back || (soon && m.time - m.saveEnd > 0.7 && D < 2 && c.y < 2.1))) { g.sure = { x: c.x, dx, sp, until: m.time + c.t + 0.1 }; return; }
   beginSave(m, c, s);
 }
 

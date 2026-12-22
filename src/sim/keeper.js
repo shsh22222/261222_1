@@ -117,16 +117,22 @@ export function keeperContact(m, ox, oy, oz) {
     if (g.cd > 0 && !S) { continue; }
     if (S && (S.team === t)) continue;
     const s = m.dir(t), gs = skill(m, g);
-    // ユーザーの手で止める場面
+    // ユーザーの手で止める場面。球がゴール線を越える瞬間に決める。直前に一度でも輪に重なっていれば止まる
     if (S && S.gk && S.gk.user) {
-      if (S.gk.checked || S.ft < S.T * 0.86) return false;
+      if (S.gk.checked) return false;
+      const a = m.saveAim || { x: 0, y: 1 }, c = S.cross, left = (-s * F.HL - b.z) * -s, d = hyp(a.x - c.x, (a.y - c.y) * 0.9);
+      if (S.ft >= S.T * 0.9 || left < 0.6) S.gk.best = Math.min(S.gk.best ?? 9, d);
+      if (left > 0.06) return false;
       S.gk.checked = true;
-      const a = m.saveAim || { x: 0, y: 1 }, c = S.cross;
-      const d = hyp(a.x - c.x, (a.y - c.y) * 0.9); // 見えている輪の中に球が来たら必ず止まる。それ以外は止まらない
-      S.off = d - S.gk.r;
-      m.ev('savetry', { d, r: S.gk.r });
-      if (d < S.gk.r && Math.abs(c.x) < F.GW + 0.2 && c.y < F.GH + 0.2) { b.x = c.x; b.y = c.y; save(m, g, d < S.gk.r * 0.42, s, c.x - g.x, 26); return true; }
+      const k = S.gk.best; S.off = k - S.gk.r;
+      m.ev('savetry', { d: k, r: S.gk.r });
+      if (k < S.gk.r && Math.abs(c.x) < F.GW + 0.2 && c.y < F.GH + 0.2) { b.x = c.x; b.y = c.y; b.z = -s * (F.HL - 0.25); save(m, g, k < S.gk.r * (m.level < 2 ? 0.55 : 0.42), s, c.x - g.x, 26); return true; }
       return false;
+    }
+    // やさしい球は任されたキーパーが必ず取る（取りこぼしによる「触れない失点」を作らない）
+    if (!S && g.sure && t === m.user) {
+      if (m.time > g.sure.until) g.sure = null;
+      else if ((g.z - b.z) * -s <= 0.1 && (g.z - oz) * -s > -1 && (-s * F.HL - b.z) * -s > -0.6) { const c = g.sure; g.sure = null; b.z = g.z + s * 0.2; b.y = Math.max(BR, b.y); g.x = lerp(g.x, b.x, 0.6); save(m, g, c.sp < 21 || Math.abs(c.dx) < 0.6, s, c.dx, 14); return true; }
     }
     // 相手キーパーの特別な場面。止めるかどうかは蹴った瞬間に決めてある
     if (S && S.gk && S.gk.ok != null) {

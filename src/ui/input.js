@@ -94,7 +94,7 @@ export class Input {
   rebase(id, x, y) { const a = this.m.saveAim || { x: 0, y: 1 }; this.gp[id] = { x, y, ax: a.x, ay: a.y }; }
   glove(e) {
     const q = this.gp[e.pointerId]; if (q.abs) return this.saveTo(e);
-    const dx = e.clientX - q.x, dy = e.clientY - q.y; if (!q.go && hyp(dx, dy) < 4) return; q.go = 1; // 置いただけの指の揺れは無視
+    const dx = e.clientX - q.x, dy = e.clientY - q.y; if (!q.go && hyp(dx, dy) < 4) return; if (!q.go) { q.go = 1; const n = this.m.saveAim; if (n) { q.ax = n.x; q.ay = n.y; } } // 置いただけの指の揺れは無視
     this.setHands(q.ax + dx * 0.062, q.ay - dy * 0.034);
     const a = this.m.saveAim; q.ax = a.x; q.ay = a.y; q.x = e.clientX; q.y = e.clientY; // 端で余った動きをため込まない
   }
@@ -103,7 +103,8 @@ export class Input {
   hands(x, y, gp) {
     const S = this.m.special, now = performance.now(), dt = Math.min(0.05, (now - (this.ht || now)) / 1000); this.ht = now;
     if (S?.mode !== 'save') { this.sS = null; return; }
-    if (S !== this.sS) { this.sS = S; this.gp = {}; for (const id in this.at) this.rebase(id, ...this.at[id]); }
+    if (S !== this.sS) { this.sS = S; this.gp = {}; for (const id in this.at) this.rebase(id, ...this.at[id]); this.stale = !!(this.keys.size || (gp && hyp(x, y) > 0.2)); }
+    if (this.stale) { if (x || y) return; this.stale = false; } // 走っていたキーは、一度離すまで無視する
     if (S.stage === 'done') return; const a = this.m.saveAim || { x: 0, y: 1 };
     if (gp) this.setHands(x * (F.GW + 0.2), 1.1 - y * 1.5);
     else if (this.keys.size && (x || y)) this.setHands(a.x + x * 9 * dt, a.y - y * 5 * dt);

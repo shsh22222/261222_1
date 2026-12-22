@@ -23,7 +23,7 @@ for (const team of [0, 1]) for (const type of ['fk', 'pk']) test(`${type} team${
   for (let i = 0; i < 24; i++) {
     const m = make({ seed: 20 + i }); run(m, 2);
     m.toOut(type, team, type === 'pk' ? 0 : 6, (team ? 1 : -1) * (type === 'pk' ? F.HL - F.PK : 14), 0.3);
-    const b = new Bot(m, { save: 0.6, draw: 0.8 });
+    const b = new Bot(m, { save: type === 'fk' ? 0 : 0.6, draw: 0.8 }); // 相手のFKは自分の手でほとんど止められるので、得点の経路も通るよう下手な手で試す
     let done = false;
     const ev = run(m, 16, b, (m) => { if (m.special || m.phase === 'set') done = true; return done && (m.phase === 'play' && !m.special && m.pt > 2.6 || m.phase === 'goal'); });
     // 蹴り終えたあと、流れの中の別のシュートを止めている最中に16秒が来ることもある（FK・PK自体は終わっている）
@@ -60,6 +60,13 @@ test('流れの中の失点には、必ず自分で止める機会がある', ()
 });
 test('止める場面のあとも試合が続く', () => {
   for (let i = 0; i < 20; i++) { const { m, ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x + (i % 3) * 0.4, y: S.cross.y }; }); if (!has(ev, 'save')) continue; run(m, 3); assert.ok(!m.special || m.special.kind !== 'shot' || m.special.stage !== 'done'); assert.equal(m.ts, m.special ? m.ts : 1); }
+});
+test('任せたやさしい球を、キーパーが取りこぼさない', () => {
+  let n = 0; for (let i = 0; i < 40; i++) {
+    const m = make({ seed: 700 + i, level: i % 5 }); run(m, 1); const q = m.players[8 + (i % 5)], g = m.gkOf(0); for (const p of m.players) if (p !== q && !p.gk) { p.x = -20; p.z = -20; }
+    q.x = ((i % 7) - 3) * 1.5; q.z = F.HL - 8 - (i % 6) * 2; m.phase = 'play'; m.set = null; m.pt = 1; m.ball.reset(q.x, q.z); m.owner = q; m.last = q; g.x = q.x * 0.1; g.z = F.HL - 1; m.shoot(q, 0.3 + (i % 5) * 0.12, 0, 0, { x: g.x + ((i % 3) - 1) * 0.5, y: 0.4 + (i % 4) * 0.4 });
+    const ev = run(m, 4, null, (m, ev) => has(ev, 'goal') || has(ev, 'save') || has(ev, 'miss')); if (has(ev, 'incoming')) continue; if (has(ev, 'save')) n++; assert.ok(!has(ev, 'goal'), `seed ${i}`);
+  } assert.ok(n > 15, `取った数 ${n}`);
 });
 test('まかせる設定なら、止める場面は出ない', () => {
   for (let i = 0; i < 10; i++) { const { ev } = openShot(i, null, { autoSave: true }); assert.ok(!has(ev, 'incoming')); }

@@ -36,6 +36,7 @@ export class Play {
     if (this.paused) return true;
     if (this.state === 'intro') { if (this.t > 0.5) { audio.play('ok'); this.begin(); } return true; }
     if (this.state === 'goal' && this.t > 1.2) { this.endGoal(); return true; }
+    if (this.state === 'replay' && this.t > 0.5) { this.endGoal(); return true; }
     if (this.state === 'over') { return true; }
     if (this.cfg.tutorial?.tap?.()) return true;
     return this.busy;
@@ -48,12 +49,12 @@ export class Play {
     if (this.state !== 'replay') m.advance(dt);
     this.drain();
     this.view.update(dt);
-    if (this.state === 'goal') { if (this.t > 4.4) this.app.data.set.replay && this.view.clip && !this.cfg.noReplay ? this.replay() : this.endGoal(); } else if (this.state === 'replay' && this.view.mode === 'done') this.endGoal();
+    if (this.state === 'goal') { const his = m.goalInfo && m.goalInfo.team !== m.user; if (this.t > (his ? 3 : 4.4)) this.app.data.set.replay && !his && this.view.clip && !this.cfg.noReplay ? this.replay() : this.endGoal(); } else if (this.state === 'replay' && this.view.mode === 'done') this.endGoal();
     this.cfg.judge && this.state === 'play' && this.judge(dt); this.cfg.tutorial && this.state !== 'over' && this.cfg.tutorial.tick(dt);
     this.hud.update(dt); audio.crowd(this.state === 'goal' ? 0.9 : m.special ? 0.35 : this.view.st.excite, dt);
     if (m.special && m.special.stage === 'aim' && (this.hb = (this.hb || 0) - dt) < 0) { this.hb = 0.8; audio.play('beat'); }
   }
-  replay() { this.state = 'replay'; this.view.startReplay(); this.hud.clearBig(); this.hud.el.classList.add('rp'); this.hud.wipe(0); }
+  replay() { this.state = 'replay'; this.t = 0; this.view.startReplay(); this.hud.clearBig(); this.hud.el.classList.add('rp'); this.hud.wipe(0); }
   endGoal() {
     if (this.state !== 'goal' && this.state !== 'replay') return; this.hud.clearBig(); this.hud.el.classList.remove('rp'); this.state = 'play'; this.hud.wipe(0);
     if (this.cfg.judge && this.cfg.judge.done !== null) { this.state = 'play'; this.view.mode = 'play'; return; }
