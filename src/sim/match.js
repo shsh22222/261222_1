@@ -11,15 +11,15 @@ export { F, BR };
 export const DT = 1 / 60;
 
 // 難しさ: 相手AIの判断・速さ・正確さ
+// speed=足 think=判断の間隔 err=ぶれ press=寄せ react=キーパーの反応の遅れ steal=奪う力 gauge=一蹴のたまり方 keeper=相手GKの補正 mine=自分のGKの補正
+// lag=こちらのパスに反応するまでの秒 cut=通り道で足に当てる確率 reach=足の届く幅(m) calm=受けた直後に奪われない秒 grip=体を寄せてから奪いにかかるまでの秒
 export const LEVELS = [
-  { name: '入門', speed: 0.84, think: 0.55, err: 2.3, press: 0.22, react: 0.12, steal: 0.45, gauge: 0, keeper: -12, mine: 16 },
-  { name: 'ふつう', speed: 0.9, think: 0.42, err: 1.75, press: 0.45, react: 0.06, steal: 0.65, gauge: 0.5, keeper: -6, mine: 10 },
-  { name: '手ごわい', speed: 0.96, think: 0.3, err: 1.3, press: 0.7, react: 0.02, steal: 0.85, gauge: 0.75, keeper: 0, mine: 5 },
-  { name: '超一流', speed: 1.0, think: 0.2, err: 1.05, press: 0.9, react: 0, steal: 1, gauge: 0.9, keeper: 4, mine: 2 },
-  { name: '伝説', speed: 1.04, think: 0.13, err: 0.8, press: 1.1, react: -0.03, steal: 1.2, gauge: 1.1, keeper: 8, mine: 0 },
+  { name: '入門', speed: 0.86, think: 0.46, err: 2.0, press: 0.3, react: 0.14, steal: 0.45, gauge: 0.2, keeper: -18, mine: 12, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7 },
+  { name: 'ふつう', speed: 0.93, think: 0.33, err: 1.35, press: 0.5, react: 0.1, steal: 0.62, gauge: 0.55, keeper: -13, mine: 7, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55 },
+  { name: '手ごわい', speed: 0.96, think: 0.27, err: 1.2, press: 0.62, react: 0.08, steal: 0.72, gauge: 0.7, keeper: -10, mine: 3, lag: 0.34, cut: 0.83, reach: 0.67, calm: 0.18, grip: 0.48 },
+  { name: '超一流', speed: 0.98, think: 0.22, err: 1.05, press: 0.75, react: 0.05, steal: 0.8, gauge: 0.8, keeper: -6, mine: 1, lag: 0.3, cut: 0.88, reach: 0.71, calm: 0.22, grip: 0.4 },
+  { name: '伝説', speed: 1.01, think: 0.15, err: 0.85, press: 0.95, react: 0.02, steal: 1, gauge: 0.95, keeper: 0, mine: 0, lag: 0.24, cut: 0.94, reach: 0.76, calm: 0.26, grip: 0.32 },
 ];
-// パスまわりの難しさ: lag=こちらのパスに反応するまでの秒, cut=通り道で足に当てる確率, reach=足の届く幅(m), calm=受けた直後に奪われない秒, grip=体を寄せてから奪いにかかるまでの秒
-[[0.55, 0.62, 0.56, 0.1, 0.7], [0.42, 0.78, 0.64, 0.14, 0.55], [0.34, 0.83, 0.7, 0.18, 0.42], [0.25, 0.9, 0.76, 0.22, 0.32], [0.18, 0.96, 0.82, 0.26, 0.25]].forEach(([lag, cut, reach, calm, grip], i) => Object.assign(LEVELS[i], { lag, cut, reach, calm, grip }));
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
 
 const SNAP_P = 12, SNAP_B = 4;
@@ -507,6 +507,9 @@ export class Match {
     if (sp > (expect ? 23 : 15.5)) {
       if (bd > 0.5) return false;
       if (this.last && this.last.team === p.team && sp > 18) return false; // 味方のシュートは避ける
+      // 相手のシュートに体で当たれるのは、ほぼ正面だけ。反応する前の至近距離では、横や股の間を抜けることも多い
+      const shotAge = this.shotBy && this.last === this.shotBy ? this.time - this.shotAt : 9;
+      if (shotAge < 1.4 && (bd > 0.38 || !this.rng.chance(lv.cut * (shotAge < 0.25 ? 0.55 : 0.85)))) { p.cd = 0.3; return false; }
       this.deflect(p, 0.35);
       this.ev('block', { p });
       return true;
@@ -541,7 +544,7 @@ export class Match {
         p.prot = Math.max(p.prot, this.lv(p.team).calm); // 通ったパスは、最初のひと触りを落ち着いてできる
         this.stats[p.team].passOk++; prev.s.po++;
         this.prevPass = prev;
-        this.addGauge(p.team, 0.03);
+        this.addGauge(p.team, 0.022);
         this.ev('passok', { p, from: prev });
       } else if (prev.team !== p.team) { this.prevPass = null; this.addGauge(p.team, 0.035); p.s.tk += 0.5; this.ev('intercept', { p }); }
     }
@@ -697,7 +700,7 @@ export class Match {
     p.h = Math.atan2(w.vx, w.vz);
     this.passFrom = null; this.passTo = null;
     this.stats[p.team].shots++; p.s.sh++;
-    this.shotBy = p; this.shotAt = this.time;
+    this.shotBy = p; this.shotAt = this.time; this.shotD = D;
     const on = Math.abs(tx) < F.GW && ty < F.GH;
     if (on) { this.stats[p.team].on++; this.addGauge(p.team, 0.07); }
     this.ev('shot', { p, power, v, D, on });

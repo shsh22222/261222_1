@@ -12,7 +12,8 @@ test('足元の輪が出ている味方に、そのままパスが渡る', () =>
     const p = m.owner; if (!p || p !== m.ctrl || m.phase !== 'play') continue;
     m.held = {}; p.prot = 1; const a = i * 0.7, kind = i % 2 ? 'pass' : 'through'; m.setStick(Math.sin(a), Math.cos(a)); m.press(kind); m.advance(1 / 60); const ring = m.nextTarget(); m.releaseBtn(kind); if (i % 3 === 0) m.setStick(0, 0);
     for (let k = 0; k < 6 && m.passFrom !== p; k++) m.advance(1 / 60);
-    if (m.passFrom !== p) continue; n++; assert.equal(m.passTo, ring, `seed ${i}`);
+    if (m.passFrom !== p || !ring) continue; n++; // 輪が出ていないときは、蹴る瞬間に見つかった味方へ出す
+    assert.equal(m.passTo, ring, `seed ${i}`);
   }
   assert.ok(n > 30, `場面 ${n}`);
 });
