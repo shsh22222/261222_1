@@ -1,0 +1,147 @@
+// チームと選手データ。クラブ名・選手名はすべて架空。
+import { RNG, hashStr, clamp } from '../core/math.js';
+
+// pat: plain | stripes | hoops | halves | sash | sleeves | pin | check | band
+const kit = (pat, c1, c2, shorts, socks, num) => ({ pat, c1, c2, shorts, socks: socks || shorts, num: num || null });
+
+const N = (id, name, short, en, str, form, region, home, away) => ({ id, name, short, en, str, form, region, home, away, nation: true });
+export const NATIONS = [
+  N('jpn', '日本', '日本', 'JPN', 80, '2-3-1', 'jp', kit('pin', '#1d3fae', '#3f66dd', '#1a3696', '#1d3fae'), kit('plain', '#f5f5f2', '#1d3fae', '#f5f5f2')),
+  N('bra', 'ブラジル', 'ブラジル', 'BRA', 90, '2-1-3', 'br', kit('sleeves', '#f7d117', '#118a45', '#2450b8', '#f4f4f0', '#118a45'), kit('plain', '#2450b8', '#f7d117', '#f4f4f0')),
+  N('arg', 'アルゼンチン', 'アルゼンチン', 'ARG', 90, '2-2-2', 'es', kit('stripes', '#f6f7f8', '#7fbfe8', '#17181c', '#f6f7f8', '#17181c'), kit('plain', '#3a2f78', '#7fbfe8', '#3a2f78')),
+  N('fra', 'フランス', 'フランス', 'FRA', 90, '2-2-2', 'fr', kit('plain', '#1c2a5e', '#e63a3a', '#f4f4f0', '#d7332f'), kit('plain', '#f4f4f0', '#1c2a5e', '#1c2a5e')),
+  N('ger', 'ドイツ', 'ドイツ', 'GER', 86, '2-3-1', 'de', kit('band', '#f7f7f5', '#1a1a1c', '#1a1a1c', '#f7f7f5'), kit('plain', '#1f6b52', '#f7f7f5', '#1f6b52')),
+  N('ita', 'イタリア', 'イタリア', 'ITA', 84, '3-2-1', 'it', kit('plain', '#1e63c4', '#f4f4f0', '#f4f4f0', '#1e63c4'), kit('plain', '#f4f4f0', '#1e63c4', '#1e63c4')),
+  N('esp', 'スペイン', 'スペイン', 'ESP', 89, '2-3-1', 'es', kit('sleeves', '#cf1f2b', '#f3bf26', '#1c2c63', '#1c2c63', '#f3bf26'), kit('plain', '#f2e9c4', '#cf1f2b', '#f2e9c4')),
+  N('eng', 'イングランド', 'イングランド', 'ENG', 88, '2-3-1', 'en', kit('plain', '#f7f7f5', '#20305f', '#20305f', '#f7f7f5'), kit('plain', '#c9232e', '#f7f7f5', '#f7f7f5')),
+  N('ned', 'オランダ', 'オランダ', 'NED', 85, '2-1-3', 'nl', kit('plain', '#f36c21', '#17181c', '#f4f4f0', '#f36c21', '#17181c'), kit('plain', '#1e2f66', '#f36c21', '#1e2f66')),
+  N('por', 'ポルトガル', 'ポルトガル', 'POR', 87, '2-2-2', 'br', kit('halves', '#b3202c', '#17724a', '#17724a', '#b3202c', '#f3cf4d'), kit('plain', '#f4f4f0', '#b3202c', '#f4f4f0')),
+  N('bel', 'ベルギー', 'ベルギー', 'BEL', 83, '2-2-2', 'fr', kit('sash', '#c8202b', '#f3c62f', '#17181c', '#c8202b', '#17181c'), kit('plain', '#f3c62f', '#17181c', '#17181c')),
+  N('cro', 'クロアチア', 'クロアチア', 'CRO', 83, '2-3-1', 'hr', kit('check', '#f7f7f5', '#d42a33', '#f7f7f5', '#2456a8', '#2456a8'), kit('check', '#22305c', '#2f58a8', '#22305c')),
+  N('mar', 'モロッコ', 'モロッコ', 'MAR', 84, '3-2-1', 'ma', kit('plain', '#a81e2a', '#1c7a4c', '#1c7a4c', '#a81e2a'), kit('plain', '#f4f4f0', '#a81e2a', '#f4f4f0')),
+  N('kor', '韓国', '韓国', 'KOR', 78, '2-3-1', 'kr', kit('plain', '#dd2a3b', '#17181c', '#17181c', '#dd2a3b'), kit('plain', '#f4f4f0', '#dd2a3b', '#f4f4f0')),
+  N('usa', 'アメリカ', 'アメリカ', 'USA', 77, '2-2-2', 'en', kit('hoops', '#f7f7f5', '#c8303c', '#253a78', '#f7f7f5', '#253a78'), kit('plain', '#253a78', '#c8303c', '#253a78')),
+  N('mex', 'メキシコ', 'メキシコ', 'MEX', 78, '2-1-3', 'es', kit('plain', '#0f7a4d', '#f4f4f0', '#f4f4f0', '#c5262f'), kit('plain', '#8a1f33', '#f4f4f0', '#8a1f33')),
+];
+
+const C = (id, name, short, div, str, form, home, away) => ({ id, name, short, div, str, form, region: 'jp', home, away });
+export const CLUBS = [
+  // 4部
+  C('iso', '磯ノ浜シーガルズ', '磯ノ浜', 4, 45, '2-2-2', kit('hoops', '#f5f5f2', '#2f8fc4', '#2f8fc4', '#f5f5f2', '#1c3d5a'), kit('plain', '#f0b429', '#1c3d5a', '#1c3d5a')),
+  C('tak', '竹ノ森バンブーズ', '竹ノ森', 4, 47, '3-2-1', kit('stripes', '#3f9b4a', '#c9df5a', '#1f4a2a', '#3f9b4a', '#ffffff'), kit('plain', '#f5f5f2', '#3f9b4a', '#f5f5f2')),
+  C('nek', '猫又坂ブラックキャッツ', '猫又坂', 4, 49, '2-1-3', kit('plain', '#1b1b1f', '#f29a2e', '#1b1b1f', '#f29a2e', '#f29a2e'), kit('plain', '#f29a2e', '#1b1b1f', '#1b1b1f')),
+  C('yuk', '湯けむりFC', '湯けむり', 4, 46, '2-3-1', kit('band', '#e98aa0', '#ffffff', '#ffffff', '#e98aa0', '#7a2740'), kit('plain', '#7a2740', '#e98aa0', '#7a2740')),
+  C('kit', '北風ペンギンズ', '北風', 4, 48, '3-1-2', kit('halves', '#1d2638', '#f5f5f2', '#1d2638', '#f2b632', '#f2b632'), kit('plain', '#7cc4e6', '#1d2638', '#1d2638')),
+  C('tai', '大漁マグロ団', '大漁', 4, 51, '2-2-2', kit('sash', '#c62f38', '#f5f5f2', '#22386e', '#c62f38', '#f5f5f2'), kit('plain', '#22386e', '#c62f38', '#22386e')),
+  C('rai', '雷坂サンダース', '雷坂', 4, 53, '2-1-3', kit('plain', '#f3cc27', '#2a2a2e', '#2a2a2e', '#f3cc27', '#2a2a2e'), kit('plain', '#2a2a2e', '#f3cc27', '#f3cc27')),
+  // 3部
+  C('hos', '星見台スターゲイザーズ', '星見台', 3, 56, '2-3-1', kit('pin', '#272d63', '#8f97e0', '#272d63', '#f3d35c', '#f3d35c'), kit('plain', '#f3d35c', '#272d63', '#272d63')),
+  C('kir', '霧ヶ丘ミスト', '霧ヶ丘', 3, 57, '3-2-1', kit('hoops', '#c3cbd2', '#8b98a5', '#4a5560', '#c3cbd2', '#23292f'), kit('plain', '#4a5560', '#c3cbd2', '#4a5560')),
+  C('kur', '黒鉄アイアンズ', '黒鉄', 3, 60, '3-1-2', kit('stripes', '#2a2d33', '#6b7480', '#2a2d33', '#d8562b', '#ffffff'), kit('plain', '#d8562b', '#2a2d33', '#2a2d33')),
+  C('sak', '桜並木ブロッサム', '桜並木', 3, 58, '2-3-1', kit('sleeves', '#f2a7bd', '#c83f69', '#ffffff', '#f2a7bd', '#8f2447'), kit('plain', '#ffffff', '#c83f69', '#c83f69')),
+  C('kaz', '風切ファルコンズ', '風切', 3, 61, '2-1-3', kit('sash', '#1f8a84', '#f5f5f2', '#123f42', '#1f8a84', '#f5f5f2'), kit('plain', '#f5f5f2', '#1f8a84', '#123f42')),
+  C('yun', '夕凪サンセット', '夕凪', 3, 59, '2-2-2', kit('halves', '#e8652d', '#f2a93b', '#6b2145', '#e8652d', '#ffffff'), kit('plain', '#6b2145', '#f2a93b', '#6b2145')),
+  C('oni', '鬼ヶ島オーガ', '鬼ヶ島', 3, 63, '3-1-2', kit('check', '#a32633', '#7d1b29', '#1c1c20', '#a32633', '#f2c14a'), kit('plain', '#1c1c20', '#a32633', '#1c1c20')),
+  C('hyo', '氷見沢ホワイトウルフ', '氷見沢', 3, 62, '2-2-2', kit('band', '#eef3f6', '#4f8fb8', '#eef3f6', '#4f8fb8', '#22495f'), kit('plain', '#22495f', '#eef3f6', '#22495f')),
+  // 2部
+  C('sui', '翠嵐グリーンウィンド', '翠嵐', 2, 66, '2-3-1', kit('pin', '#0f6b46', '#2fa36f', '#ffffff', '#0f6b46', '#ffffff'), kit('plain', '#ffffff', '#0f6b46', '#0f6b46')),
+  C('kin', '金獅子ライオンハーツ', '金獅子', 2, 69, '2-2-2', kit('sleeves', '#d9a321', '#5a2a1c', '#5a2a1c', '#d9a321', '#3a1a10'), kit('plain', '#5a2a1c', '#d9a321', '#5a2a1c')),
+  C('sou', '蒼海ブルーオルカ', '蒼海', 2, 68, '3-2-1', kit('hoops', '#1a5fa8', '#123f78', '#0f2c56', '#1a5fa8', '#ffffff'), kit('plain', '#ffffff', '#1a5fa8', '#ffffff')),
+  C('gur', '紅蓮フェニックス', '紅蓮', 2, 71, '2-1-3', kit('halves', '#d6312b', '#8f1d22', '#8f1d22', '#f0a030', '#f7d25a'), kit('plain', '#f0a030', '#8f1d22', '#8f1d22')),
+  C('gin', '銀狼シルバーファング', '銀狼', 2, 70, '3-1-2', kit('stripes', '#d6dade', '#9aa3ab', '#30353b', '#d6dade', '#1c1f23'), kit('plain', '#30353b', '#d6dade', '#30353b')),
+  C('shi', '白鷺ヘロンズ', '白鷺', 2, 67, '2-3-1', kit('sash', '#fafaf7', '#d43a4c', '#fafaf7', '#d43a4c', '#a01e33'), kit('plain', '#a01e33', '#fafaf7', '#a01e33')),
+  C('sid', '紫電ボルテックス', '紫電', 2, 73, '2-2-2', kit('pin', '#5b2a8c', '#a06fd6', '#2b1547', '#5b2a8c', '#f3e14d'), kit('plain', '#f3e14d', '#5b2a8c', '#2b1547')),
+  C('dai', '大地グランドベア', '大地', 2, 72, '3-2-1', kit('band', '#7a4a2a', '#e8c48a', '#3d2516', '#7a4a2a', '#ffffff'), kit('plain', '#e8c48a', '#3d2516', '#3d2516')),
+  // 1部
+  C('tei', '帝都ロイヤルズ', '帝都', 1, 78, '2-3-1', kit('plain', '#f7f7f4', '#b89443', '#f7f7f4', '#f7f7f4', '#8a6a22'), kit('plain', '#22264a', '#b89443', '#22264a')),
+  C('ten', '天馬ペガサス', '天馬', 1, 80, '2-1-3', kit('sleeves', '#9fd4f2', '#ffffff', '#ffffff', '#9fd4f2', '#1f4d73'), kit('plain', '#1f4d73', '#9fd4f2', '#1f4d73')),
+  C('sir', '不知火フレイム', '不知火', 1, 81, '2-2-2', kit('stripes', '#e24a1f', '#1d1b22', '#1d1b22', '#e24a1f', '#ffffff'), kit('plain', '#ffffff', '#e24a1f', '#ffffff')),
+  C('ryu', '龍神ドラグーン', '龍神', 1, 83, '3-1-2', kit('check', '#0d5c54', '#0a4640', '#0a4640', '#d8b04a', '#e8c868'), kit('plain', '#d8b04a', '#0a4640', '#0a4640')),
+  C('tsu', '月影ナイトメア', '月影', 1, 84, '2-3-1', kit('halves', '#25222e', '#4b4168', '#25222e', '#8f83c4', '#d9d2f2'), kit('plain', '#d9d2f2', '#25222e', '#25222e')),
+  C('tor', '王虎タイガーロード', '王虎', 1, 86, '2-1-3', kit('hoops', '#f08a1d', '#26211c', '#26211c', '#f08a1d', '#ffffff'), kit('plain', '#26211c', '#f08a1d', '#26211c')),
+  C('mus', '無双アルティマ', '無双', 1, 88, '2-2-2', kit('band', '#16161a', '#e3e3e6', '#16161a', '#e3e3e6', '#ffffff'), kit('plain', '#e3e3e6', '#16161a', '#16161a')),
+  C('hao', '覇道エンペラーズ', '覇道', 1, 91, '2-3-1', kit('sash', '#7d1025', '#e0b64c', '#7d1025', '#e0b64c', '#f3d98a'), kit('plain', '#e9e4d6', '#7d1025', '#e9e4d6')),
+];
+export const ALL_TEAMS = [...NATIONS, ...CLUBS];
+export const teamById = (id) => ALL_TEAMS.find((t) => t.id === id);
+
+const NAMES = {
+  jp: '佐藤 鈴木 高橋 田中 伊藤 渡辺 山本 中村 小林 加藤 吉田 山田 佐々木 山口 松本 井上 木村 林 斎藤 清水 山崎 森 池田 橋本 阿部 石川 山下 中島 石井 小川 前田 岡田 長谷川 藤田 後藤 近藤 村上 遠藤 青木 坂本 福田 太田 西村 藤井 金子 岡本 藤原 三浦 中野 原田 松田 竹内 小野 田村 中山 和田 石田 森田 上田 原 内田 柴田 酒井 宮崎 横山 高木 安藤 宮本 大野 小島 谷口 今井 工藤 高田 増田 丸山 杉山 村田 大塚 新井 小山 平野 藤本 河野 上野 野口 武田 松井 千葉 菅原 岩崎 桜井 久保田 木下 野村 松尾 菊地 市川 杉本 古川 島田 水野 桑原 早川 黒田 風間 氷室 鷹野 獅子堂 不破 神楽 雪村 鬼塚 龍崎 御影 九条 早乙女 鳴海 天城'.split(' '),
+  br: 'カルヴァリョ モンテイロ ペレイラ アルヴェス テイシェイラ ノゲイラ バルボーザ カストロ リベイロ サントス モラエス ヴィエイラ ドゥアルテ ピニェイロ'.split(' '),
+  es: 'ガルシア モレーノ エレーラ カスティーヨ ベニテス ロハス アギーレ マルドナド ソリス ヴァルガス オルテガ キンタナ セラーノ パディージャ'.split(' '),
+  fr: 'ルフェーヴル モロー デュボワ ガルニエ ルソー シャルパンティエ ブランシャール メルシエ フォンテーヌ マルシャン コリニョン ヴェルメール ルノワール ティボー'.split(' '),
+  de: 'シュナイダー ホフマン ベッカー ヴァーグナー シュルツ ケラー リヒター ブラント フォークト ロート ハルトマン ヴィンター クラウゼ ジーゲル'.split(' '),
+  it: 'ロッシ ビアンキ フェラーラ マリーニ コロンボ リッチ モレッティ バルビエリ サンティーニ ガッティ ロンバルディ カルーソ ヴィターレ ネーリ'.split(' '),
+  en: 'ウォーカー クラーク ベネット フォスター ハリソン ウェルズ マーシャル コールマン グラント ブルックス サリヴァン ホーキンス リード ウェスト'.split(' '),
+  nl: 'ファンデル デヨンゲ フィッセル バッカー スミット ヤンセン マイヤー ムルデル ブラウ コスター ペータース ドライヤー フェルメール ホーホ'.split(' '),
+  hr: 'ホルヴァト コヴァチ バビッチ マリッチ ユーリッチ クネジェ ペトロヴィ トミッチ ヴコヴ ラディッチ パヴリッチ グルギッチ ボジッチ ズリニ'.split(' '),
+  ma: 'ベンアリ エルアミン ハッサニ ラシディ タジ ブアジズ ムラド ザヒル ナシリ カリム イドリシ サイーディ ファシ アラウィ'.split(' '),
+  kr: 'キム・ソジュン イ・ドユン パク・シウ チェ・ハジュン チョン・ジホ カン・ミンジェ チョ・ウジン ユン・ソンホ チャン・ヒョヌ イム・テヤン ハン・ジュノ オ・セフン ソ・ドンハ シン・ヨンジェ'.split(' '),
+};
+const SKINS = { jp: [0, 1, 1, 2], kr: [0, 1, 1], de: [0, 0, 1, 4], it: [0, 1, 2], en: [0, 0, 1, 4, 5], nl: [0, 0, 1, 5], hr: [0, 0, 1], fr: [0, 1, 4, 5, 5], br: [1, 2, 3, 4, 5], es: [1, 1, 2, 3], ma: [2, 2, 3] };
+export const SKIN_TONES = ['#f7d3b5', '#efbf98', '#d9a072', '#b87d4f', '#8a5a38', '#5f3b26'];
+export const HAIR_COLORS = ['#1d1713', '#2b1d15', '#4a2f1d', '#8a5a2b', '#d8a94a', '#b8452a', '#c9ccd2', '#2f5fb8', '#d1477a', '#3f9b6a'];
+
+export const FORMATIONS = {
+  // [役割, 横(-1..1), 縦(0=自ゴール 1=相手ゴール)]
+  '2-3-1': [['DF', -0.42, 0.22], ['DF', 0.42, 0.22], ['MF', -0.78, 0.5], ['MF', 0, 0.44], ['MF', 0.78, 0.5], ['FW', 0, 0.74]],
+  '2-2-2': [['DF', -0.42, 0.22], ['DF', 0.42, 0.22], ['MF', -0.5, 0.47], ['MF', 0.5, 0.47], ['FW', -0.4, 0.74], ['FW', 0.4, 0.74]],
+  '3-2-1': [['DF', -0.66, 0.25], ['DF', 0, 0.2], ['DF', 0.66, 0.25], ['MF', -0.45, 0.48], ['MF', 0.45, 0.48], ['FW', 0, 0.74]],
+  '2-1-3': [['DF', -0.42, 0.22], ['DF', 0.42, 0.22], ['MF', 0, 0.44], ['FW', -0.75, 0.68], ['FW', 0, 0.76], ['FW', 0.75, 0.68]],
+  '3-1-2': [['DF', -0.66, 0.25], ['DF', 0, 0.2], ['DF', 0.66, 0.25], ['MF', 0, 0.46], ['FW', -0.42, 0.73], ['FW', 0.42, 0.73]],
+};
+export const FORM_LABEL = { '2-3-1': 'バランス', '2-2-2': '正攻法', '3-2-1': '堅守速攻', '2-1-3': '超攻撃', '3-1-2': '中央突破' };
+
+// 役割ごとの能力の偏り [速さ, 決定力, パス, ドリブル, 守備, GK]
+const BIAS = { GK: [-14, -30, -6, -22, -10, 6], DF: [0, -18, -3, -9, 9, -50], MF: [0, -3, 7, 5, -2, -50], FW: [6, 9, -3, 6, -18, -50] };
+export const STAT_KEYS = ['spd', 'sht', 'pas', 'dri', 'def', 'gk'];
+export const STAT_LABEL = { spd: '速さ', sht: '決定力', pas: 'パス', dri: 'ドリブル', def: '守備', gk: 'GK' };
+
+export function overall(p) {
+  const s = p.st;
+  const w = { GK: [0.05, 0, 0.1, 0, 0.05, 0.8], DF: [0.25, 0.02, 0.18, 0.1, 0.45, 0], MF: [0.2, 0.15, 0.35, 0.2, 0.1, 0], FW: [0.25, 0.4, 0.1, 0.25, 0, 0] }[p.pos];
+  return Math.round(STAT_KEYS.reduce((a, k, i) => a + s[k] * w[i], 0) - { GK: 3, DF: 3, MF: 2, FW: 5 }[p.pos]);
+}
+export function makeLook(r, region = 'jp') {
+  return { skin: r.pick(SKINS[region] || SKINS.jp), hair: r.int(0, 7), hc: region === 'jp' || region === 'kr' ? r.pick([0, 0, 0, 1, 1, 2, 3, 5]) : r.pick([0, 0, 1, 1, 2, 3, 4]), brow: r.int(0, 3), mouth: r.int(0, 2), h: r.range(0.96, 1.05), beard: r.chance(region === 'jp' ? 0.1 : 0.3) ? 1 : 0 };
+}
+export function makePlayer(r, { pos, str, region = 'jp', name, num }) {
+  const st = {};
+  STAT_KEYS.forEach((k, i) => { st[k] = Math.round(clamp(str + BIAS[pos][i] + r.gauss() * 4, 12, 99)); });
+  return { name: name || r.pick(NAMES[region] || NAMES.jp), num, pos, st, look: makeLook(r, region) };
+}
+const NUMS = { GK: [1], DF: [2, 3, 4, 5], MF: [6, 8, 7, 10], FW: [9, 11, 10, 7] };
+const cache = new Map();
+// チームの先発7人（決定的に生成されるので、毎回同じ顔ぶれになる）
+export function squadOf(team) {
+  if (team.squad) return team.squad;
+  if (cache.has(team.id)) return cache.get(team.id);
+  const r = new RNG(hashStr('sq-' + team.id));
+  const names = r.shuffle(NAMES[team.region] || NAMES.jp);
+  const used = new Set();
+  const list = [['GK', 0, 0.03], ...FORMATIONS[team.form]].map(([pos], i) => {
+    const num = [...NUMS[pos], 13, 14, 15, 16, 17, 18, 19].find((n) => !used.has(n));
+    used.add(num);
+    // エース番号は少し強い
+    const ace = num === 10 || (pos === 'FW' && num === 9) ? 4 : 0;
+    return makePlayer(r, { pos, str: team.str + ace, region: team.region, name: names[i], num });
+  });
+  cache.set(team.id, list);
+  return list;
+}
+export const randomName = (r, region = 'jp') => r.pick(NAMES[region] || NAMES.jp);
+
+const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export function colorDist(a, b) {
+  const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b), rm = (r1 + r2) / 2;
+  return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2);
+}
+export const luma = (h) => { const [r, g, b] = rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+export const mainColor = (k) => (k.pat === 'stripes' || k.pat === 'halves' || k.pat === 'hoops' ? mix(k.c1, k.c2, 0.35) : k.c1);
+export function mix(a, b, t) { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+// 色が近いときはアウェイ側が着替える
+export function pickKits(home, away) {
+  const h = home.home, hc = mainColor(h);
+  const a = colorDist(hc, mainColor(away.home)), b = colorDist(hc, mainColor(away.away));
+  return [h, a > 210 || a >= b ? away.home : away.away];
+}

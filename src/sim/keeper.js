@@ -1,0 +1,168 @@
+// ゴールキーパー
+import { clamp, clamp01, lerp, hyp, segDist } from '../core/math.js';
+import { F, BR } from './ball.js';
+import { interceptOf } from './ai.js';
+
+const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez); if (d < 0.08) { g.dx = g.dz = 0; return; } const v = Math.min(m.vmax(g) * k, d * 7); g.dx = (ex / d) * v; g.dz = (ez / d) * v; };
+
+export function keeperReact(m, g) { g.react = null; }
+
+export function keeperAI(m, g, dt) {
+  const s = m.dir(g.team), gz = -s * F.HL, b = m.ball, lv = m.lv(g.team), gs = clamp01((g.st.gk + (g.team === m.user ? m.mine : lv.keeper)) / 100);
+  g.face = null;
+  if (m.owner === g) {
+    if (g.state === 'dive') return;
+    if (m.phase !== 'play') return;
+    if (g.state !== 'hold') { m.setState(g, 'hold'); g.holdT = 0; }
+    g.holdT += dt; g.dx = g.dz = 0; g.face = Math.atan2(0, s);
+    const wait = m.isUser(g) ? 3.2 : g.holdMax || (g.holdMax = m.rng.range(0.9, 1.6));
+    if (g.holdT > wait) { g.holdMax = 0; distribute(m, g, s); }
+    return;
+  }
+  if (g.state === 'dive' || g.state === 'fall') return;
+  if (g.state === 'hold') m.setState(g, 'run');
+  g.dx = g.dz = 0;
+  g.face = Math.atan2(b.x - g.x, b.z - g.z);
+  if (m.phase === 'set' && m.set && m.set.taker === g) return;
+
+  // 枠に飛んでくる球を察知
+  const toward = !m.owner && b.vz * -s > 7;
+  if (toward) {
+    const c = crossing(m, g.z, -s);
+    if (c && Math.abs(c.x) < F.GW + 0.7 && c.y < F.GH + 0.5) {
+      if (!g.react) g.react = { at: m.time + lerp(0.29, 0.15, gs) + lv.react * (m.user >= 0 ? 1 : 0) + m.rng.range(0, 0.05) };
+      if (m.time >= g.react.at) {
+        const dx = c.x - g.x, need = Math.abs(dx);
+        if (need > 0.62 || c.y > 2.0 || (c.y < 0.5 && need > 0.35)) {
+          // 届く時間があるなら足を運んでから
+          if (c.t > 0.5 && need > 1) { go(m, g, c.x, g.z, 0.95); return; }
+          m.dive(g, c.x + m.rng.gauss() * lerp(0.3, 0.08, gs), c.y + m.rng.gauss() * 0.12, Math.max(0.1, c.t));
+          g.react = null;
+          return;
+        }
+        go(m, g, c.x, g.z, 0.9);
+        return;
+      }
+      return;
+    }
+  } else g.react = null;
+
+  const own = m.owner, inBox = (x, z) => Math.abs(x) < F.BOXW && z * -s > F.HL - F.BOXL;
+  // こぼれ球に飛び出す
+  if (!own && m.phase === 'play') {
+    const it = interceptOf(m, g);
+    if (inBox(it.x, it.z)) {
+      let opp = 9; for (const q of m.players) if (q.team !== g.team && !q.out) opp = Math.min(opp, interceptOf(m, q).t);
+      if (it.t < opp - 0.08 || (it.d < 3 && it.t < opp + 0.1)) { go(m, g, it.x, it.z, 1.15); return; }
+    }
+  }
+  // 1対1で間合いを詰める
+  const D = hyp(b.x, b.z - gz);
+  let out = clamp(D * 0.11, 0.7, 4.2);
+  if (own && own.team !== g.team && D < 15 && Math.abs(b.x) < 11) {
+    let cover = false;
+    for (const q of m.players) if (q.team === g.team && !q.gk && !q.out && hyp(q.x - b.x, q.z - b.z) < 2.4 && (q.z - b.z) * -s > -0.3) cover = true;
+    if (!cover) out = clamp(D * 0.42, 1, 5);
+    const d = hyp(g.x - b.x, g.z - b.z);
+    if (d < 1.35 && own.prot <= 0 && own.feint <= 0 && m.rng.chance(dt * 5 * (0.5 + gs))) {
+      own.stun = 0.6; own.cd = 0.8; own.pend = null; m.owner = g; m.setLast(g); g.holdT = 0; m.passTo = null; m.prevPass = null;
+      g.s.sv++; m.stats[g.team].save++; m.ev('save', { p: g, k: 'smother' });
+      return;
+    }
+  }
+  const ux = b.x / (D || 1), uz = (b.z - gz) / (D || 1);
+  go(m, g, clamp(ux * out * 1.05, -F.GW + 0.4, F.GW - 0.4), gz + uz * out, 0.75);
+}
+
+function crossing(m, z, s) {
+  const P = m.pred, n = P.length / 3, b = m.ball;
+  let px = b.x, py = b.y, pz = b.z;
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], nz = P[i * 3 + 2];
+    if ((pz - z) * s < 0 && (nz - z) * s >= 0) { const u = (z - pz) / (nz - pz || 1); return { x: lerp(px, x, u), y: lerp(py, y, u), t: (i + u) / 30 }; }
+    px = x; py = y; pz = nz;
+  }
+  return null;
+}
+
+function distribute(m, g, s) {
+  let best = null, bv = 0.3;
+  for (const q of m.players) {
+    if (q.team !== g.team || q === g || q.out) continue;
+    const d = hyp(q.x - g.x, q.z - g.z), o = m.nearestOpp(q.x, q.z, g.team).d;
+    const v = m.laneSafety(g.x, g.z, q.x, q.z, g.team) * clamp01(o / 5) + (q.z - g.z) * s * 0.006 - (d > 30 ? 0.5 : 0);
+    if (v > bv) { bv = v; best = q; }
+  }
+  g.state = 'run'; m.ball.y = 0.4;
+  m.pass(g, 0, s, best && m.rng.chance(0.72) ? 'ground' : 'lob', best);
+  m.setState(g, 'throw', 0.35);
+}
+
+// ボールとキーパーの接触。触ったら true
+export function keeperContact(m, ox, oy, oz) {
+  const b = m.ball, S = m.special;
+  for (let t = 0; t < 2; t++) {
+    const g = m.gkOf(t);
+    if (g.cd > 0 && !S) { continue; }
+    if (S && (S.team === t)) continue;
+    const s = m.dir(t), gs = clamp01((g.st.gk + (t === m.user ? m.mine : 0)) / 100);
+    // ユーザーの手で止める場面
+    if (S && S.gk && S.gk.user) {
+      if (S.gk.checked || S.ft < S.T * 0.86) return false;
+      S.gk.checked = true;
+      const a = m.saveAim || { x: 0, y: 1 }, c = S.cross;
+      const d = Math.min(hyp(a.x - c.x, (a.y - c.y) * 0.9), hyp((S.gk.ax ?? 9) - c.x, ((S.gk.ay ?? 9) - c.y) * 0.9));
+      m.ev('savetry', { d, r: S.gk.r });
+      if (d < S.gk.r && Math.abs(c.x) < F.GW + 0.2 && c.y < F.GH + 0.2) { b.x = c.x; b.y = c.y; save(m, g, d < S.gk.r * 0.42, s, c.x - g.x, 26); return true; }
+      return false;
+    }
+    if (m.last === g && m.time - (g.relAt || -9) < 0.4) continue;
+    const dive = g.state === 'dive' && g.t < g.dur + 0.35;
+    const { d, t: u } = segDist(g.x, g.z, ox, oz, b.x, b.z);
+    if (d > 2.4) continue;
+    const y = lerp(oy, b.y, u), x = lerp(ox, b.x, u), sp = hyp(b.vx, b.vz);
+    if (y > 2.75) continue;
+    let hit = false, off = 0;
+    if (dive) {
+      if (d > 1.6) continue;
+      // 胴体から手先までの線分との距離（横x高さ）
+      const k = clamp01(g.t / Math.max(0.12, g.dur)), hx = g.x + g.v3 * 1.05 * k, hy = lerp(1.1, g.v4, k), bx0 = g.x - g.v3 * 0.2, by0 = lerp(0.9, 0.45 + g.v4 * 0.25, k);
+      const L = segDist(x, y, bx0, by0, hx, hy);
+      const R = 0.3 + gs * 0.13;
+      const dz = Math.abs(lerp(oz, b.z, u) - g.z);
+      if (L.d < R && dz < 0.9) { hit = true; off = L.d / R + L.t * 0.5; }
+      else if (Math.abs(x - g.x) < 0.42 && y < 1.75 && dz < 0.7) { hit = true; off = 0.5; }
+    } else {
+      const R = m.owner ? 0 : 0.62;
+      if (d < R && y < 2.35) { hit = true; off = d / R * 0.6 + (y > 1.9 ? 0.3 : 0); }
+    }
+    if (!hit) continue;
+    // 反応が間に合わない至近弾はすり抜けることもある
+    if (sp > 14 && !dive && m.rng.chance(clamp01((sp - 14) / 40) * (1.1 - gs))) { g.cd = 0.4; continue; }
+    if (sp > 17 && m.last && m.last.team !== t && m.rng.chance(0.05 + (1 - gs) * 0.1)) { g.cd = 0.4; b.vx *= 0.7; b.vz *= 0.7; m.predTick = 0; continue; } // 弾いたが入る
+    save(m, g, m.rng.chance(clamp(1.32 - sp / 26 - off * 0.32 + gs * 0.25, 0.04, 1)), s, x - g.x, sp);
+    return true;
+  }
+  return false;
+}
+
+function save(m, g, caught, s, dx, sp) {
+  const b = m.ball, S = m.special, shot = m.last && m.last.team !== g.team && (S || (sp > 9 && m.time - m.shotAt < 2.5));
+  b.path = null; b.curl = 0; b.fire = false;
+  const from = m.last;
+  if (shot) { g.s.sv++; m.stats[g.team].save++; if (!S || S.kind !== 'so') m.addGauge(g.team, 0.06); }
+  if (caught) {
+    b.vx = b.vy = b.vz = 0; m.owner = g; g.holdT = 0; g.holdMax = 0; m.setLast(g); m.passTo = null; m.passFrom = null; m.prevPass = null;
+    if (m.isUser(g) && !S) m.setCtrl(g);
+  } else {
+    const sd = Math.sign(dx) || (m.rng.chance(0.5) ? 1 : -1), wide = Math.abs(b.x) > F.GW * 0.55;
+    b.vx = sd * m.rng.range(4, 9); b.vy = m.rng.range(1.5, 4.5);
+    b.vz = wide && m.rng.chance(0.55) ? -s * m.rng.range(3, 7) : s * m.rng.range(3, 9);
+    if (wide && b.vz * -s > 0) { b.x = Math.sign(b.x) * (F.GW + 0.35); }
+    m.setLast(g); g.cd = 0.5; m.predTick = 0; m.passTo = null; m.passFrom = null; m.prevPass = null; m.noTouch = 0.12;
+  }
+  m.shotBy = null;
+  if (shot) m.ev('save', { p: g, k: caught ? 'catch' : 'parry', from, sp });
+  else m.ev('claim', { p: g });
+  if (S) m.endSpecial(false);
+}
