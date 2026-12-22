@@ -15,10 +15,10 @@ export const DT = 1 / 60;
 // lag=こちらのパスに反応するまでの秒 cut=通り道で足に当てる確率 reach=足の届く幅(m) calm=受けた直後に奪われない秒 grip=体を寄せてから奪いにかかるまでの秒
 export const LEVELS = [
   { name: '入門', speed: 0.86, think: 0.46, err: 2.0, press: 0.3, react: 0.14, steal: 0.45, gauge: 0.2, keeper: -18, mine: 12, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7 },
-  { name: 'ふつう', speed: 0.93, think: 0.33, err: 1.35, press: 0.5, react: 0.1, steal: 0.62, gauge: 0.55, keeper: -13, mine: 7, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55 },
-  { name: '手ごわい', speed: 0.96, think: 0.27, err: 1.2, press: 0.62, react: 0.08, steal: 0.72, gauge: 0.7, keeper: -10, mine: 3, lag: 0.34, cut: 0.83, reach: 0.67, calm: 0.18, grip: 0.48 },
-  { name: '超一流', speed: 0.98, think: 0.22, err: 1.05, press: 0.75, react: 0.05, steal: 0.8, gauge: 0.8, keeper: -6, mine: 1, lag: 0.3, cut: 0.88, reach: 0.71, calm: 0.22, grip: 0.4 },
-  { name: '伝説', speed: 1.01, think: 0.15, err: 0.85, press: 0.95, react: 0.02, steal: 1, gauge: 0.95, keeper: 0, mine: 0, lag: 0.24, cut: 0.94, reach: 0.76, calm: 0.26, grip: 0.32 },
+  { name: 'ふつう', speed: 0.94, think: 0.31, err: 1.3, press: 0.52, react: 0.1, steal: 0.62, gauge: 0.55, keeper: -13, mine: 7, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55 },
+  { name: '手ごわい', speed: 0.98, think: 0.24, err: 1.1, press: 0.74, react: 0.06, steal: 0.84, gauge: 0.75, keeper: -7, mine: 3, lag: 0.34, cut: 0.83, reach: 0.67, calm: 0.18, grip: 0.48 },
+  { name: '超一流', speed: 1.0, think: 0.19, err: 0.98, press: 0.9, react: 0.03, steal: 0.95, gauge: 0.85, keeper: -3, mine: 1, lag: 0.3, cut: 0.88, reach: 0.71, calm: 0.22, grip: 0.4 },
+  { name: '伝説', speed: 1.02, think: 0.14, err: 0.8, press: 1.05, react: 0, steal: 1.12, gauge: 0.95, keeper: 3, mine: 0, lag: 0.24, cut: 0.94, reach: 0.76, calm: 0.26, grip: 0.32 },
 ];
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
 
@@ -249,7 +249,8 @@ export class Match {
     if (this.owner && this.owner.team === u) { if (this.ctrl !== this.owner) this.setCtrl(this.owner); return; }
     if (this.passTo && this.passTo.team === u && !this.owner) { if (this.ctrl !== this.passTo) this.setCtrl(this.passTo); return; }
     if (this.phase === 'set') return;
-    if (this.ctrlT < 0.55 && this.ctrl && !this.ctrl.out && !this.ctrl.gk) return;
+    const busy = this.stick.m > 0.3; // 走っている最中は、むやみに替えない
+    if (this.ctrlT < (busy ? 1.05 : 0.5) && this.ctrl && !this.ctrl.out && !this.ctrl.gk) return;
     if (this.tick % 6) return;
     const b = this.bestDefender();
     if (!b || b === this.ctrl) return;
@@ -258,7 +259,7 @@ export class Match {
     const c = this.ctrl, bc = this.bestCost;
     const o = this.owner || this.ball, s = this.dir(u);
     const cd = this.owner ? hyp(c.x - o.x, c.z - o.z) + ((o.z - c.z) * s < 0.5 ? 5 : 0) : interceptOf(this, c).t * 7;
-    if (cd > bc + (this.stick.m > 0.3 ? 5.5 : 2.5) || c.stun > 0.3) this.setCtrl(b);
+    if (cd > bc + (busy ? 7.5 : 2.5) || c.stun > 0.3) this.setCtrl(b);
   }
   switchManual() {
     const c = this.ctrl;

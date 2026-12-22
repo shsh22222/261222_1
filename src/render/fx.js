@@ -86,7 +86,7 @@ export class Markers {
   constructor(scene, color) {
     this.g = new T.Group(); this.scene = scene; scene.add(this.g); this.res = [];
     const ring = (r0, r1, c, o = 0.95) => { const g = new T.RingGeometry(r0, r1, 40); g.rotateX(-Math.PI / 2); const m = new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const q = new T.Mesh(g, m); q.renderOrder = 1; q.visible = false; this.g.add(q); this.res.push(g, m); return q; };
-    this.me = ring(0.62, 0.8, '#ffffff'); this.me2 = ring(0.8, 0.9, color); this.next = ring(0.5, 0.62, '#ffffff', 0.6); this.land = ring(0.7, 0.95, '#ffffff', 0.9); this.rec = ring(0.55, 0.72, color, 0.9);
+    this.me = ring(0.62, 0.8, '#ffffff'); this.me2 = ring(0.8, 0.9, color); this.next = ring(0.66, 0.92, '#ffd23e', 0.95); this.land = ring(0.7, 0.95, '#ffffff', 0.9); this.rec = ring(0.55, 0.72, color, 0.9);
     const ag = new T.ConeGeometry(0.24, 0.4, 4); ag.rotateX(Math.PI); const am = new T.MeshBasicMaterial({ color }); this.arrow = new T.Mesh(ag, am); this.arrow.visible = false; this.g.add(this.arrow); this.res.push(ag, am);
     // ゴール面の照準
     const tg = new T.RingGeometry(0.2, 0.3, 28), tm = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, side: T.DoubleSide, depthTest: false }); this.aim = new T.Mesh(tg, tm); this.aim.renderOrder = 9; this.aim.visible = false; this.g.add(this.aim); this.res.push(tg, tm);

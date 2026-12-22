@@ -2,7 +2,7 @@
 import { h, clear, icon, shirt, btn } from './dom.js';
 import { F } from '../sim/match.js';
 import { mainColor, luma } from '../data/teams.js';
-import { clamp01, hyp } from '../core/math.js';
+import { clamp, clamp01, hyp } from '../core/math.js';
 
 const LBL = { atk: { pass: 'パス', shoot: 'シュート', through: 'スルー', feint: 'かわす' }, def: { pass: 'プレス', shoot: 'タックル', through: '切替', feint: '' }, throw: { pass: '投げる', shoot: '', through: '', feint: '' }, corner: { pass: '短く', shoot: '蹴る', through: '', feint: '' }, kick: { pass: 'パス', shoot: '大きく', through: '', feint: '' }, gk: { pass: 'パス', shoot: '大きく', through: '', feint: '' } };
 export class Hud {
@@ -16,10 +16,11 @@ export class Hud {
     const tm = (i) => h('div', { class: 'st', style: { background: this.col[i], color: this.fg[i] } }, h('span', null, m.teams[i].short));
     this.bar = h('div', { class: 'sb' }, tm(0), h('div', { class: 'sc' }, this.sc[0], h('u', null, '−'), this.sc[1]), tm(1), this.clk);
     this.line = h('p', { class: 'live', 'aria-live': 'off' }); this.pop = h('div', { class: 'pop' }); this.big = h('div', { class: 'big' }); this.hin = h('div', { class: 'hint' }); this.tag = h('div', { class: 'tag' }); this.en = h('i'); this.tag2 = h('span'); this.tag.append(this.tag2, h('em', null, this.en));
+    this.ptn = h('b'); this.pta = h('i'); this.pt = h('div', { class: 'pto' }, this.pta, this.ptn);
     this.tb = h('div', { class: 'tbar' }, h('i')); this.wip = h('div', { class: 'wipe' }, h('i'), h('i'), h('i')); this.so = h('div', { class: 'sorow' }); this.coachEl = h('div', { class: 'coach' });
     this.pauseB = btn('pz', icon('pause', 26, 4), () => play.pause(), { aria: '一時停止' });
     this.pad = h('div', { class: 'pad' }, this.btn.feint, this.btn.through, this.btn.pass, this.btn.shoot, this.btn.zone);
-    this.el = h('div', { class: 'hud' + (set.left ? ' left' : '') + (play.cfg.tutorial ? ' tut' : ''), style: { '--k': set.size, '--c0': this.col[0], '--c0f': this.fg[0], '--c1': this.col[1], '--c1f': this.fg[1] } }, this.layer, this.cv, this.tag, this.base, this.radar, this.bar, this.line, this.pad, this.pop, this.hin, this.tb, this.so, this.coachEl, this.pauseB, this.big, this.wip);
+    this.el = h('div', { class: 'hud' + (set.left ? ' left' : '') + (play.cfg.tutorial ? ' tut' : ''), style: { '--k': set.size, '--c0': this.col[0], '--c0f': this.fg[0], '--c1': this.col[1], '--c1f': this.fg[1] } }, this.layer, this.cv, this.pt, this.tag, this.base, this.radar, this.bar, this.line, this.pad, this.pop, this.hin, this.tb, this.so, this.coachEl, this.pauseB, this.big, this.wip);
     app.root.append(this.el); this.mode = ''; this.c = {}; this.stick(null); if (matchMedia('(hover:hover) and (pointer:fine)').matches) { for (const [k, t] of [['pass', 'J'], ['shoot', 'K'], ['through', 'L'], ['feint', 'I'], ['zone', '␣']]) this.btn[k].append(h('kbd', null, t === '␣' ? 'Space' : t)); }
   }
   dispose() { this.el.remove(); }
@@ -52,6 +53,10 @@ export class Hud {
     if (m.user >= 0) { const g = m.gauge[m.user]; this.set('g', Math.round(g * 40), () => b.zone.style.setProperty('--g', g)); this.set('zr', g >= 1 ? (m.canZone() ? 2 : 1) : 0, (x) => { b.zone.classList.toggle('full', x > 0); b.zone.classList.toggle('go', x === 2); }); }
     // 名札とスタミナ
     const c = m.ctrl, on = show && c && !c.out; if (on) { const q = v.headOf(c); this.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-135%)`; this.set('tag', c.id, () => (this.tag2.textContent = c.name)); this.set('en', Math.round(c.en * 30), () => { this.en.style.width = c.en * 100 + '%'; this.en.style.background = c.en < 0.25 ? '#ff5a3c' : '#ffffff'; }); } this.set('tagon', on, (x) => this.tag.classList.toggle('on', x));
+    // パスの相手が画面の外にいるときは、端に背番号と向きを出す
+    const t = show && v.pick && !v.pick.out ? v.pick : null; let off = false;
+    if (t) { const q = v.headOf(t), W = innerWidth, H = innerHeight; if (!q.ok) { q.x = W - q.x; q.y = H + 60; } const wide = W > H, low = wide && q.y > H * 0.45, x = clamp(q.x, low ? 170 : 30, W - (low ? 260 : 30)), y = clamp(q.y, wide ? 60 : 96, wide ? H - 36 : H * 0.66); off = q.x < -6 || q.x > W + 6 || q.y < 40 || q.y > H; if (off) { this.pt.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; this.pta.style.transform = `rotate(${Math.atan2(q.y - y, q.x - x) || 0}rad)`; this.set('ptn', t.num, (n) => (this.ptn.textContent = n)); } }
+    this.set('pto', off, (x) => this.pt.classList.toggle('on', x));
     // 線を描く残り時間
     const tl = S && S.mode === 'draw' && S.stage === 'aim' ? 1 - S.rt / S.limit : 0; this.tb.classList.toggle('on', tl > 0); if (tl > 0) this.tb.firstChild.style.transform = `scaleX(${clamp01(tl)})`;
     if ((this.rt = (this.rt || 0) + dt) > 0.08 && show) { this.rt = 0; this.drawRadar(m); }
