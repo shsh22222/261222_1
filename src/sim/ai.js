@@ -11,7 +11,7 @@ export function interceptOf(m, p) {
   if (m.owner) { r.x = b.x; r.z = b.z; r.d = hyp(p.x - b.x, p.z - b.z); r.t = r.d / m.vmax(p); return r; }
   const v = m.vmax(p) * 1.15, P = m.pred, n = P.length / 3;
   // 相手のパスには一瞬遅れて反応する
-  const lag = m.last && m.last.team !== p.team && m.passFrom ? Math.max(0, 0.34 - (m.time - m.passAt)) : 0;
+  const lag = m.last && m.last.team !== p.team && m.passFrom ? Math.max(0, m.lv(p.team).lag - (m.time - m.passAt)) : 0;
   const wait = Math.max(0, p.stun, p.cd, lag), head = m.passKind === 'cross' && m.passFrom && m.passTo && (m.passTo === p || (p.team !== m.passTo.team && ((m.passAt * 60 + p.idx * 7) | 0) % 5 < 3 && hyp(p.x - m.passTo.x, p.z - m.passTo.z) < 3.2)); // 受け手は頭の高さで合わせる
   for (let i = 0; i < n; i++) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], t = (i + 1) / 30;
@@ -50,6 +50,19 @@ function goTo(m, p, x, z, k = 1, urgent = false) {
 }
 
 const spot = {};
+// 持っている選手のそばで、パスが通る場所を探す。sup=1 は前、2 は内側の横か斜め後ろ、3 は反対の横
+const SUP = [null, [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05], [1.25, 1.6, 1.95, 2.3, 2.7], [1.25, 1.6, 1.95, 2.3]];
+function support(m, p, o, ox, oz, s, field) {
+  let best = -99, bx = p.x, bz = p.z; const side = (p.sup === 3 ? 1 : -1) * (Math.sign(ox) || 1);
+  const at = (x, z, k) => {
+    let near = 9; for (const q of field) if (q !== p && q !== o) near = Math.min(near, hyp((q.tx ?? q.x) - x, (q.tz ?? q.z) - z));
+    const d = hyp(x - ox, z - oz), sc = m.laneSafety(ox, oz, x, z, p.team) * 2 + Math.min(5, m.nearestOpp(x, z, p.team).d) * 0.22 + (z - oz) * s * 0.02 - hyp(x - p.x, z - p.z) * 0.08 - (near < 6 ? (6 - near) * 0.3 : 0) - (d < 5 ? (5 - d) * 0.4 : d > 13 ? (d - 13) * 0.15 : 0) + k;
+    if (sc > best) { best = sc; bx = x; bz = z; }
+  };
+  if (p.supOf === o.id) at(p.tx, p.tz, 0.2); // 今の行き先で足りていれば変えない
+  for (const a of SUP[p.sup]) for (const r of [6, 8.5, 11.5]) { const x = ox + Math.sin(a) * r * side, z = oz + Math.cos(a) * r * s; if (Math.abs(x) < F.HW - 1.2 && Math.abs(z) < F.HL - 3) at(x, z, 0); }
+  p.tx = bx; p.tz = bz; p.supOf = o.id;
+}
 export function thinkTeam(m, t, dt) {
   const tm = m.tm[t], s = m.dir(t), b = m.ball, own = m.owner, lv = m.lv(t);
   const pos = own ? own.team : m.passTo ? m.passTo.team : m.set ? m.set.team : m.phase === 'out' ? m.next.team : m.last ? m.last.team : 0;
@@ -75,6 +88,18 @@ export function thinkTeam(m, t, dt) {
       if (r) { r.run = m.rng.range(1.3, 2.1); r.runX = clamp(r.x * 0.75 + m.rng.range(-5, 5), -F.HW + 3, F.HW - 3); }
       tm.runT = m.rng.range(1.0, 2.6);
     }
+    // 持っている選手（パスの途中なら受ける場所）のまわりに、前・内・外のひし形でパスコースを作る
+    const o = own || m.passTo, ot = own || (o ? interceptOf(m, o) : null), ox = o ? ot.x + (ot.vx || 0) * 0.4 : 0, oz = o ? ot.z + (ot.vz || 0) * 0.4 : 0;
+    tm.supT = (tm.supT || 0) - dt;
+    if (o && (tm.supT <= 0 || tm.supO !== o)) {
+      tm.supT = 0.5; tm.supO = o; const c = field.filter((p) => p !== o && p.run <= 0), old = new Map(field.map((p) => [p, p.sup])), side = Math.sign(ox) || 1;
+      for (const p of field) p.sup = 0;
+      for (const k of Math.abs(ox) > F.HW - 7 ? [1, 2] : [1, 2, 3]) {
+        const sx = ox + (k === 1 ? 0 : k === 2 ? -side * 7.5 : side * 7.5), sz = oz + (k === 1 ? 8 : -2) * s; let best = null, bd = 1e9;
+        for (const p of c) { if (p.sup) continue; const d = hyp(p.x - sx, p.z - sz) - (old.get(p) === k ? 2 : 0) + (k === 1 && p.role === 'DF' ? 2 : 0); if (d < bd) { bd = d; best = p; } }
+        if (best && bd < 20) { best.sup = k; if (old.get(best) !== k) best.spotT = 0; }
+      }
+    }
     // 相手の最終ライン（キーパー除く）
     let line = -99;
     for (const q of m.players) if (q.team !== t && !q.gk && !q.out) line = Math.max(line, q.z * s);
@@ -90,8 +115,13 @@ export function thinkTeam(m, t, dt) {
       }
       // 受けやすい場所を探す
       p.spotT -= dt;
+      if (p.sup && o) {
+        if (p.spotT <= 0 || p.supOf !== o.id) { p.spotT = m.rng.range(0.25, 0.4); support(m, p, o, ox, oz, s, field); }
+        const d = hyp(p.tx - p.x, p.tz - p.z); goTo(m, p, p.tx, p.tz, d > 2 ? 1 : 0.7, d > 5);
+        continue;
+      }
       if (p.spotT <= 0) {
-        p.spotT = m.rng.range(0.45, 0.85);
+        p.spotT = m.rng.range(0.4, 0.7); p.supOf = -1;
         baseSpot(m, p, t, bx, bz, spot);
         let best = -99;
         for (let i = 0; i < 9; i++) {
@@ -101,7 +131,7 @@ export function thinkTeam(m, t, dt) {
           let near = 9;
           for (const q of field) if (q !== p) near = Math.min(near, hyp((q.tx ?? q.x) - x, (q.tz ?? q.z) - z));
           const db = hyp(x - bx, z - bz);
-          const sc = Math.min(o, 6) * 0.3 + m.laneSafety(bx, bz, x, z, t) * 1.1 + z * s * 0.03 - (near < 5 ? (5 - near) * 0.35 : 0) - (db < 5 ? (5 - db) * 0.3 : 0) - (i ? 0.15 : 0);
+          const sc = Math.min(o, 6) * 0.3 + m.laneSafety(bx, bz, x, z, t) * 1.1 + z * s * 0.03 - (near < 7 ? (7 - near) * 0.3 : 0) - (db < 8 ? (8 - db) * 0.25 : 0) - (i ? 0.15 : 0);
           if (sc > best) { best = sc; p.tx = x; p.tz = z; }
         }
       }
