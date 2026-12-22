@@ -615,18 +615,19 @@ export class Match {
     const r = clamp((g.z - b.z) / (gz - b.z || s), 0.35, 1), kx = clamp(b.x + (g.x - b.x) / r, -F.GW, F.GW);
     const x = at ? b.x + (ax * (gz - b.z)) / az : kx, off = x - kx;
     const side = Math.abs(off) > 0.3 ? Math.sign(off) : Math.abs(kx) > 0.15 ? -Math.sign(kx) : p.x > 0 ? -1 : 1;
-    return clamp(x + ((side * 0.62) / r) * (1 - clamp01(Math.abs(off) / 2)), -F.GW + 0.45, F.GW - 0.45);
+    return clamp(x + ((side * 0.56) / r) * (1 - clamp01(Math.abs(off) / 2)), -F.GW + 0.45, F.GW - 0.45);
   }
+  // 押した長さで決まる高さ。力みすぎ（赤い所）はバーの上へ浮きやすい
+  shotRise(power, D) { return lerp(0.35, 2.0, smoothPow(power)) + clamp01((power - 0.88) / 0.12) * (0.3 + D * 0.02); }
   shoot(p, power, ax, az, o = {}) {
     const s = this.dir(p.team), gz = s * F.HL, b = this.ball, lv = this.lv(p.team), user = this.isUser(p);
     let tx = o.x ?? this.shotAim(p, ax, az);
     const D = Math.max(1.5, hyp(tx - b.x, gz - b.z));
-    let ty = o.y ?? lerp(0.35, 2.0, smoothPow(power));
+    let ty = o.y ?? this.shotRise(power, D);
     const v = (15.5 + power * 13 + p.st.sht * 0.055) * (o.mul || 1);
-    const over = clamp01((power - 0.88) / 0.12); // 力みすぎ。浮きやすく、大きくぶれる
-    ty += over * (0.3 + D * 0.02);
+    const over = clamp01((power - 0.88) / 0.12); // 力みすぎ。大きくぶれる
     const facing = Math.abs(wrapAngle(Math.atan2(tx - b.x, gz - b.z) - p.h));
-    const sig = lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * 0.8) * (1 + Math.max(0, facing - 0.7) * 0.6) * (o.first ? 1.3 : 1) * (user ? 0.62 : lv.err);
+    const sig = lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * 0.8) * (1 + Math.max(0, facing - 0.7) * 0.6) * (o.first ? 1.3 : 1) * (user ? 0.62 : Math.max(lv.err, lv.err ** 1.4)); // 易しい相手ほど枠を外す
     tx += (this.rng.gauss() * sig) / Math.max(0.4, Math.abs(gz - b.z) / D); ty = Math.max(BR, ty + this.rng.gauss() * sig * 0.38);
     const T = flightTime(D, Math.max(v, D * 0.35)) * (o.arc || 1), curl = o.curl ?? clamp((tx - b.x) * -0.12, -1.6, 1.6) * (0.4 + p.st.sht / 160);
     // カーブで流れる分を先に引いておく

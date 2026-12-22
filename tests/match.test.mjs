@@ -26,7 +26,8 @@ for (const team of [0, 1]) for (const type of ['fk', 'pk']) test(`${type} team${
     const b = new Bot(m, { save: 0.6, draw: 0.8 });
     let done = false;
     const ev = run(m, 16, b, (m) => { if (m.special || m.phase === 'set') done = true; return done && (m.phase === 'play' && !m.special && m.pt > 2.6 || m.phase === 'goal'); });
-    assert.ok(['play', 'goal', 'out', 'set'].includes(m.phase), m.phase);
+    // 蹴り終えたあと、流れの中の別のシュートを止めている最中に16秒が来ることもある（FK・PK自体は終わっている）
+    assert.ok(['play', 'goal', 'out', 'set'].includes(m.phase) || m.special?.kind === 'shot', m.phase);
     if (has(ev, 'goal')) goals++;
   }
   assert.ok(goals > 0 && goals < 24, `得点 ${goals}/24`);
@@ -51,7 +52,8 @@ const openShot = (i, hand, o = {}) => {
   return { m, ev };
 };
 test('流れの中のシュートも、手が合えば必ず止まる', () => {
-  let n = 0; for (let i = 0; i < 40; i++) { const { ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x + 0.4, y: S.cross.y }; }); if (has(ev, 'incoming')) { n++; assert.ok(has(ev, 'save') && !has(ev, 'goal'), `seed ${i}`); } } assert.ok(n > 25, `場面 ${n}`);
+  // 相手の枠内率を現実的に下げたので（難易度2のフリーで 8割強→7割）、場面の数を保てるよう撃つ本数を増やしている
+  let n = 0; for (let i = 0; i < 60; i++) { const { ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x + 0.4, y: S.cross.y }; }); if (has(ev, 'incoming')) { n++; assert.ok(has(ev, 'save') && !has(ev, 'goal'), `seed ${i}`); } } assert.ok(n > 25, `場面 ${n}`);
 });
 test('流れの中の失点には、必ず自分で止める機会がある', () => {
   let goals = 0; for (let i = 0; i < 60; i++) { const { ev } = openShot(i, (m, S) => { m.saveAim = { x: S.cross.x > 0 ? -3 : 3, y: 1 }; }); if (has(ev, 'goal')) { goals++; assert.ok(has(ev, 'savetry')); } } assert.ok(goals > 20, `失点 ${goals}`);

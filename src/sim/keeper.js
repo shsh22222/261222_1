@@ -11,7 +11,7 @@ const skill = (m, g) => clamp01((g.st.gk + (g.team === m.user ? m.mine : m.lv(g.
 // 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）
 export function keeperReact(m, g) {
   const gs = skill(m, g), see = lerp(0.3, 0.17, gs) + m.lv(g.team).react + m.rng.range(0, 0.06);
-  g.react = { at: m.time + (m.rng.chance(0.05 + gs * 0.3) ? 0.04 : see) };
+  g.react = { at: m.time + (m.rng.chance(clamp01(gs - 0.35) * 0.65) ? 0.04 : see) };
 }
 
 export function keeperAI(m, g, dt) {
@@ -167,10 +167,15 @@ function save(m, g, caught, s, dx, sp) {
     b.vx = b.vy = b.vz = 0; m.owner = g; g.holdT = 0; g.holdMax = 0; m.setLast(g); m.passTo = null; m.passFrom = null; m.prevPass = null;
     if (m.isUser(g) && !S) m.setCtrl(g);
   } else {
-    const sd = Math.sign(dx) || (m.rng.chance(0.5) ? 1 : -1), wide = Math.abs(b.x) > F.GW * 0.55;
-    b.vx = sd * m.rng.range(4, 9); b.vy = m.rng.range(1.5, 4.5);
-    b.vz = wide && m.rng.chance(0.55) ? -s * m.rng.range(3, 7) : s * m.rng.range(3, 9);
-    if (wide && b.vz * -s > 0) { b.x = Math.sign(b.x) * (F.GW + 0.35); }
+    // 弾くときはゴールから遠い外側へ。自分のゴールや正面の相手には返さない
+    const ax = Math.abs(b.x), sd = ax > 0.6 ? Math.sign(b.x) : Math.sign(dx) || (m.rng.chance(0.5) ? 1 : -1), left = Math.max(0.3, Math.abs(-s * F.HL - b.z));
+    let vx = m.rng.range(5, 9), vz = s * m.rng.range(2.5, 8);
+    if (ax > F.GW * 0.5 && m.rng.chance(0.6)) {
+      // ポストの外へ逃がしてコーナーに。間に合わない角度なら前へ弾く
+      const w = m.rng.range(3, 6), need = ((F.GW + 0.6 - ax) * w) / left;
+      if (ax > 2.8) { b.x = sd * Math.max(ax, F.GW + 0.35); vz = -s * w; } else if (need < 11) { vx = Math.max(vx, need); vz = -s * w; }
+    }
+    b.vx = sd * vx; b.vy = m.rng.range(1.5, 4.5); b.vz = vz;
     m.setLast(g); g.cd = 0.5; m.predTick = 0; m.passTo = null; m.passFrom = null; m.prevPass = null; m.noTouch = 0.12;
   }
   m.shotBy = null;
