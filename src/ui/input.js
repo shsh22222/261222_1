@@ -12,6 +12,8 @@ export class Input {
     this.p = play; this.hud = play.hud; this.keys = new Set(); this.act = {}; this.off = []; this.stickId = null; this.sx = this.sy = 0; this.stroke = null; this.pad = {};
     const on = (t, e, f, o) => { t.addEventListener(e, f, o); this.off.push(() => t.removeEventListener(e, f, o)); };
     const L = this.hud.layer;
+    this.at = {}; this.gp = {}; // 指ごとの今の位置と、グローブを動かし始めた基準
+    on(window, 'pointerdown', (e) => { this.at[e.pointerId] = [e.clientX, e.clientY]; }, true);
     on(L, 'pointerdown', (e) => this.down(e)); on(window, 'pointermove', (e) => this.move(e)); on(window, 'pointerup', (e) => this.up(e)); on(window, 'pointercancel', (e) => this.up(e));
     for (const e of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) on(L, e, (ev) => ev.cancelable && ev.preventDefault(), { passive: false });
     for (const [k, el] of Object.entries(this.hud.btn)) { on(el, 'pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audio.unlock(); this.act[e.pointerId] = k; el.classList.add('hit'); this.press(k); }); }
@@ -27,23 +29,26 @@ export class Input {
   down(e) {
     audio.unlock(); if (this.p.tap()) return;
     const S = this.m.special;
-    if (S && S.stage !== 'cut' && !this.p.paused) { if (S.mode === 'draw' && S.stage === 'aim') { this.stroke = { id: e.pointerId, pts: [[e.clientX, e.clientY]], t: performance.now() }; } else if (S.mode === 'save') { this.saveId = e.pointerId; this.saveTo(e); } return; }
+    if (S && S.stage !== 'cut' && !this.p.paused) { if (S.mode === 'draw' && S.stage === 'aim') { this.stroke = { id: e.pointerId, pts: [[e.clientX, e.clientY]], t: performance.now() }; } else if (S.mode === 'save') this.grab(e); return; }
+    if (S && S.kind === 'shot') { this.grab(e); return; }
     if (this.stickId != null) return;
     const left = this.p.app.data.set.left, w = innerWidth, x = e.clientX; if (left ? x < w * 0.42 : x > w * 0.58) return;
     this.stickId = e.pointerId; this.bx = e.clientX; this.by = e.clientY; this.sx = this.sy = 0; this.hud.stick(this.bx, this.by, 0, 0);
   }
   move(e) {
     if (this.stroke && e.pointerId === this.stroke.id) { const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of ev.length ? ev : [e]) this.stroke.pts.push([q.clientX, q.clientY]); this.preview(); return; }
-    if (e.pointerId === this.saveId || (this.m.special?.mode === 'save' && e.pointerType === 'mouse')) { this.saveTo(e); return; }
+    if (this.at[e.pointerId]) this.at[e.pointerId] = [e.clientX, e.clientY];
+    if (this.m.special?.mode === 'save') { if (this.gp[e.pointerId]) this.glove(e); else if (e.pointerType === 'mouse') this.saveTo(e); return; }
     if (e.pointerId !== this.stickId) return;
     const R = 52; let dx = e.clientX - this.bx, dy = e.clientY - this.by; const d = hyp(dx, dy);
     if (d > R) { this.bx += dx * (1 - R / d); this.by += dy * (1 - R / d); dx *= R / d; dy *= R / d; } // 指が離れすぎたら土台がついてくる
     this.sx = dx / R; this.sy = dy / R; this.hud.stick(this.bx, this.by, dx, dy);
   }
   up(e) {
+    delete this.at[e.pointerId];
     if (this.act[e.pointerId]) { const k = this.act[e.pointerId]; delete this.act[e.pointerId]; this.release(k); return; }
     if (this.stroke && e.pointerId === this.stroke.id) { this.shootStroke(); return; }
-    if (e.pointerId === this.saveId) this.saveId = null;
+    delete this.gp[e.pointerId];
     if (e.pointerId === this.stickId) { this.stickId = null; this.sx = this.sy = 0; this.hud.stick(null); }
   }
   key(e, d) {
@@ -66,6 +71,7 @@ export class Input {
     if (kx || ky) { const l = hyp(kx, ky); x = kx / l; y = ky / l; } const gp = this.gamepad(); if (gp) [x, y] = gp;
     const a = this.p.view.rig.yaw, s = Math.sin(a), c = Math.cos(a), f = -y; this.m.setStick(c * x - s * f, -s * x - c * f);
     if (this.m.special?.mode !== 'draw') { this.stroke = null; this.p.view.draw = null; }
+    this.hands(x, y, gp);
   }
   // ---- 線を描く ----
   goalPoint(px, py) { const rig = this.p.view.rig, S = this.m.special, s = this.m.dir(S.team); return rig.toGoal((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2, s * F.HL); }
@@ -80,5 +86,27 @@ export class Input {
   }
   preview() { const c = this.calc(); this.p.view.draw = c; this.hud.ink(this.stroke.pts); }
   shootStroke() { const c = this.calc(); this.stroke = null; this.hud.ink(null); this.p.view.draw = null; if (!c) { this.hud.hint('ボールからゴールへ、長めに引く'); return; } this.m.fire(c); buzz(60); }
+  // 止める場面: ゴールに触れたらそこへ。それ以外（スティックやボタンに置いたままの指も）は、動かした分だけグローブが動く
+  grab(e) {
+    const S = this.m.special, g = this.goalPoint(e.clientX, e.clientY - (e.pointerType === 'touch' ? 46 : 0)), near = g.ok && Math.abs(g.x) < F.GW + 0.6 && g.y > -0.2 && g.y < F.GH + 0.6;
+    if (near && S.stage !== 'cut') { this.gp[e.pointerId] = { abs: 1 }; this.saveTo(e); } else this.rebase(e.pointerId, e.clientX, e.clientY);
+  }
+  rebase(id, x, y) { const a = this.m.saveAim || { x: 0, y: 1 }; this.gp[id] = { x, y, ax: a.x, ay: a.y }; }
+  glove(e) {
+    const q = this.gp[e.pointerId]; if (q.abs) return this.saveTo(e);
+    const dx = e.clientX - q.x, dy = e.clientY - q.y; if (!q.go && hyp(dx, dy) < 4) return; q.go = 1; // 置いただけの指の揺れは無視
+    this.setHands(q.ax + dx * 0.062, q.ay - dy * 0.034);
+    const a = this.m.saveAim; q.ax = a.x; q.ay = a.y; q.x = e.clientX; q.y = e.clientY; // 端で余った動きをため込まない
+  }
+  setHands(x, y) { this.m.saveAim = { x: clamp(x, -F.GW - 0.1, F.GW + 0.1), y: clamp(y, 0.25, F.GH) }; }
+  // キーボードとゲームパッド、場面が始まった瞬間に置かれている指の引き継ぎ
+  hands(x, y, gp) {
+    const S = this.m.special, now = performance.now(), dt = Math.min(0.05, (now - (this.ht || now)) / 1000); this.ht = now;
+    if (S?.mode !== 'save') { this.sS = null; return; }
+    if (S !== this.sS) { this.sS = S; this.gp = {}; for (const id in this.at) this.rebase(id, ...this.at[id]); }
+    if (S.stage === 'done') return; const a = this.m.saveAim || { x: 0, y: 1 };
+    if (gp) this.setHands(x * (F.GW + 0.2), 1.1 - y * 1.5);
+    else if (this.keys.size && (x || y)) this.setHands(a.x + x * 9 * dt, a.y - y * 5 * dt);
+  }
   saveTo(e) { const g = this.goalPoint(e.clientX, e.clientY - (e.pointerType === 'touch' ? 46 : 0)); if (g.ok) this.m.saveAim = { x: clamp(g.x, -F.GW - 0.3, F.GW + 0.3), y: clamp(g.y, 0.2, F.GH + 0.2) }; }
 }
