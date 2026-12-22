@@ -270,7 +270,11 @@ export class Match {
     const m = st.m;
     // パスの受け手は、指を入れ直すまで自動でボールを迎えに行く
     const receiving = !this.owner && this.passTo === p && st.touched < this.passAt;
-    const chaseHold = this.held.press && (!this.owner || this.owner.team !== p.team);
+    const foe = this.owner && this.owner.team !== p.team && !this.owner.gk ? this.owner : null;
+    if (this.owner && this.owner.team === p.team) this.hadT = this.time;
+    // 相手の持ち主へ向かって走れば、ボタンを押さなくてもプレスになる
+    const fx = foe ? foe.x - p.x : 0, fz = foe ? foe.z - p.z : 0, fd = hyp(fx, fz), toward = foe && m > 0.5 && fd < 7 && fx * st.x + fz * st.z > fd * m * 0.6;
+    const chaseHold = toward || (this.held.press && (!this.owner || this.owner.team !== p.team));
     if (m > 0.12 && !receiving && !chaseHold) {
       const v = this.vmax(p);
       const spr = m > 0.82 && p.en > 0.03;
@@ -1228,7 +1232,7 @@ export class Match {
     if (a === 'zone') { if (this.canZone()) this.startZone(this.owner); return; }
     if (!p) return;
     if (this.owner === p) { if (a === 'feint') this.feint(p, this.stick.x, this.stick.z); return; }
-    if (a === 'tackle') this.slide(p);
+    if (a === 'tackle') { if (this.time - (this.hadT ?? -9) > 0.35) this.slide(p); } // 奪われた直後の「シュート」が滑り込みに化けないように
     else if (a === 'switch') this.switchManual();
   }
   releaseBtn(a) {
