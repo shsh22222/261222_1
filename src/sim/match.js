@@ -991,7 +991,7 @@ export class Match {
     const p = this.owner, t = this.user;
     if (t < 0 || !p || p.team !== t || p.gk || this.phase !== 'play' || this.gauge[t] < 1 || p.pend) return false;
     const s = this.dir(t);
-    return hyp(p.x, s * F.HL - p.z) < 31 && p.z * s > 1;
+    return hyp(p.x, s * F.HL - p.z) < 28 && p.z * s > 1;
   }
   startZone(p) {
     const t = p.team, user = t === this.user;
@@ -1138,14 +1138,20 @@ export class Match {
     if (S.mode === 'save') {
       S.gk = { user: true, r: lerp(0.62, 1.02, gs) * [1.25, 1.1, 1, 0.94, 0.88][this.level] };
     } else {
-      // 直線の見た目に釣られる。曲がるほど読みを外す
-      const real = this.rng.next() < 0.18 + gs * 0.25;
-      const fool = clamp01(Math.abs(o.bend || 0) / 2.4);
-      const guessSide = S.kind === 'pk' || S.kind === 'so';
-      let ex = lerp(tx - s * 0 + bx * 0.9 * (real ? 0 : 1), tx, 0.35 + gs * 0.3), ey = ty + this.rng.gauss() * 0.3;
-      if (guessSide && !this.rng.chance(0.42 + gs * 0.22)) ex = -Math.sign(tx || 1) * this.rng.range(1.2, 2.6);
-      ex += this.rng.gauss() * lerp(0.95, 0.3, gs) * (1 + fool) * clamp(Math.abs(tx) / 1.6 + fool, 0.3, 1);
-      S.gk = { at: (guessSide ? 0.02 : lerp(0.27, 0.13, gs)) + Math.max(0, this.lv(g.team).react), ex, ey, gs, done: false };
+      // 止められるかは、狙った所の難しさ・距離・曲がり・キーパーの力で決める。近くて隅ほど入り、遠くて甘いほど止まる
+      const r = this.rng, bend = clamp01(Math.abs(o.bend || 0) / 1.8), pen = S.kind === 'pk' || S.kind === 'so', sd = Math.sign(tx) || 1;
+      const q = clamp01((Math.abs(tx) - 0.4) / 2.9) * 0.75 + clamp01((ty - 0.3) / 2) * 0.25;
+      let ok, ex = tx, ey = ty;
+      if (pen) { // 先に飛ぶ側を決める。読みが当たっても、隅なら届かない
+        const go = r.chance(0.26) ? 0 : r.chance(0.5 + gs * 0.14) ? sd : -sd, mid = Math.abs(tx) < 1;
+        ok = go === 0 ? mid || r.chance(0.12) : go === sd && !mid && r.chance(clamp(1.3 - q * 1.35, 0.05, 0.95));
+        if (!ok) { ex = go === 0 ? 0 : go * r.range(1.7, 2.7); if (go === sd) ex = tx - sd * r.range(0.9, 1.3); ey = r.range(0.4, 1.5); }
+      } else {
+        const z = -1.2 + q * 5.6 - clamp((D - 9) / 22, 0, 1.2) * 3.5 + bend * 0.7 - (gs - 0.78) * 4;
+        ok = !r.chance(1 / (1 + Math.exp(-z)));
+        if (!ok) { ex = r.chance(0.25 + bend * 0.45) ? tx + bx * 0.9 - sd * r.range(0.8, 1.8) : tx - sd * r.range(1.1, 1.6); ey = ty + r.gauss() * 0.3; }
+      }
+      S.gk = { at: (pen ? 0.02 : lerp(0.27, 0.13, gs)) + Math.max(0, this.lv(g.team).react), ex, ey, gs, ok, done: false };
     }
     this.ev('launch', { p, k: S.kind, on, T, bend: o.bend || 0 });
   }
@@ -1159,7 +1165,7 @@ export class Match {
       if (!K.dived) { g.dx = clamp((a.x * 0.45 - g.x) * 6, -4, 4); g.dz = 0; }
       return;
     }
-    if (!K.done && S.ft >= K.at) { K.done = true; if (Math.abs(K.ex - g.x) < 0.6 && K.ey < 2.1) return; this.dive(g, clamp(K.ex, -F.GW - 0.2, F.GW + 0.2), clamp(K.ey, 0.1, F.GH), Math.max(0.16, S.T - S.ft)); }
+    if (!K.done && S.ft >= K.at) { K.done = true; if (Math.abs(K.ex - g.x) < 0.6 && K.ey < 2.1) return; this.dive(g, clamp(K.ex, -F.GW - 0.2, F.GW + 0.2), clamp(K.ey, 0.1, F.GH), Math.max(0.16, S.T - S.ft), K.ok); }
   }
   dive(g, x, y, T, force) {
     const dx = x - g.x, gs = g.st.gk / 100, reach = 0.95;

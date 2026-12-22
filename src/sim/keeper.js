@@ -124,6 +124,14 @@ export function keeperContact(m, ox, oy, oz) {
       if (d < S.gk.r && Math.abs(c.x) < F.GW + 0.2 && c.y < F.GH + 0.2) { b.x = c.x; b.y = c.y; save(m, g, d < S.gk.r * 0.42, s, c.x - g.x, 26); return true; }
       return false;
     }
+    // 相手キーパーの特別な場面。止めるかどうかは蹴った瞬間に決めてある
+    if (S && S.gk && S.gk.ok != null) {
+      if (S.gk.checked || S.ft < S.T * 0.86) return false;
+      S.gk.checked = true;
+      const c = S.cross;
+      if (S.gk.ok && Math.abs(c.x) < F.GW + 0.1 && c.y < F.GH + 0.1) { b.x = c.x; b.y = c.y; save(m, g, m.rng.chance(0.45 - Math.abs(c.x) * 0.1), s, c.x - g.x, 26); return true; }
+      return false;
+    }
     if (m.last === g && m.time - (g.relAt || -9) < 0.4) continue;
     const dive = g.state === 'dive' && g.t < g.dur + 0.35;
     const { d, t: u } = segDist(g.x, g.z, ox, oz, b.x, b.z);
