@@ -17,6 +17,7 @@ export class Ball {
     this.path = null; // 描いた線に沿って飛ぶとき
     this.inNet = 0;
     this.spin = 0;
+    this.fire = false; // 必殺シュートの炎
   }
   get speed() { return hyp(this.vx, this.vz); }
   // 1ステップ進める。bounce などのイベントは cb(type, power)
