@@ -41,12 +41,14 @@ export function watchShot(m) {
 function beginSave(m, c, s) {
   const g = m.gkOf(m.user), L = SAVE[m.level], gs = clamp01((g.st.gk + m.mine) / 100), again = m.time - (m.saveEnd ?? -9) < 0.7;
   const shooter = m.last.team !== m.user ? m.last : m.shotBy || m.last;
+  // 遠くからの球ほど見やすく、届きやすい
+  const far = clamp01((hyp(shooter.x - c.x, shooter.z - s * F.HL) - 9) / 16);
   // 何もしなければキーパー任せ。隅ほど止まりにくい
-  const corner = clamp01(Math.abs(c.x) / F.GW) * 0.6 + clamp01(c.y / F.GH) * 0.25, auto = m.rng.chance(clamp01(L.auto * (0.7 + gs * 0.5) * (1.45 - corner)));
+  const corner = clamp01(Math.abs(c.x) / F.GW) * 0.6 + clamp01(c.y / F.GH) * 0.25, auto = m.rng.chance(clamp01((L.auto + far * 0.3) * (0.7 + gs * 0.5) * (1.45 - corner)));
   m.phase = 'special'; m.pt = 0; m.set = null; m.queue = null;
   g.x = clamp(g.x * 0.45, -1.3, 1.3); g.z = s * (F.HL - 0.55); g.vx = g.vz = g.dx = g.dz = 0; g.react = null; m.setState(g, 'run'); g.h = Math.atan2(m.ball.x - g.x, m.ball.z - g.z); g.face = null;
   const aim = (m.saveAim = again && m.saveAim ? { ...m.saveAim } : { x: g.x, y: 1.05 });
-  m.special = { kind: 'shot', mode: 'save', team: 1 - m.user, shooter, stage: 'cut', rt: again ? 1 : 0, ft: 0, T: Math.max(0.05, c.t), cross: { x: c.x, y: c.y }, block: 0.7, aim0: aim, slow: clamp(c.t / L.time, 0.03, 0.62), mark: L.mark, gk: { user: true, r: lerp(0.84, 1.06, gs) * L.r, auto } };
+  m.special = { kind: 'shot', mode: 'save', team: 1 - m.user, shooter, stage: 'cut', rt: again ? 1 : 0, ft: 0, T: Math.max(0.05, c.t), cross: { x: c.x, y: c.y }, block: 0.7, aim0: aim, slow: clamp(c.t / L.time, 0.03, 0.62), mark: L.mark * (1 - far * 0.6), gk: { user: true, r: lerp(0.84, 1.06, gs) * L.r * (1 + far * 0.3), auto } };
   m.ts = 0.03;
   for (const p of m.players) p.special = 0;
   if (!again) m.cut();
