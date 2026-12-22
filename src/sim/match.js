@@ -1032,7 +1032,7 @@ export class Match {
       if (so) { q.x = (q.team === 0 ? -1 : 1) * (2 + (i % 6) * 0.95); q.z = 0; q.h = s > 0 ? 0 : Math.PI; } else { q.x = -9 + i * 1.75; q.z = s * (F.HL - F.BOXL - 1.5 - (i % 2) * 1.3); q.h = s > 0 ? 0 : Math.PI; }
       i++;
     }
-    p.x = -0.5 * s; p.z = z - s * 2.2; p.vx = p.vz = p.dx = p.dz = 0; p.state = 'run'; p.h = Math.atan2(0.2 * s, s); p.face = null;
+    p.x = 0.75 * s; p.z = z - s * 2.1; p.vx = p.vz = p.dx = p.dz = 0; p.state = 'run'; p.h = Math.atan2(-0.35 * s, s); p.face = null;
     const g = this.gkOf(1 - team), g2 = this.gkOf(team);
     g.x = 0; g.z = s * (F.HL - 0.35); g.vx = g.vz = g.dx = g.dz = 0; g.state = 'run'; g.h = s > 0 ? Math.PI : 0; g.face = g.h;
     g2.vx = g2.vz = g2.dx = g2.dz = 0; g2.state = 'run'; if (so) { g2.x = F.BOXW + 2; g2.z = s * (F.HL - 3); } else { g2.x = 0; g2.z = -s * (F.HL - 3); }

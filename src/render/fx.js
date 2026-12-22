@@ -14,16 +14,21 @@ export const TRAILS = [
   { id: 'thunder', name: '雷', price: 1500, c: ['#ffffff', '#ffe95a', '#8a5cff'] }, { id: 'rainbow', name: '七色', price: 3500, c: ['#ffe14d', '#ff4d7e', '#3f8cff'] },
 ];
 
-export class BallView {
-  constructor(scene, design) {
+// ボールの柄は種類が少ないので使い回す（影の描画が最後の柄を握り続けるため、破棄すると再転送で漏れる）
+const ballTex = new Map();
+function ballTexture(design) {
+    if (ballTex.has(design.id)) return ballTex.get(design.id);
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = design.a; c.fillRect(0, 0, 256, 128); c.fillStyle = design.b;
     // 正二十面体の頂点に五角形を置く
     const ph = (1 + Math.sqrt(5)) / 2, V = []; for (const a of [-1, 1]) for (const b of [-ph, ph]) V.push([0, a, b], [a, b, 0], [b, 0, a]);
     const im = c.getImageData(0, 0, 256, 128), d = im.data, col = new T.Color(design.b), rgb = [parseInt(design.b.slice(1, 3), 16), parseInt(design.b.slice(3, 5), 16), parseInt(design.b.slice(5, 7), 16)];
     for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) { const u = (x / 256) * Math.PI * 2, v = (y / 128) * Math.PI, p = [-Math.cos(u) * Math.sin(v), Math.cos(v), Math.sin(u) * Math.sin(v)]; let m = -1, m2 = -1; for (const q of V) { const k = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / Math.hypot(...q); if (k > m) { m2 = m; m = k; } else if (k > m2) m2 = k; } if (m > 0.945 || (m - m2 < 0.012 && m < 0.95)) { const i = (y * 256 + x) * 4, f = m > 0.945 ? 1 : 0.35; for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * (1 - f) + rgb[k] * f; } }
     c.putImageData(im, 0, 0);
-    this.tex = new T.CanvasTexture(cv); this.tex.colorSpace = T.SRGBColorSpace;
-    this.mat = new T.MeshLambertMaterial({ map: this.tex, emissive: '#333333' }); this.geo = new T.SphereGeometry(0.215, 20, 14);
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; ballTex.set(design.id, tex); return tex;
+}
+export class BallView {
+  constructor(scene, design) {
+    this.mat = new T.MeshLambertMaterial({ map: ballTexture(design), emissive: '#333333' }); this.geo = new T.SphereGeometry(0.215, 20, 14);
     this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.castShadow = true; this.mesh.frustumCulled = false; scene.add(this.mesh); this.scene = scene;
     this.q = new T.Quaternion(); this.ax = new T.Vector3(); this.p = new T.Vector3();
   }
@@ -32,7 +37,7 @@ export class BallView {
     if (d > 0.001 && d < 2) { this.ax.set(dz / d, 0, -dx / d); this.q.setFromAxisAngle(this.ax, d / 0.19); this.mesh.quaternion.premultiply(this.q); }
     this.p.set(x, y, z); this.mesh.position.set(x, y + 0.045, z);
   }
-  dispose() { this.scene.remove(this.mesh); this.geo.dispose(); this.mat.dispose(); this.tex.dispose(); }
+  dispose() { this.scene.remove(this.mesh); this.geo.dispose(); this.mat.dispose(); }
 }
 
 export class Trail {

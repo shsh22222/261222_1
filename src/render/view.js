@@ -100,6 +100,8 @@ export class MatchView {
     const b = this.b, S = m.special;
     if (this.sl) { this.sl.t -= sdt; const s = this.s[this.sl.p.id]; if (this.sl.t > 0 && Math.random() < 0.6) this.p.grass(s.x, s.z, 2, VENUES[this.o.venue || 'day'].g1); else if (this.sl.t <= 0) this.sl = null; }
 
+    // 必殺シュートやPKが終わったら、通常のカメラと操作に戻す
+    if (!S && (this.mode === 'draw' || this.mode === 'save') && (m.phase === 'play' || m.phase === 'set' || m.phase === 'out')) this.mode = 'play';
     if (this.mode === 'goal') {
       this.t += dt;
       const h = m.cele?.hero, s = h && this.s[h.id];
@@ -122,7 +124,7 @@ export class MatchView {
       this.t += dt; const u = clamp01(this.t / 3.4), e = u * u * (3 - 2 * u);
       const a = lerp(2.5, 0.1, e), d = lerp(58, 30, e); rig.free(dt, Math.sin(a) * d, lerp(7, 24, e), Math.cos(a) * d * 1.05, 0, lerp(7, 0, e), 0, rig.side ? 44 : 62, 30);
     } else if (this.mode === 'end') {
-      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.side ? rig.hero(dt, h.x - 1.6, h.z, 1.2, 0.3 + this.t * 0.1, 5.6, 1.9) : rig.hero(dt, h.x, h.z, -0.55, 0.3 + this.t * 0.1, 6.6, 1.5);
+      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.side ? rig.hero(dt, h.x - 1.6, h.z, 1.2, 0.3 + this.t * 0.1, 5.6, 1.9) : rig.hero(dt, h.x, h.z, -0.95, 0.3 + this.t * 0.1, 7.8, 1.3);
       if (this.cheer != null && Math.random() < dt * 22) { const kt = this.kits[this.cheer]; this.p.confetti(h.x, 6, h.z, [mainColor(kt), kt.c2, '#ffffff', '#f2c22b'], 6, 16); }
     } else this.playCam(dt, b, m);
 

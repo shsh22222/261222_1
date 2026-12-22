@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.isshu",
+  "appName": "一蹴",
+  "webDir": "dist",
+  "backgroundColor": "#ef4123",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "android": { "allowMixedContent": false }
+}

@@ -19,7 +19,7 @@ export class Hud {
     this.tb = h('div', { class: 'tbar' }, h('i')); this.wip = h('div', { class: 'wipe' }, h('i'), h('i'), h('i')); this.so = h('div', { class: 'sorow' }); this.coachEl = h('div', { class: 'coach' });
     this.pauseB = btn('pz', icon('pause', 26, 4), () => play.pause(), { aria: '一時停止' });
     this.pad = h('div', { class: 'pad' }, this.btn.feint, this.btn.through, this.btn.pass, this.btn.shoot, this.btn.zone);
-    this.el = h('div', { class: 'hud' + (set.left ? ' left' : ''), style: { '--k': set.size, '--c0': this.col[0], '--c0f': this.fg[0], '--c1': this.col[1], '--c1f': this.fg[1] } }, this.layer, this.cv, this.tag, this.base, this.radar, this.bar, this.line, this.pad, this.pop, this.hin, this.tb, this.so, this.coachEl, this.pauseB, this.big, this.wip);
+    this.el = h('div', { class: 'hud' + (set.left ? ' left' : '') + (play.cfg.tutorial ? ' tut' : ''), style: { '--k': set.size, '--c0': this.col[0], '--c0f': this.fg[0], '--c1': this.col[1], '--c1f': this.fg[1] } }, this.layer, this.cv, this.tag, this.base, this.radar, this.bar, this.line, this.pad, this.pop, this.hin, this.tb, this.so, this.coachEl, this.pauseB, this.big, this.wip);
     app.root.append(this.el); this.mode = ''; this.c = {}; this.stick(null); if (matchMedia('(hover:hover) and (pointer:fine)').matches) { for (const [k, t] of [['pass', 'J'], ['shoot', 'K'], ['through', 'L'], ['feint', 'I'], ['zone', '␣']]) this.btn[k].append(h('kbd', null, t === '␣' ? 'Space' : t)); }
   }
   dispose() { this.el.remove(); }
