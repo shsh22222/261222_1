@@ -605,14 +605,14 @@ export class Match {
   // ---- シュート ----
   // power 0..1, (ax,az) は狙う方向（ユーザーのスティック）
   shotAim(p, ax, az) {
-    const s = this.dir(p.team), gz = s * F.HL, b = this.ball;
-    if (hyp(ax, az) > 0.25 && az * s > 0.12) {
-      const t = (gz - b.z) / az, x = b.x + ax * t;
-      return clamp(x, -F.GW + 0.45, F.GW - 0.45);
-    }
-    if (Math.abs(ax) > 0.3) return Math.sign(ax) * (F.GW - 0.5);
-    const g = this.gkOf(1 - p.team), sideX = Math.abs(g.x) > 0.25 ? -Math.sign(g.x) : p.x > 0 ? -1 : 1;
-    return sideX * (F.GW - 0.75);
+    const s = this.dir(p.team), gz = s * F.HL, b = this.ball, g = this.gkOf(1 - p.team);
+    const at = hyp(ax, az) > 0.25 && az * s > 0.12;
+    if (!at && Math.abs(ax) > 0.3) return Math.sign(ax) * (F.GW - 0.5);
+    // ボールから見てキーパーに隠れている所 kx。そこを狙っていたら、体の脇を抜ける所まで寄せる
+    const r = clamp((g.z - b.z) / (gz - b.z || s), 0.35, 1), kx = clamp(b.x + (g.x - b.x) / r, -F.GW, F.GW);
+    const x = at ? b.x + (ax * (gz - b.z)) / az : kx, off = x - kx;
+    const side = Math.abs(off) > 0.3 ? Math.sign(off) : Math.abs(kx) > 0.15 ? -Math.sign(kx) : p.x > 0 ? -1 : 1;
+    return clamp(x + ((side * 0.62) / r) * (1 - clamp01(Math.abs(off) / 2)), -F.GW + 0.45, F.GW - 0.45);
   }
   shoot(p, power, ax, az, o = {}) {
     const s = this.dir(p.team), gz = s * F.HL, b = this.ball, lv = this.lv(p.team), user = this.isUser(p);
@@ -620,10 +620,11 @@ export class Match {
     const D = Math.max(1.5, hyp(tx - b.x, gz - b.z));
     let ty = o.y ?? lerp(0.35, 2.0, smoothPow(power));
     const v = (15.5 + power * 13 + p.st.sht * 0.055) * (o.mul || 1);
-    if (power > 0.88) ty += (power - 0.88) * (6 + D * 0.55);
+    const over = clamp01((power - 0.88) / 0.12); // 力みすぎ。浮きやすく、大きくぶれる
+    ty += over * (0.3 + D * 0.02);
     const facing = Math.abs(wrapAngle(Math.atan2(tx - b.x, gz - b.z) - p.h));
-    const sig = lerp(2.1, 0.55, p.st.sht / 100) * (0.35 + D * 0.045) * (1 + this.pressure(p) * 0.8) * (1 + Math.max(0, facing - 0.7) * 0.6) * (o.first ? 1.3 : 1) * (user ? 0.62 : lv.err);
-    tx += this.rng.gauss() * sig; ty = Math.max(BR, ty + this.rng.gauss() * sig * 0.38);
+    const sig = lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * 0.8) * (1 + Math.max(0, facing - 0.7) * 0.6) * (o.first ? 1.3 : 1) * (user ? 0.62 : lv.err);
+    tx += (this.rng.gauss() * sig) / Math.max(0.4, Math.abs(gz - b.z) / D); ty = Math.max(BR, ty + this.rng.gauss() * sig * 0.38);
     const T = flightTime(D, Math.max(v, D * 0.35)) * (o.arc || 1), curl = o.curl ?? clamp((tx - b.x) * -0.12, -1.6, 1.6) * (0.4 + p.st.sht / 160);
     // カーブで流れる分を先に引いておく
     const w = loftVel(tx - b.x, gz - b.z, b.y, ty, T), hv = hyp(w.vx, w.vz) || 1;
@@ -1158,13 +1159,13 @@ export class Match {
     if (!K.done && S.ft >= K.at) { K.done = true; if (Math.abs(K.ex - g.x) < 0.6 && K.ey < 2.1) return; this.dive(g, clamp(K.ex, -F.GW - 0.2, F.GW + 0.2), clamp(K.ey, 0.1, F.GH), Math.max(0.16, S.T - S.ft)); }
   }
   dive(g, x, y, T, force) {
-    const dx = x - g.x, gs = g.st.gk / 100, reach = 0.95;
-    const need = Math.max(0, Math.abs(dx) - reach) / Math.max(0.12, T);
+    const dx = x - g.x, gs = g.st.gk / 100, lean = clamp(Math.abs(dx) / 2.2, 0.12, 1);
+    const need = Math.max(0, Math.abs(dx) - lean * 1.05) / Math.max(0.12, T); // 体を倒して届かない分は横へ跳ぶ
     const vm = force ? 14 : lerp(4.6, 7.4, gs);
     const sg = Math.sign(dx) || 1;
     g.v1 = sg * Math.min(vm, need); g.v2 = 0;
     this.setState(g, 'dive', clamp(T + 0.1, 0.18, 0.6));
-    g.v3 = clamp(Math.abs(dx) / 2.2, 0.12, 1) * sg; g.v4 = y; // 見た目: 横倒し量と手の高さ
+    g.v3 = lean * sg; g.v4 = y; // 見た目: 横倒し量と手の高さ
     g.vx = g.v1; g.vz = 0;
     this.ev('dive', { p: g });
   }
