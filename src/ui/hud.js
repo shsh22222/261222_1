@@ -47,6 +47,7 @@ export class Hud {
     const show = play && !this.p.demo && ['play', 'set', 'kickoff', 'out'].includes(m.phase);
     this.set('mode', sm, (x) => { for (const k of ['pass', 'shoot', 'through', 'feint']) { const t = LBL[x][k]; b[k].firstChild.textContent = t; b[k].classList.toggle('none', !t); b[k].setAttribute('aria-label', t); } this.pad.dataset.m = x; });
     this.set('show', show, (x) => this.el.classList.toggle('noctl', !x)); this.set('sp', S ? S.mode : '', (x) => (this.el.dataset.sp = x));
+    const o = m.owner, inr = !!o && o === m.ctrl && !o.gk && m.phase === 'play' && hyp(o.x * 1.25, F.HL - o.z * m.dir(o.team)) < 17; this.set('inr', inr, (x) => b.shoot.classList.toggle('near', x)); // ねらえる距離に入ったらシュートを光らせる
     const ch = m.charge(); this.set('ch', Math.round(ch * 50), () => { b.shoot.style.setProperty('--p', ch); b.shoot.classList.toggle('over', ch > 0.88); });
     if (m.user >= 0) { const g = m.gauge[m.user]; this.set('g', Math.round(g * 40), () => b.zone.style.setProperty('--g', g)); this.set('zr', g >= 1 ? (m.canZone() ? 2 : 1) : 0, (x) => { b.zone.classList.toggle('full', x > 0); b.zone.classList.toggle('go', x === 2); }); }
     // 名札とスタミナ
