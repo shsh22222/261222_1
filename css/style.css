@@ -171,7 +171,7 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 @keyframes pp{0%{opacity:0;transform:scale(1.7)}16%,72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-18px)}}
 .hint{position:absolute;left:50%;top:21%;transform:translateX(-50%);max-width:92vw;width:max-content;background:rgba(23,24,28,.86);border-radius:12px;padding:9px 16px;font-size:15.5px;font-weight:900;text-align:center;opacity:0;transition:opacity .18s;pointer-events:none}.hint.on{opacity:1}
 .tbar{position:absolute;left:50%;top:calc(21% + 50px);width:min(240px,60vw);height:8px;margin-left:calc(min(240px,60vw)/-2);border-radius:8px;background:rgba(0,0,0,.4);overflow:hidden;opacity:0}.tbar.on{opacity:1}.tbar i{display:block;height:100%;background:var(--yel);transform-origin:0 50%}
-.hud[data-sp=draw] .hint{top:auto;bottom:calc(var(--b) + 28px)}.hud[data-sp=draw] .tbar{top:auto;bottom:calc(var(--b) + 14px)}.hud[data-sp=save] .hint{top:calc(var(--t) + 84px)}
+.hud[data-sp=draw] .hint{top:auto;bottom:calc(var(--b) + 28px)}.hud[data-sp=draw] .tbar{top:auto;bottom:calc(var(--b) + 14px)}.hud[data-sp=save] .hint{top:calc(var(--t) + 84px)}.hud[data-sp=save] .live{display:none}
 .hud.noctl .pad,.hud.noctl .stick,.hud.noctl .radar,.hud.noctl .tag{opacity:0;pointer-events:none}.hud.noctl .pad *{pointer-events:none}
 .hud.fin .sb,.hud.fin .live,.hud.fin .pz,.hud.fin .pop,.hud.fin .hint,.hud.fin .coach,.hud:has(.sorow.on) .live{display:none}
 .hud.rp::after{content:"リプレイ";position:absolute;left:calc(var(--l) + 16px);top:calc(var(--t) + 58px);font:400 20px var(--d);background:var(--red);padding:2px 12px;border-radius:6px}.hud.rp::before{content:"タップで次へ";position:absolute;left:0;right:0;bottom:calc(var(--b) + 26px);text-align:center;font-size:14px;text-shadow:0 1px 4px #000}
@@ -200,7 +200,7 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
  .title .logo{font-size:34vh;top:4vh}.title .btn{min-height:54px}
  .pick{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:8px 14px}.pick>*{grid-column:2}.pick .head{grid-column:1;grid-row:1}.pick .nm{grid-column:1;grid-row:3;align-self:end;text-align:left;padding-bottom:14px}.pick .nm h2{font-size:32px}.pick .car{margin:0;grid-row:1;min-width:0}.pick .card{grid-row:2;align-self:center;max-height:100%;overflow-y:auto;scrollbar-width:none}.pick .foot{grid-row:3;padding-top:0}
  .scr:has(>.mk){display:grid;grid-template-columns:2fr 3fr;grid-template-rows:auto minmax(0,1fr) auto;gap:0 14px}.scr:has(>.mk)>.head{grid-column:1;grid-row:1}.scr:has(>.mk)>.mk{grid-column:2;grid-row:1/3;margin-top:10px}.scr:has(>.mk)>.foot{grid-column:2;grid-row:3}.scr:has(>.mk)>div[style]{display:none}.scr:has(>.mk)>.head .pill{display:none}
- .hud[data-sp=save] .hint{top:calc(var(--t) + 70px);bottom:auto}
+ .hud[data-sp=save] .hint{top:calc(var(--t) + 70px);bottom:auto}.hud[data-sp=save] .pop{top:auto;bottom:16px}
  .live{top:calc(var(--t) + 74px)}.pop{top:22%;font-size:32px}.hint{top:auto;bottom:16px}.tbar{top:auto;bottom:66px}.stick{width:112px;height:112px}
  .radar{width:71px;height:46px;transform:rotate(90deg) scale(1);transform-origin:center;width:42px;height:65px;top:calc(var(--t) + 2px);left:calc(var(--l) + 24px)}
  .vs1{clip-path:polygon(54% 0,100% 0,100% 100%,46% 100%);padding:0 0 0 50%;align-items:center}.vs0{clip-path:polygon(0 0,54% 0,46% 100%,0 100%);padding:0 50% 0 0;align-items:center}

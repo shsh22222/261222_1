@@ -2,6 +2,7 @@
 import { clamp, clamp01, lerp, hyp, segDist } from '../core/math.js';
 import { F, BR } from './ball.js';
 import { interceptOf } from './ai.js';
+import { finishSave } from './save.js';
 
 const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez); if (d < 0.08) { g.dx = g.dz = 0; return; } const v = Math.min(m.vmax(g) * k, d * 7); g.dx = (ex / d) * v; g.dz = (ez / d) * v; };
 
@@ -117,7 +118,8 @@ export function keeperContact(m, ox, oy, oz) {
       if (S.gk.checked || S.ft < S.T * 0.86) return false;
       S.gk.checked = true;
       const a = m.saveAim || { x: 0, y: 1 }, c = S.cross;
-      const d = Math.min(hyp(a.x - c.x, (a.y - c.y) * 0.9), hyp((S.gk.ax ?? 9) - c.x, ((S.gk.ay ?? 9) - c.y) * 0.9));
+      const d = hyp(a.x - c.x, (a.y - c.y) * 0.9); // 見えている輪の中に球が来たら必ず止まる。それ以外は止まらない
+      S.off = d - S.gk.r;
       m.ev('savetry', { d, r: S.gk.r });
       if (d < S.gk.r && Math.abs(c.x) < F.GW + 0.2 && c.y < F.GH + 0.2) { b.x = c.x; b.y = c.y; save(m, g, d < S.gk.r * 0.42, s, c.x - g.x, 26); return true; }
       return false;
@@ -170,5 +172,5 @@ function save(m, g, caught, s, dx, sp) {
   m.shotBy = null;
   if (shot) m.ev('save', { p: g, k: caught ? 'catch' : 'parry', from, sp });
   else m.ev('claim', { p: g });
-  if (S) m.endSpecial(false);
+  if (S) S.mode === 'save' && S.kind !== 'so' ? finishSave(m) : m.endSpecial(false);
 }

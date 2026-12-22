@@ -5,6 +5,7 @@ import { Ball, F, BR, G, groundSpeed, groundTime, loftVel, flightTime } from './
 import { FORMATIONS } from '../data/teams.js';
 import { thinkTeam, carrierAI, interceptOf, baseSpot } from './ai.js';
 import { keeperAI, keeperReact, keeperContact } from './keeper.js';
+import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 
 export { F, BR };
 export const DT = 1 / 60;
@@ -178,6 +179,7 @@ export class Match {
     for (const p of this.players) if (!p.out) this.move(p, dt);
     this.collide();
     this.stepBall(dt);
+    watchShot(this);
     if (this.phase === 'set') this.stepSet(dt);
     if (this.phase === 'out' && this.pt > this.outDelay) this.beginSet();
     if (this.phase === 'so' && this.pt > 1.7) { const w = this.penWinner(); if (w >= 0) { this.phase = 'break'; this.pt = 0; this.ev('soend', { w }); } else this.nextPen(); }
@@ -419,6 +421,7 @@ export class Match {
             this.predTick = 0;
             this.ev('post', { x: cx, y: cy, z: gz, v: pw });
             this.noTouch = 0.05;
+            if (this.special?.kind === 'shot') finishSave(this);
             return;
           }
           if (this.phase === 'play' || this.phase === 'special') { this.goal(s, cx, cy); return; }
@@ -944,7 +947,7 @@ export class Match {
   // ---- 得点 ----
   goal(s, x, y) {
     const t = s === this.dir(0) ? 0 : 1; // 得点したチーム
-    const b = this.ball, sp = this.special;
+    const b = this.ball, sv = this.special?.kind === 'shot' ? this.special : null, sp = sv ? null : this.special; // sv: 自分の手で止められなかった
     b.inNet = s; b.path = null; b.curl = 0;
     b.vx *= 0.55; b.vz *= 0.55; b.vy *= 0.5;
     if (sp && sp.kind === 'so') { this.endSpecial(true); return; }
@@ -955,7 +958,7 @@ export class Match {
     const assist = !own && this.prevPass && this.prevPass !== sc && this.prevPass.team === t && !(sp && sp.kind !== 'zone') ? this.prevPass : null;
     if (!own) sc.s.g++; if (assist) assist.s.a++;
     const D = hyp(sc.x, s * F.HL - sc.z);
-    const g = { team: t, p: sc, own, assist, min: this.minute + 1, zone: sp?.kind === 'zone', kind: sp ? sp.kind : sc.state === 'head' ? 'head' : 'shot', D, x, y, half: this.half, clock: this.clock };
+    const g = { team: t, p: sc, own, assist, min: this.minute + 1, zone: sp?.kind === 'zone', kind: sp ? sp.kind : sc.state === 'head' ? 'head' : 'shot', D, x, y, half: this.half, clock: this.clock, late: sv?.off };
     this.goals.push(g);
     this.gauge[1 - t] = clamp01(this.gauge[1 - t] + 0.25);
     this.special = null; this.ts = 1;
@@ -1046,6 +1049,8 @@ export class Match {
   specialReal(real) {
     const S = this.special;
     S.rt += real;
+    if (S.kind === 'shot') return saveReal(this, S);
+    if (S.stage === 'done') { if (S.rt > 0.55) this.endSpecial(false); return; }
     if (S.stage === 'cut' && S.rt > (S.kind === 'zone' ? 0.85 : 0.7)) {
       S.stage = 'aim'; S.rt = 0; this.ev('aim', { mode: S.mode, k: S.kind });
       if (S.mode !== 'draw') S.think = this.rng.range(0.7, 1.4);
@@ -1076,6 +1081,8 @@ export class Match {
   }
   specialSim(dt) {
     const S = this.special, b = this.ball, s = this.dir(S.team), p = S.shooter;
+    if (S.kind === 'shot') return saveSim(this, S, dt);
+    if (S.stage === 'done') return;
     for (const q of this.players) if (q !== p) { if (S.kind === 'zone' && S.stage !== 'fly') { q.dx *= 0.98; q.dz *= 0.98; } else if (S.stage !== 'fly') q.dx = q.dz = 0; }
     if (S.stage === 'cut' || S.stage === 'aim') {
       p.dx = p.dz = 0;
@@ -1145,14 +1152,11 @@ export class Match {
   specialKeeper(dt) {
     const S = this.special, g = this.gkOf(1 - S.team), K = S.gk, s = this.dir(S.team);
     if (K.user) {
-      const a = this.saveAim || { x: 0, y: 1 };
-      const left = S.T - S.ft;
-      if (!K.dived && left < 0.22) {
-        K.dived = true;
-        this.dive(g, clamp(a.x, -F.GW, F.GW), clamp(a.y, 0.1, F.GH), Math.max(0.1, left), true);
-        K.ax = a.x; K.ay = a.y;
-      }
-      if (!K.dived) { g.dx = clamp((a.x * 0.35 - g.x) * 6, -3, 3); g.dz = 0; }
+      // 体は手についていく。飛んだあとも、指の動きに合わせて腕を伸ばし直す
+      const a = this.saveAim || { x: 0, y: 1 }, left = S.T - S.ft, x = clamp(a.x, -F.GW, F.GW), y = clamp(a.y, 0.1, F.GH);
+      if (!K.dived && left < Math.max(0.08, 0.4 * this.ts)) { K.dived = true; this.dive(g, x, y, Math.max(0.05, left), true); K.ax = a.x; K.ay = a.y; }
+      else if (K.dived && left > 0) { const dx = x - g.x, sg = Math.sign(dx) || 1; g.v3 = clamp(Math.abs(dx) / 2.2, 0.12, 1) * sg; g.v4 = y; g.vx = g.v1 = clamp((Math.abs(dx) - 0.95) / Math.max(0.05, left), 0, 14) * sg; }
+      if (!K.dived) { g.dx = clamp((a.x * 0.45 - g.x) * 6, -4, 4); g.dz = 0; }
       return;
     }
     if (!K.done && S.ft >= K.at) { K.done = true; if (Math.abs(K.ex - g.x) < 0.6 && K.ey < 2.1) return; this.dive(g, clamp(K.ex, -F.GW - 0.2, F.GW + 0.2), clamp(K.ey, 0.1, F.GH), Math.max(0.16, S.T - S.ft)); }

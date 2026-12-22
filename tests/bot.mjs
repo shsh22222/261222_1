@@ -4,6 +4,16 @@ import { F } from '../src/sim/match.js';
 export class Bot {
   constructor(m, o = {}) { this.m = m; this.skill = o.skill ?? 0.6; this.t = 0; this.wait = 0; this.pressing = null; this.save = o.save ?? 0.6; this.draw = o.draw ?? 0.7; this.r = m.rng; }
   tap(a, hold = 0) { this.m.press(a); this.pressing = { a, until: this.m.time + hold }; }
+  // 人の手: 着弾点が見えてから反応が遅れ、指の速さにも限りがある
+  hand(S, dt) {
+    const m = this.m, r = this.r, k = this.save;
+    if (S !== this.sS) { this.sS = S; this.hx = m.saveAim?.x ?? 0; this.hy = 1; this.see = 0; this.e1 = [r.gauss() * 1.5, r.gauss() * 0.6]; this.e2 = [r.gauss() * (1 - k * 0.65), r.gauss() * (0.62 - k * 0.36)]; }
+    if (S.stage !== 'fly') return;
+    const mark = S.mark ?? [0.12, 0.25, 0.42, 0.58, 0.75][m.level]; if (S.ft / S.T >= mark) this.see += dt;
+    const known = this.see > 0.5 - k * 0.2, e = known ? this.e2 : this.e1, tx = S.cross.x + e[0], ty = S.cross.y + e[1], d = hyp(tx - this.hx, ty - this.hy), v = Math.min(d, (6 + k * 7) * dt);
+    if (d > 0.01) { this.hx += ((tx - this.hx) / d) * v; this.hy += ((ty - this.hy) / d) * v; }
+    m.saveAim = { x: this.hx, y: this.hy };
+  }
   step(dt) {
     const m = this.m, u = m.user, s = m.dir(u);
     this.t += dt; this.wait -= dt;
@@ -11,7 +21,7 @@ export class Bot {
     const S = m.special;
     if (S) {
       if (S.stage === 'aim' && S.mode === 'draw' && S.rt > 0.8) { const a = m.aiTarget(this.draw); m.fire({ x: a.x, y: a.y, bend: a.bend }); }
-      if (S.mode === 'save') { if (S.stage === 'fly') { const c = S.cross; if (!this.sv) { this.sv = 1; const e = (1 - this.save) * 2.2; m.saveAim = { x: c.x + this.r.gauss() * e * 0.6, y: c.y + this.r.gauss() * e * 0.4 }; } } else { this.sv = 0; m.saveAim = { x: 0, y: 1 }; } }
+      if (S.mode === 'save') this.hand(S, dt);
       return;
     }
     if (this.wait > 0) return;

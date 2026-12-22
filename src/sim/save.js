@@ -1,0 +1,75 @@
+// 自分のゴールへ飛んでくる球を、自分の手で止める場面。
+// 流れの中で枠に飛んだ球は必ずここを通すので、「触れないまま失点」が起きない。
+import { clamp, clamp01, lerp, hyp } from '../core/math.js';
+import { F, BR } from './ball.js';
+
+// 難しさごと: time=球が届くまでの実時間 r=グローブの大きさ mark=着弾点が見え始める時点(飛行の割合) auto=何もしないときに止める率
+export const SAVE = [
+  { time: 1.5, r: 1.1, mark: 0.12, auto: 0.36 },
+  { time: 1.24, r: 0.94, mark: 0.3, auto: 0.27 },
+  { time: 1.1, r: 0.84, mark: 0.36, auto: 0.22 },
+  { time: 1, r: 0.78, mark: 0.4, auto: 0.18 },
+  { time: 0.92, r: 0.74, mark: 0.42, auto: 0.15 },
+];
+const P = [];
+
+// ゴール線を越える場所と時刻
+function crossing(m, gz, s) {
+  const b = m.ball; b.predict(P, 27, m.wet);
+  let px = b.x, py = b.y, pz = b.z;
+  for (let i = 0; i < P.length / 3; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+    if ((z - gz) * s >= 0) { const u = (gz - pz) / (z - pz || 1); return { x: lerp(px, x, u), y: lerp(py, y, u), t: (i + u) / 30 }; }
+    px = x; py = y; pz = z;
+  }
+  return null;
+}
+
+// 毎コマ: このままだと入る球を見つけたら、止める場面に切り替える
+export function watchShot(m) {
+  if (m.user < 0 || m.phase !== 'play' || m.owner || m.o.autoSave || !m.last) return;
+  const s = -m.dir(m.user), gz = s * F.HL, b = m.ball, v = b.vz * s, left = (gz - b.z) * s;
+  if (v < 1.5 || left <= 0.15 || left > v * 0.62 + 0.5) return;
+  const g = m.gkOf(m.user), c = crossing(m, gz, s);
+  if (g.out || !c || c.t > 0.6 || Math.abs(c.x) > F.GW - BR || c.y > F.GH - BR) return;
+  // 正面のゆるい球や味方の戻しは、いつものキーパーに任せる。取りこぼしそうなら引き取る
+  const near = hyp(g.x - c.x, g.z - gz) < 2.6 && Math.abs(g.x - c.x) < 0.8 && c.y < 1.9, back = m.last.team === m.user && m.passTo === g;
+  if ((hyp(b.vx, b.vz) < 9 || (near && hyp(b.vx, b.vz) < 14) || back) && c.t > 0.16) return;
+  beginSave(m, c, s);
+}
+
+function beginSave(m, c, s) {
+  const g = m.gkOf(m.user), L = SAVE[m.level], gs = clamp01((g.st.gk + m.mine) / 100), again = m.time - (m.saveEnd ?? -9) < 0.7;
+  const shooter = m.last.team !== m.user ? m.last : m.shotBy || m.last;
+  // 何もしなければキーパー任せ。隅ほど止まりにくい
+  const corner = clamp01(Math.abs(c.x) / F.GW) * 0.6 + clamp01(c.y / F.GH) * 0.25, auto = m.rng.chance(clamp01(L.auto * (0.7 + gs * 0.5) * (1.45 - corner)));
+  m.phase = 'special'; m.pt = 0; m.set = null; m.queue = null;
+  g.x = clamp(g.x * 0.45, -1.3, 1.3); g.z = s * (F.HL - 0.55); g.vx = g.vz = g.dx = g.dz = 0; g.react = null; m.setState(g, 'run'); g.h = Math.atan2(m.ball.x - g.x, m.ball.z - g.z); g.face = null;
+  const aim = (m.saveAim = again && m.saveAim ? { ...m.saveAim } : { x: g.x, y: 1.05 });
+  m.special = { kind: 'shot', mode: 'save', team: 1 - m.user, shooter, stage: 'cut', rt: again ? 1 : 0, ft: 0, T: Math.max(0.05, c.t), cross: { x: c.x, y: c.y }, block: 0.7, aim0: aim, slow: clamp(c.t / L.time, 0.03, 0.62), mark: L.mark, gk: { user: true, r: lerp(0.84, 1.06, gs) * L.r, auto } };
+  m.ts = 0.03;
+  for (const p of m.players) p.special = 0;
+  if (!again) m.cut();
+  m.ev('incoming', { p: shooter, again });
+}
+
+// 実時間: 視点が切り替わって一拍おいてから球が動き出す。止めたあとも結果を少し見せる
+export function saveReal(m, S) {
+  if (S.stage === 'cut' && S.rt > 0.34) { S.stage = 'fly'; S.rt = 0; m.ts = S.slow; }
+  else if (S.stage === 'done' && S.rt > 0.55) { m.saveEnd = m.time; m.endSpecial(false); }
+}
+
+export function saveSim(m, S, dt) {
+  for (const q of m.players) if (!q.gk) { q.dx *= 0.985; q.dz *= 0.985; }
+  if (S.stage === 'done') { const g = m.gkOf(m.user); g.dx = g.dz = 0; return; }
+  S.ft += dt;
+  // 指を触れていないときは、キーパーが自分で手を伸ばす
+  if (m.saveAim === S.aim0 && S.stage === 'fly') {
+    const u = clamp01((S.ft / S.T - 0.3) / 0.45), c = S.cross, off = S.gk.auto ? 0 : (S.gk.r + 0.45) * (c.x > 0 ? -1 : 1), a = S.aim0;
+    a.x = lerp(a.x, c.x + off, u * 0.2); a.y = lerp(a.y, c.y, u * 0.2);
+  }
+  m.specialKeeper(dt);
+  if (S.ft > S.T + 0.3) finishSave(m);
+}
+
+export function finishSave(m) { const S = m.special; if (!S || S.stage === 'done') return; S.stage = 'done'; S.rt = 0; m.ts = 0.4; }
