@@ -40,7 +40,7 @@ export class CameraRig {
     this.tp.set(b.x - ux * back + uz * o, hgt, b.z - uz * back - ux * o); this.tl.set(b.x + dx + uz * o * 0.5, hgt - Math.tan(pitch) * R, b.z + dz - ux * o * 0.5); this.tf = (half * 360) / Math.PI; this.apply(dt, 5.5);
   }
   // 守る: ゴール裏からキーパー越し
-  save(dt, b, s, u = 0) { const d = this.side ? 7.5 : 11.5; this.tp.set(b.x * 0.04, 2.7 - u * 0.2, s * (F.HL + d)); this.tl.set(b.x * 0.12, this.side ? 1.5 : 2.55, s * (F.HL - 4)); this.tf = this.side ? 46 : this.fit(8.6, d, 0.98); this.apply(dt, 7); }
+  save(dt, b, s, u = 0) { const d = this.side ? 7.5 : 11.5; this.tp.set(b.x * 0.04, (this.side ? 4.1 : 5.5) - u * 0.4, s * (F.HL + d)); this.tl.set(b.x * 0.12, this.side ? 1 : 0.75, s * (F.HL - 4)); this.tf = this.side ? 46 : this.fit(8.6, d, 0.98); this.apply(dt, 7); }
   hero(dt, x, z, h, a, dist = 4.6, y = 1.5) { this.tp.set(x + Math.sin(a) * dist, y, z + Math.cos(a) * dist); this.tl.set(x, h, z); this.tf = this.side ? 38 : 50; this.apply(dt, 6); }
   free(dt, px, py, pz, lx, ly, lz, fov, rate = 8) { this.tp.set(px, py, pz); this.tl.set(lx, ly, lz); this.tf = fov; this.apply(dt, rate); }
   // 画面座標(-1..1) → ゴール面の (x,y)

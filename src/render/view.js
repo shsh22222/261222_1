@@ -107,26 +107,27 @@ export class MatchView {
       const h = m.cele?.hero, s = h && this.s[h.id];
       if (!this.clip && m.pt > 0.85) this.clip = m.hist.slice(-Math.min(m.hist.length, 250));
       if (this.t < 0.9 || !s) { this.keepCam(dt, b); } else {
-        const a = 0.35 + (this.t - 0.9) * 0.22; rig.hero(dt, s.x, s.z, 1.55, a, lerp(8, 5.4, smooth(0.9, 3, this.t)), 2.0);
+        const a = 0.35 + (this.t - 0.9) * 0.22; rig.hero(dt, s.x, s.z, rig.side ? 2.05 : 1.55, a, lerp(8, 5.4, smooth(0.9, 3, this.t)), 2.0);
       }
       const cs = [mainColor(this.kits[m.goalInfo.team]), this.kits[m.goalInfo.team].c2, '#ffffff', this.accent];
       if (Math.random() < dt * 26 && (m.user < 0 || m.goalInfo.team === m.user)) this.p.confetti(s ? s.x : 0, 6, s ? s.z : 0, cs, 5, 13);
     } else if (S && this.mode === 'draw') {
       rig.draw(dt, S.shooter, S.stage === 'fly' ? { x: S.ox, z: S.oz } : ((S.ox = b.x), (S.oz = b.z), b), m.dir(S.team));
-      if (this.draw && S.stage === 'aim') { const q = m.pathFor(this.draw); k.setPath(q.a, q.b, q.c, rig.cam, dt); k.aim.visible = true; k.aim.position.set(this.draw.x, this.draw.y, m.dir(S.team) * F.HL); k.aim.scale.setScalar(1.3 + Math.sin(this.time * 9) * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(Math.abs(this.draw.x) < F.GW && this.draw.y < F.GH ? '#ffffff' : '#ff5a3c'); }
+      if (this.draw && S.stage === 'aim') { const q = m.pathFor(this.draw); k.setPath(q.a, q.b, q.c, rig.cam, dt); k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(this.draw.x, this.draw.y, m.dir(S.team) * F.HL); k.aim.scale.setScalar(1.3 + Math.sin(this.time * 9) * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(Math.abs(this.draw.x) < F.GW && this.draw.y < F.GH ? '#ffffff' : '#ff5a3c'); }
     } else if (S && this.mode === 'save') {
       const s = m.dir(S.team); rig.save(dt, S.stage === 'fly' ? { x: S.ox || 0 } : ((S.ox = b.x), b), s, S.stage === 'fly' ? clamp01(S.ft / S.T) : 0);
       if (S.stage !== 'cut') {
-        const a = m.saveAim || { x: 0, y: 1 }; k.aim.visible = true; k.aim.position.set(a.x, a.y, s * (F.HL + 0.05)); k.aim.scale.setScalar(((S.gk && S.gk.r) || 0.9) / 0.3); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set('#ffffff');
+        const a = m.saveAim || { x: 0, y: 1 }; k.aim.visible = true; k.aim.position.set(a.x, a.y, s * (F.HL + 0.05)); k.aim.scale.setScalar(((S.gk && S.gk.r) || 0.9) / 0.3); k.aim.rotation.set(0, 0, 0); k.gloves.visible = true; k.aim.material.color.set('#ffffff');
         if (S.stage === 'fly') { const u = S.ft / S.T, from = [0.12, 0.25, 0.42, 0.58, 0.75][m.level]; if (u > from && u < 1) { k.place(k.land, S.cross.x, s * (F.HL + 0.02), S.cross.y); k.land.rotation.set(-Math.PI / 2, 0, 0); k.land.scale.setScalar(0.35 + (1 - u) * 1.6); k.land.material.color.set('#ffd23e'); k.land.material.depthTest = false; } }
       }
     } else if (this.mode === 'intro') {
       this.t += dt; const u = clamp01(this.t / 3.4), e = u * u * (3 - 2 * u);
       const a = lerp(2.5, 0.1, e), d = lerp(58, 30, e); rig.free(dt, Math.sin(a) * d, lerp(7, 24, e), Math.cos(a) * d * 1.05, 0, lerp(7, 0, e), 0, rig.side ? 44 : 62, 30);
     } else if (this.mode === 'end') {
-      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.side ? rig.hero(dt, h.x - 1.6, h.z, 1.2, 0.3 + this.t * 0.1, 5.6, 1.9) : rig.hero(dt, h.x, h.z, -0.95, 0.3 + this.t * 0.1, 7.8, 1.3);
+      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.side ? rig.hero(dt, h.x + 1.7, h.z, 0.95, 0.3 + this.t * 0.1, 5.6, 1.9) : rig.hero(dt, h.x, h.z, -0.95, 0.3 + this.t * 0.1, 7.8, 1.3);
       if (this.cheer != null && Math.random() < dt * 22) { const kt = this.kits[this.cheer]; this.p.confetti(h.x, 6, h.z, [mainColor(kt), kt.c2, '#ffffff', '#f2c22b'], 6, 16); }
-    } else this.playCam(dt, b, m);
+    } else if (!S && (this.mode === 'draw' || this.mode === 'save')) rig.apply(dt, 4); // PK戦の合間は、結果を見せたままにする
+    else this.playCam(dt, b, m);
 
     if (this.mode === 'play') this.marks(dt, m, b);
     // 観客の熱
@@ -138,7 +139,11 @@ export class MatchView {
   clearView(h) {
     const c = this.rig.cam.position; for (const p of this.m.players) { const s = this.s[p.id], q = this.ch[p.id]; if (!q) continue; let hide = false; if (h && p !== h) { const t = this.s[h.id], vx = t.x - c.x, vz = t.z - c.z, L = hyp(vx, vz) || 1, a = ((s.x - c.x) * vx + (s.z - c.z) * vz) / L, d = Math.abs((s.x - c.x) * vz - (s.z - c.z) * vx) / L; hide = a > -1 && a < L + 0.4 && d < 1.7; } if (h || q.hid) { q.hid = hide; if (!s.out) q.mesh.visible = !hide; } }
   }
-  finish(dt, sdt, b) { this.clearView(this.mode === 'goal' && this.t > 0.9 ? this.m.cele?.hero : this.mode === 'end' ? this.hero : null); this.p.update(this.mode === 'draw' || this.mode === 'save' ? Math.max(sdt, dt * 0.35) : dt); this.st.update(dt, { x: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.x : clamp(b.x, -20, 20), z: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.z : this.rig.look.z }); this.nearSide(); }
+  // 線を描く場面では、カメラのすぐ前に入り込んだ選手を隠す
+  clearNear(keep) {
+    const c = this.rig.cam.position; for (const p of this.m.players) { const q = this.ch[p.id], s = this.s[p.id]; if (!q || s.out || p === keep) continue; const hide = hyp(s.x - c.x, s.z - c.z) < 4.2; if (hide || q.hid) { q.hid = hide; q.mesh.visible = !hide; } }
+  }
+  finish(dt, sdt, b) { this.clearView(this.mode === 'goal' && this.t > 0.9 ? this.m.cele?.hero : this.mode === 'end' ? this.hero : null); if (this.mode === 'draw' && this.m.special) this.clearNear(this.m.special.shooter); this.p.update(this.mode === 'draw' || this.mode === 'save' ? Math.max(sdt, dt * 0.35) : dt); this.st.update(dt, { x: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.x : clamp(b.x, -20, 20), z: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.z : this.rig.look.z }); this.nearSide(); }
   // 手前のスタンドがカメラを遮るときは消す
   nearSide() { const p = this.rig.cam.position, s = this.st.sides; const near = p.z > F.HL + 5.5 && p.y < 34, far = p.z < -F.HL - 5.5; s.near.visible = !near; s.far.visible = !far; s.right.visible = !(p.x > F.HW + 6 && p.y < 34); s.left.visible = !(p.x < -F.HW - 6 && p.y < 34); for (const q of this.st.nearBoards) q.visible = !(p.z > F.HL + 4 && p.y < 6); }
   keepCam(dt, b) { const s = this.m.goalInfo ? Math.sign(b.z) : -1; if (this.m.goalInfo.zone || this.m.goalInfo.kind === 'pk' || this.m.goalInfo.kind === 'fk') { this.rig.apply(dt, 1); } else this.playCam(dt, b, this.m); }
@@ -152,7 +157,7 @@ export class MatchView {
     if (m.phase === 'play' && m.owner === c && c && !c.gk) {
       this.pickT -= dt; if (this.pickT <= 0) { this.pickT = 0.09; this.pick = m.pickTarget(c, m.stick.x, m.stick.z, 'ground'); }
       if (this.pick && !this.pick.out) { const s = this.s[this.pick.id]; k.place(k.next, s.x, s.z); }
-      const ch = m.charge(); if (ch > 0) { const s = m.dir(c.team); k.aim.visible = true; k.aim.position.set(m.shotAim(c, m.stick.x, m.stick.z), lerp(0.35, 2, Math.pow(Math.max(0.18, ch), 1.25)) + Math.max(0, ch - 0.88) * 14, s * F.HL); k.aim.rotation.set(this.rig.side ? 0 : -0.5, this.rig.side ? Math.PI / 3 : 0, 0); k.aim.scale.setScalar(2); k.aim.material.color.set(ch > 0.88 ? '#ff5a3c' : '#ffffff'); }
+      const ch = m.charge(); if (ch > 0) { const s = m.dir(c.team); k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(m.shotAim(c, m.stick.x, m.stick.z), lerp(0.35, 2, Math.pow(Math.max(0.18, ch), 1.25)) + Math.max(0, ch - 0.88) * 14, s * F.HL); k.aim.rotation.set(this.rig.side ? 0 : -0.5, this.rig.side ? Math.PI / 3 : 0, 0); k.aim.scale.setScalar(2); k.aim.material.color.set(ch > 0.88 ? '#ff5a3c' : '#ffffff'); }
     } else this.pick = null;
     if (m.phase === 'set' && m.set?.type === 'corner' && m.isUser(m.set.taker) && m.set.aim) { k.place(k.land, m.set.aim.x, m.set.aim.z); k.land.rotation.set(0, 0, 0); k.land.scale.setScalar(1 + Math.sin(this.time * 6) * 0.1); k.land.material.color.set('#ffffff'); }
     else if (!m.owner && b.y > 1.4 && m.pred.length && m.phase === 'play') { const P = m.pred; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 0.35) { k.place(k.land, P[i], P[i + 2]); k.land.rotation.set(0, 0, 0); k.land.scale.setScalar(clamp(0.45 + b.y * 0.16, 0.5, 1.3)); k.land.material.color.set('#ffffff'); k.land.material.depthTest = true; break; } }

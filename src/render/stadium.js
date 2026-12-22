@@ -78,7 +78,8 @@ export class Stadium {
     const c1 = new T.Color(v.g1), c2 = new T.Color(v.g2), n = 12, step = (F.HL * 2) / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const cc = (i % 2 ? c1 : c2).clone(); if (j % 2) cc.offsetHSL(0, 0, 0.012); const x0 = -F.HW + j * F.HW * 0.5; quad(x0, -F.HL + i * step, x0 + F.HW * 0.5, -F.HL + (i + 1) * step, cc); }
     const edge = new T.Color(mix(v.g2, '#1d3a22', v.weather === 'snow' ? 0.1 : 0.22));
-    quad(-X, -Z, -F.HW, Z, edge); quad(F.HW, -Z, X, Z, edge); quad(-F.HW, -Z, F.HW, -F.HL, edge); quad(-F.HW, F.HL, F.HW, Z, edge);
+    const E = Z + 9; // ゴール裏のカメラの足元まで芝を敷く
+    quad(-X, -E, -F.HW, E, edge); quad(F.HW, -E, X, E, edge); quad(-F.HW, -E, F.HW, -F.HL, edge); quad(-F.HW, F.HL, F.HW, E, edge);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = this.add(g, new T.MeshLambertMaterial({ map: tex, vertexColors: true })); m.receiveShadow = true;
     // 外側の地面
