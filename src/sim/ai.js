@@ -195,7 +195,7 @@ export function shotValue(m, p) {
   for (const q of m.players) {
     if (q.team === p.team || q.gk || q.out) continue;
     const { d, t } = segDist(q.x, q.z, p.x, p.z, 0, s * F.HL);
-    if (t > 0.03 && t < 0.9 && d < 0.95) v *= 0.55;
+    if (t > 0.03 && t < 0.9 && d < 0.95) v *= 0.42; // 道をふさがれている
   }
   return v;
 }
@@ -217,7 +217,9 @@ export function carrierAI(m, p, dt) {
     let ahead = 9;
     for (const q of m.players) if (q.team !== p.team && !q.out && !q.gk) { const dx = q.x - p.x, dz = (q.z - p.z) * s; if (dz > -0.5 && Math.abs(dx) < 2.2 + dz * 0.25) ahead = Math.min(ahead, hyp(dx, dz)); }
     bestV += clamp01((ahead - 2) / 7) * 0.28;
-    if (sv > 0.27 + r.range(0, 0.22) - (D < 13 ? 0.12 : 0) && sv * 1.7 > bestV * 0.85) {
+    // 遠い・寄せられているときは無理に打たず、もう一歩運ぶか味方を使う。前が空いた決定力のある選手だけ、たまに遠くから狙う
+    const wait = D < 9 ? -0.12 : (D - 12) * 0.025 + (press < 1.6 ? 0.1 : 0), far = D > 17 && press > 2.4 && sv > 0.05 && r.chance(0.06 * clamp01((p.st.sht - 55) / 30));
+    if (far || (sv > 0.27 + r.range(0, 0.22) + wait && sv * 1.7 > bestV * 0.85)) {
       const g = m.gkOf(1 - p.team);
       let side = g.x > p.x * 0.3 + 0.2 ? -1 : g.x < p.x * 0.3 - 0.2 ? 1 : r.pick([-1, 1]);
       if (r.chance(0.25)) side = -side;

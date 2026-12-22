@@ -6,10 +6,16 @@ import { finishSave } from './save.js';
 
 const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez); if (d < 0.08) { g.dx = g.dz = 0; return; } const v = Math.min(m.vmax(g) * k, d * 7); g.dx = (ex / d) * v; g.dz = (ez / d) * v; };
 
-export function keeperReact(m, g) { g.react = null; }
+// 難易度を含めた、このキーパーの腕前 0..1
+const skill = (m, g) => clamp01((g.st.gk + (g.team === m.user ? m.mine : m.lv(g.team).keeper)) / 100);
+// 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）
+export function keeperReact(m, g) {
+  const gs = skill(m, g), see = lerp(0.3, 0.17, gs) + m.lv(g.team).react + m.rng.range(0, 0.06);
+  g.react = { at: m.time + (m.rng.chance(clamp01(gs - 0.35) * 0.65) ? 0.04 : see) };
+}
 
 export function keeperAI(m, g, dt) {
-  const s = m.dir(g.team), gz = -s * F.HL, b = m.ball, lv = m.lv(g.team), gs = clamp01((g.st.gk + (g.team === m.user ? m.mine : lv.keeper)) / 100);
+  const s = m.dir(g.team), gz = -s * F.HL, b = m.ball, gs = skill(m, g);
   g.face = null;
   if (m.owner === g) {
     if (g.state === 'dive') return;
@@ -29,21 +35,19 @@ export function keeperAI(m, g, dt) {
   // 枠に飛んでくる球を察知
   const toward = !m.owner && b.vz * -s > 7;
   if (toward) {
-    const c = crossing(m, g.z, -s);
-    if (c && Math.abs(c.x) < F.GW + 0.7 && c.y < F.GH + 0.5) {
-      if (!g.react) g.react = { at: m.time + lerp(0.29, 0.15, gs) + lv.react * (m.user >= 0 ? 1 : 0) + m.rng.range(0, 0.05) };
-      if (m.time >= g.react.at) {
-        const dx = c.x - g.x, need = Math.abs(dx);
-        if (need > 0.62 || c.y > 2.0 || (c.y < 0.5 && need > 0.35)) {
-          // 届く時間があるなら足を運んでから
-          if (c.t > 0.5 && need > 1) { go(m, g, c.x, g.z, 0.95); return; }
-          m.dive(g, c.x + m.rng.gauss() * lerp(0.3, 0.08, gs), c.y + m.rng.gauss() * 0.12, Math.max(0.1, c.t));
-          g.react = null;
-          return;
-        }
-        go(m, g, c.x, g.z, 0.9);
-        return;
-      }
+    const L = crossing(m, gz, -s); // ゴール線での到達点。前に出ていると、頭上を越えて枠に落ちる球を見誤るため
+    if (L && Math.abs(L.x) < F.GW + 0.7 && L.y < F.GH + 0.5) {
+      if (!g.react) keeperReact(m, g);
+      if (m.time < g.react.at) return;
+      const c = crossing(m, g.z, -s) || L, need = Math.abs(c.x - g.x);
+      // 早く飛ぶと、球が来る前に落ちてしまう。時間があるうちは足を運び、高い球はゴール前まで下がる
+      if (c.t > 0.42) { go(m, g, c.x, c.y > 2 ? gz + s * 0.5 : g.z, 0.6); return; }
+      if (need > 0.62 || c.y > 2.0 || (c.y < 0.5 && need > 0.35)) {
+        // 速い球ほど、見ている時間が短いほど、来る所を読み違える
+        const e = lerp(0.6, 0.2, gs) * clamp((hyp(b.vx, b.vz) - 10) / 14, 0.1, 1.5) * clamp(1.3 - (m.time - m.shotAt), 0.3, 1);
+        m.dive(g, c.x + m.rng.gauss() * e, c.y + m.rng.gauss() * e * 0.6, Math.max(0.1, c.t));
+        g.react = null;
+      } else go(m, g, c.x, g.z, 0.9);
       return;
     }
   } else g.react = null;
@@ -112,7 +116,7 @@ export function keeperContact(m, ox, oy, oz) {
     const g = m.gkOf(t);
     if (g.cd > 0 && !S) { continue; }
     if (S && (S.team === t)) continue;
-    const s = m.dir(t), gs = clamp01((g.st.gk + (t === m.user ? m.mine : 0)) / 100);
+    const s = m.dir(t), gs = skill(m, g);
     // ユーザーの手で止める場面
     if (S && S.gk && S.gk.user) {
       if (S.gk.checked || S.ft < S.T * 0.86) return false;
@@ -154,8 +158,8 @@ export function keeperContact(m, ox, oy, oz) {
     }
     if (!hit) continue;
     // 反応が間に合わない至近弾はすり抜けることもある
-    if (sp > 14 && !dive && m.rng.chance(clamp01((sp - 14) / 40) * (1.1 - gs))) { g.cd = 0.4; continue; }
-    if (sp > 17 && m.last && m.last.team !== t && m.rng.chance(0.05 + (1 - gs) * 0.1)) { g.cd = 0.4; b.vx *= 0.7; b.vz *= 0.7; m.predTick = 0; continue; } // 弾いたが入る
+    if (sp > 14 && !dive && m.time - m.shotAt < 0.5 && m.rng.chance(clamp01((sp - 14) / 40) * (1.1 - gs))) { g.cd = 0.4; continue; }
+    if (sp > 17 && m.last && m.last.team !== t && m.rng.chance((0.05 + (1 - gs) * 0.15) * clamp01((sp - 16) / 8) * (m.time - m.shotAt < 0.7 ? 1 : 0.3))) { g.cd = 0.4; b.vx *= 0.7; b.vz *= 0.7; m.predTick = 0; continue; } // 弾いたが入る
     save(m, g, m.rng.chance(clamp(1.32 - sp / 26 - off * 0.32 + gs * 0.25, 0.04, 1)), s, x - g.x, sp);
     return true;
   }
@@ -171,10 +175,15 @@ function save(m, g, caught, s, dx, sp) {
     b.vx = b.vy = b.vz = 0; m.owner = g; g.holdT = 0; g.holdMax = 0; m.setLast(g); m.passTo = null; m.passFrom = null; m.prevPass = null;
     if (m.isUser(g) && !S) m.setCtrl(g);
   } else {
-    const sd = Math.sign(dx) || (m.rng.chance(0.5) ? 1 : -1), wide = Math.abs(b.x) > F.GW * 0.55;
-    b.vx = sd * m.rng.range(4, 9); b.vy = m.rng.range(1.5, 4.5);
-    b.vz = wide && m.rng.chance(0.55) ? -s * m.rng.range(3, 7) : s * m.rng.range(3, 9);
-    if (wide && b.vz * -s > 0) { b.x = Math.sign(b.x) * (F.GW + 0.35); }
+    // 弾くときはゴールから遠い外側へ。自分のゴールや正面の相手には返さない
+    const ax = Math.abs(b.x), sd = ax > 0.6 ? Math.sign(b.x) : Math.sign(dx) || (m.rng.chance(0.5) ? 1 : -1), left = Math.max(0.3, Math.abs(-s * F.HL - b.z));
+    let vx = m.rng.range(5, 9), vz = s * m.rng.range(2.5, 8);
+    if (ax > F.GW * 0.5 && m.rng.chance(0.6)) {
+      // ポストの外へ逃がしてコーナーに。間に合わない角度なら前へ弾く
+      const w = m.rng.range(3, 6), need = ((F.GW + 0.6 - ax) * w) / left;
+      if (ax > 2.8) { b.x = sd * Math.max(ax, F.GW + 0.35); vz = -s * w; } else if (need < 11) { vx = Math.max(vx, need); vz = -s * w; }
+    }
+    b.vx = sd * vx; b.vy = m.rng.range(1.5, 4.5); b.vz = vz;
     m.setLast(g); g.cd = 0.5; m.predTick = 0; m.passTo = null; m.passFrom = null; m.prevPass = null; m.noTouch = 0.12;
   }
   m.shotBy = null;
