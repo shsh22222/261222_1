@@ -1,12 +1,12 @@
 {
   "name": "isshu",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "一蹴 — 指で描いた線の通りにボールが飛ぶ3Dサッカーゲーム",
   "scripts": {
     "start": "node tools/serve.mjs",
-    "test": "node --test tests/match.test.mjs tests/modes.test.mjs tests/pass.test.mjs tests/thumb.test.mjs tests/style.test.mjs",
+    "test": "node --test tests/match.test.mjs tests/modes.test.mjs tests/pass.test.mjs tests/thumb.test.mjs tests/style.test.mjs tests/line.test.mjs",
     "test:e2e": "node tests/e2e.mjs quick && node tests/e2e.mjs club && node tests/e2e.mjs cup && node tests/e2e.mjs pk && node tests/e2e.mjs challenge1 && node tests/e2e.mjs challenge2 && node tests/e2e.mjs resize",
     "build": "node tools/build.mjs"
   },

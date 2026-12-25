@@ -7,10 +7,10 @@ import { Bot } from './bot.mjs';
 import { hyp } from '../src/core/math.js';
 
 export const HANDS = {
-  casual: { lat: 0.35, aimMate: 0.35, ang: 0.4, shootD: 24, tap: [0.06, 0.3], zone: 0.25, think: 0.3, press: 0.35, draw: 0.9, save: 0.35 },
-  better: { lat: 0.28, aimMate: 0.65, ang: 0.28, shootD: 20, tap: [0.1, 0.45], zone: 0.5, think: 0.25, press: 0.7, draw: 0.55, save: 0.55 },
+  casual: { lat: 0.35, aimMate: 0.35, ang: 0.4, shootD: 24, tap: [0.06, 0.3], zone: 0.25, think: 0.3, press: 0.35, draw: 0.9, save: 0.35, redraw: 1 },
+  better: { lat: 0.28, aimMate: 0.65, ang: 0.28, shootD: 20, tap: [0.1, 0.45], zone: 0.5, think: 0.25, press: 0.7, draw: 0.55, save: 0.55, redraw: 2 },
   // よく遊び込んだ人
-  pro: { lat: 0.2, aimMate: 0.9, ang: 0.14, shootD: 17, tap: [0.2, 0.45], zone: 0.75, think: 0.17, press: 0.9, draw: 0.3, save: 0.85 },
+  pro: { lat: 0.2, aimMate: 0.9, ang: 0.14, shootD: 17, tap: [0.2, 0.45], zone: 0.75, think: 0.17, press: 0.9, draw: 0.3, save: 0.85, redraw: 4 },
 };
 
 export class Thumb {
@@ -24,7 +24,11 @@ export class Thumb {
     if (this.hold) { if (m.time >= this.hold.t) { m.releaseBtn(this.hold.a); this.hold = null; } return; }
     if (S) {
       if (this.pr) { m.releaseBtn('press'); this.pr = false; }
-      if (S.stage === 'aim' && S.mode === 'draw' && S.rt > 1.1) m.fire({ x: r.pick([-1, 1]) * r.range(0.8, 2.6) + r.gauss() * o.draw * 0.6, y: Math.max(0.2, r.range(0.5, 1.9) + r.gauss() * o.draw * 0.4), bend: r.gauss() * 1.1 });
+      if (S.stage === 'aim' && S.mode === 'draw' && S.rt > 1.1) {
+        const aim = () => ({ x: r.pick([-1, 1]) * r.range(0.8, 2.6) + r.gauss() * o.draw * 0.6, y: Math.max(0.2, r.range(0.5, 1.9) + r.gauss() * o.draw * 0.4), bend: r.gauss() * 1.1 }); let a = aim();
+        for (let i = 0; i < o.redraw && m.wallOn(a); i++) a = aim(); // 線が赤くなったら引き直す
+        m.fire(a);
+      }
       return;
     }
     if (this.wait > 0) return;

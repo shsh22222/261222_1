@@ -84,7 +84,10 @@ export class Input {
     const bend = clamp((dev / ppm) * 1.05, -4.2, 4.2), v = len / Math.max(60, performance.now() - st.t);
     return { x: clamp(g.x, -9, 9), y: clamp(g.y, 0.17, 5), bend: Math.abs(bend) < 0.22 ? 0 : bend, speed: clamp(0.9 + v * 0.11, 0.92, 1.14) };
   }
-  preview() { const c = this.calc(); this.p.view.draw = c; this.hud.ink(this.stroke.pts); }
+  preview() {
+    const c = this.calc(), st = this.stroke, w = c ? (c.wall = this.m.wallOn(c)) : null; this.p.view.draw = c; this.hud.ink(st.pts, !!w);
+    if (w !== (st.wall || null)) { st.wall = w; this.hud.hint(w ? `${w.num}番がふさいでいる。線をずらせ` : 'そのまま指を離せ', 0); if (w) buzz(15); }
+  }
   shootStroke() { const c = this.calc(); this.stroke = null; this.hud.ink(null); this.p.view.draw = null; if (!c) { this.hud.hint('ボールからゴールへ、長めに引く'); return; } this.m.fire(c); buzz(60); }
   // 止める場面: ゴールに触れたらそこへ。それ以外（スティックやボタンに置いたままの指も）は、動かした分だけグローブが動く
   grab(e) {

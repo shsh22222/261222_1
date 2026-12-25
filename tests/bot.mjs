@@ -20,7 +20,7 @@ export class Bot {
     if (this.pressing) { if (m.time >= this.pressing.until) { m.releaseBtn(this.pressing.a); this.pressing = null; } return; }
     const S = m.special;
     if (S) {
-      if (S.stage === 'aim' && S.mode === 'draw' && S.rt > 0.8) { const a = m.aiTarget(this.draw); m.fire({ x: a.x, y: a.y, bend: a.bend }); }
+      if (S.stage === 'aim' && S.mode === 'draw' && S.rt > 0.8) { let a = m.aiTarget(this.draw); for (let i = 0; i < 3 && m.wallOn(a); i++) a = m.aiTarget(this.draw); m.fire({ x: a.x, y: a.y, bend: a.bend }); }
       if (S.mode === 'save') this.hand(S, dt);
       return;
     }

@@ -48,7 +48,7 @@ function resultPanel(app, play, { title, res, lines = [], extra, actions }) {
   const g = (t) => res.goals.filter((x) => x.team === t).map((x) => h('li', null, h('span', null, x.own ? `${x.p.name}（オウンゴール）` : x.p.name), h('span', null, `${x.min}分`)));
   const T = play.m.teams; let tab = 0; const body = h('div'), sum = lines.reduce((a, l) => a + l[1], 0);
   const draw = () => { clear(body); if (tab === 0) put(body, extra || '', res.goals.length ? h('ul', { class: 'lst' }, [0, 1].flatMap((t) => g(t).map((li) => { li.style.fontWeight = t ? 700 : 900; if (t) li.style.color = '#5b5d66'; return li; }))) : '', h('ul', { class: 'lst', style: 'margin-top:8px' }, h('li', null, h('span', null, 'この試合の主役'), h('b', null, `${res.mvp.name}　${res.mvp.s.r.toFixed(1)}`)), lines.map(([n, v]) => h('li', null, h('span', null, n), h('b', null, '+' + v))), sum ? h('li', null, h('span', null, 'もらったコイン'), coin(sum)) : '')); else put(body, play.statRows()); };
-  draw(); play.open(h('div', { class: 'dlg res' }, h('h2', null, title), play.scoreline(), res.pens ? h('p', null, `PK戦　${res.pens[0]} − ${res.pens[1]}`) : '', h('div', { style: 'margin-bottom:10px' }, seg([[0, '結果'], [1, 'スタッツ']], 0, (v) => { tab = v; draw(); })), body, h('div', { class: 'dact' }, actions)));
+  draw(); play.open(h('div', { class: 'dlg res' }, h('h2', null, title), play.scoreline(), res.pens ? h('p', null, `PK戦　${res.pens[0]} − ${res.pens[1]}`) : '', h('div', { style: 'margin-bottom:10px' }, seg([[0, '結果'], [1, 'スタッツ']], 0, (v) => { tab = v; draw(); })), h('div', { class: 'rb' }, body), h('div', { class: 'dact' }, actions)));
   play.panel.classList.add('end'); if (sum) audio.play('coin');
 }
 const titleOf = (r) => (r.diff > 0 ? '勝利' : r.diff === 0 ? '引き分け' : '敗戦');
@@ -154,7 +154,7 @@ export const SCREENS = {
       h('div', { class: 'card' }, h('h3', null, '操作'), sg('ボタンの位置', [[false, '右手側'], [true, '左手側']], 'left'), sg('ボタンの大きさ', [[0.88, '小'], [1, '中'], [1.14, '大']], 'size'), sg('相手のシュートを止める', [['hand', '自分の指で'], ['auto', 'キーパーにまかせる']], 'save'), sg('振動', yn, 'vib'), h('div', { style: 'margin-top:16px' }, btn('btn sm sub', '操作のしかたを見る', () => howTo()))),
       h('div', { class: 'card' }, h('h3', null, '試合'), h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => { s.level = v; app.save(); }), sg('試合の長さ（前後半それぞれ）', [[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], 'half'), sg('ゴールのリプレイ', yn, 'replay'), sg('画質', [['auto', '自動'], ['low', '軽い'], ['high', '高画質']], 'quality', (q) => app.R.setQuality(q))),
       h('div', { class: 'card' }, h('h3', null, 'このゲームについて'), h('p', { style: 'font-size:14px' }, '登場するクラブと選手はすべて架空です。国名は対戦相手の呼び名として使っており、実在の代表チームや団体とは関係ありません。'), h('div', { class: 'row', style: 'margin-top:12px;flex-wrap:wrap' }, btn('btn sm sub', 'プライバシー', () => dialog({ title: 'プライバシー', body: h('p', { style: 'text-align:left;font-size:14.5px' }, '記録と設定は、この端末の中にだけ保存します。名前や位置などの個人情報は集めず、外部へも送りません。広告と課金はありません。「はじめから」を選ぶか、アプリやブラウザのデータを消すと、記録はすべて消えます。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', '権利表記', () => dialog({ title: '権利表記', body: h('p', { style: 'text-align:left;font-size:14px' }, '3D表示：three.js（MIT License、three.js authors）。書体：Dela Gothic One、Zen Kaku Gothic New（SIL Open Font License 1.1）。音と映像はすべてこのゲームのために作ったものです。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', 'はじめから', () => dialog({ title: 'データを消しますか？', body: 'クラブ、コイン、記録がすべて消えます。元には戻せません。', actions: [{ label: 'やめる', cls: 'sub' }, { label: 'すべて消す', fn: () => { app.data = reset(); audio.setVolumes(app.vol()); app.go('title'); } }] })))),
-      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 1.3.0')));
+      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 1.4.0')));
   },
 };
 
@@ -186,7 +186,7 @@ function ballIcon(b) { if (!balls[b.id]) { const s = 64, cv = document.createEle
 const venueOf = (c) => ['day', 'sunset', 'night', 'day', 'rain', 'sunset', 'night', 'snow'][(c.season * 5 + c.day * 3 + c.div) % 8];
 export function tutorial(app) {
   const first = !app.data.tut, end = (done) => { app.data.tut = true; if (first && done) app.data.coins += 300; app.save(); app.go('home'); if (first && done) { audio.play('coin'); toast('300コインを手に入れた'); } };
-  const t = new Tutorial(() => { audio.play('win'); dialog({ title: '練習完了', body: '準備は整いました。まずは1試合。', actions: [{ label: '試合をする', snd: 'ok', fn: () => { end(true); app.data.last = { me: 'jpn', op: 'usa', venue: 'sunset' }; startQuick(app, Math.min(app.data.set.level, 1) && 0); } }, { label: 'ホームへ', cls: 'ghost', fn: () => end(true) }] }); });
+  const t = new Tutorial(() => { audio.play('win'); dialog({ title: '練習完了', body: '準備は整いました。まずは1試合。', actions: [{ label: '試合をする', snd: 'ok', fn: () => { end(true); app.data.last = { me: 'jpn', op: 'usa', venue: 'sunset' }; startQuick(app, 0); } }, { label: 'ホームへ', cls: 'ghost', fn: () => end(true) }] }); });
   app.start({ teams: ['jpn', 'usa'], level: 0, half: 9999, venue: 'day', skipIntro: true, noReplay: true, tutorial: t, quitLabel: '練習をやめる', onQuit: () => end(false), match: { noClock: true, seed: 7 }, onDone: () => {} });
 }
 export function startQuick(app, lv) {

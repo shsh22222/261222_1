@@ -115,7 +115,7 @@ export class MatchView {
       if (Math.random() < dt * 26 && (m.user < 0 || m.goalInfo.team === m.user)) this.p.confetti(s ? s.x : 0, 6, s ? s.z : 0, cs, 5, 13);
     } else if (S && this.mode === 'draw') {
       rig.draw(dt, S.shooter, S.stage === 'fly' ? { x: S.ox, z: S.oz } : ((S.ox = b.x), (S.oz = b.z), b), m.dir(S.team));
-      if (this.draw && S.stage === 'aim') { const q = m.pathFor(this.draw); k.setPath(q.a, q.b, q.c, rig.cam, dt); k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(this.draw.x, this.draw.y, m.dir(S.team) * F.HL); k.aim.scale.setScalar(1.3 + Math.sin(this.time * 9) * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(Math.abs(this.draw.x) < F.GW && this.draw.y < F.GH ? '#ffffff' : '#ff5a3c'); }
+      if (this.draw && S.stage === 'aim') { const q = m.pathFor(this.draw); const w = this.draw.wall; k.setPath(q.a, q.b, q.c, rig.cam, dt, !!w); if (w) { const z = 1.25 + Math.sin(this.time * 12) * 0.15; k.place(k.wall, w.x, w.z, 0.05); k.wall.scale.setScalar(z); k.place(k.wallA, w.x, w.z, 2.35 + Math.sin(this.time * 9) * 0.08); k.wallA.scale.setScalar(1.3); } k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(this.draw.x, this.draw.y, m.dir(S.team) * F.HL); k.aim.scale.setScalar(1.3 + Math.sin(this.time * 9) * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(!w && Math.abs(this.draw.x) < F.GW && this.draw.y < F.GH ? '#ffffff' : '#ff5a3c'); }
     } else if (S && this.mode === 'save') {
       const s = m.dir(S.team); rig.save(dt, S.kind === 'shot' ? { x: S.cross.x * 0.4 } : S.stage === 'fly' ? { x: S.ox || 0 } : ((S.ox = b.x), b), s, S.stage === 'fly' ? clamp01(S.ft / S.T) : 0);
       if (S.stage !== 'cut' || S.kind === 'shot') {
@@ -126,7 +126,7 @@ export class MatchView {
       this.t += dt; const u = clamp01(this.t / 3.4), e = u * u * (3 - 2 * u);
       const a = lerp(2.5, 0.1, e), d = lerp(58, 30, e); rig.free(dt, Math.sin(a) * d, lerp(7, 24, e), Math.cos(a) * d * 1.05, 0, lerp(7, 0, e), 0, rig.side ? 44 : 62, 30);
     } else if (this.mode === 'end') {
-      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.side ? rig.hero(dt, h.x + 1.7, h.z, 0.95, 0.3 + this.t * 0.1, 5.6, 1.9) : rig.hero(dt, h.x, h.z, -0.95, 0.3 + this.t * 0.1, 7.8, 1.3);
+      this.t += dt; const h = this.hero ? this.s[this.hero.id] : { x: 0, z: 0 }; rig.side ? rig.hero(dt, h.x + 1.7, h.z, 0.95, 0.3 + this.t * 0.1, 5.6, 1.9) : rig.hero(dt, h.x, h.z, -0.75, 0.3 + this.t * 0.1, 9.4, 1.5);
       if (this.cheer != null && Math.random() < dt * 22) { const kt = this.kits[this.cheer]; this.p.confetti(h.x, 6, h.z, [mainColor(kt), kt.c2, '#ffffff', '#f2c22b'], 6, 16); }
     } else if (!S && (this.mode === 'draw' || this.mode === 'save')) rig.apply(dt, 4); // PK戦の合間は、結果を見せたままにする
     else this.playCam(dt, b, m);
@@ -169,10 +169,10 @@ export class MatchView {
     const u = this.rt / n, near = this.rt > n - 105 && this.rt < n - 38; this.rt += dt * 60 * (near ? 0.42 : 0.95);
     if (this.rt >= n - 1) { this.mode = 'done'; return; }
     const i = Math.floor(this.rt), al = this.rt - i; this.sample(c[i], c[Math.min(n - 1, i + 1)], al, dt * (near ? 0.42 : 0.95), i < 1);
-    const b = this.b, rig = this.rig, w = rig.side ? 38 : 58;
-    if (this.cam2 === 0) rig.free(dt, clamp(b.x * 0.5, -5, 5) + 4.6, 2.4, s * (F.HL + 6.5), b.x, 1, b.z, w * 0.8, 9);
-    else if (this.cam2 === 1) rig.free(dt, b.x + 9.5, 2.6, b.z - s * 5.5, b.x, 0.9, b.z + s * 3, w * 0.86, 6);
-    else rig.free(dt, b.x * 0.8 + 1.4, 3.3, b.z - s * 9, b.x * 0.75, 1, b.z + s * 8, w * 0.86, 7);
+    const b = this.b, rig = this.rig, w = rig.side ? 38 : 50, up = rig.side ? 0 : 1.7; // 縦持ちでは少し見下ろし、空と客席を減らす
+    if (this.cam2 === 0) rig.free(dt, clamp(b.x * 0.5, -5, 5) + 4.6, 2.4 + up, s * (F.HL + 6.5), b.x, 1 - up, b.z, w * 0.8, 9);
+    else if (this.cam2 === 1) rig.free(dt, b.x + 9.5, 2.6 + up, b.z - s * 5.5, b.x, 0.9 - up, b.z + s * 3, w * 0.86, 6);
+    else rig.free(dt, b.x * 0.8 + 1.4, 3.3 + up, b.z - s * 9, b.x * 0.75, 1 - up, b.z + s * 8, w * 0.86, 7);
     this.st.excite = 0.5; this.finish(dt, dt, b);
     // ネットが揺れる瞬間を再現
     if (!this.rnet && Math.abs(b.z) > F.HL + 1.2) { this.rnet = true; this.st.hitNet(s, b.x, b.y, 14); } if (Math.abs(b.z) < F.HL) this.rnet = false;

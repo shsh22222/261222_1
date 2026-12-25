@@ -66,7 +66,7 @@ export class Match {
     this.queue = null; // 先行入力（ダイレクトプレー）
     this.ctrl = null;
     this.ctrlT = 0;
-    this.special = null;
+    this.special = null; this.trick = [0, 0]; // trick: 「かわす」を続けて使った度合い
     this.set = null;
     this.stats = [0, 1].map(() => ({ shots: 0, on: 0, pass: 0, passOk: 0, tackle: 0, foul: 0, corner: 0, poss: 0, zone: 0, save: 0 }));
     this.goals = [];
@@ -170,6 +170,7 @@ export class Match {
 
   step(dt) {
     this.tick++; this.time += dt; this.pt += dt;
+    for (let t = 0; t < 2; t++) this.trick[t] = Math.max(0, this.trick[t] - dt * 0.2);
     const b = this.ball;
     if (this.phase === 'kickoff' && this.pt > 1.1) this.go();
     if (this.phase === 'play') {
@@ -185,8 +186,9 @@ export class Match {
     else if (this.phase === 'special') this.specialSim(dt);
     else for (const p of this.players) { p.dx = p.dz = 0; }
 
-    for (const p of this.players) if (!p.out) this.move(p, dt);
-    this.collide();
+    const held = this.stillness();
+    for (const p of this.players) if (!p.out && !(held && held(p))) this.move(p, dt);
+    if (!held) this.collide();
     this.stepBall(dt);
     watchShot(this);
     if (this.phase === 'set') this.stepSet(dt);
@@ -467,9 +469,34 @@ export class Match {
     b.vx *= Math.exp(-1.6 * dt); b.vz *= Math.exp(-1.6 * dt);
   }
 
+  // 自分が線を描くシュートの間は、蹴る人と（飛んだあとの）キーパーのほかは動かない
+  stillness() {
+    const S = this.special;
+    if (!S || S.mode !== 'draw') return null;
+    const g = S.stage === 'fly' || S.stage === 'done' ? this.gkOf(1 - S.team) : null;
+    return (p) => p !== S.shooter && p !== g;
+  }
+  // 描いた線をふさいでいる相手。いなければ null
+  wallOn(o) {
+    const S = this.special, q = this.pathFor(o);
+    for (let i = 1; i < 60; i++) {
+      const t = i / 60, u = 1 - t, at = (k) => u * u * q.a[k] + 2 * u * t * q.b[k] + t * t * q.c[k];
+      if (at(1) > 1.85) continue;
+      const x = at(0), z = at(2);
+      for (const p of this.players) if (p.team !== S.team && !p.gk && !p.out && hyp(p.x - x, p.z - z) < 0.45) return p;
+    }
+    return null;
+  }
+
   // フリーのボールに触る
   touch(ox, oy, oz, dt) {
     const b = this.ball;
+    // 自分が描いた線は、描いたときに赤く示した相手にだけ当たる
+    if (this.special?.wall !== undefined) {
+      const w = this.special.wall;
+      if (!w || segDist(w.x, w.z, ox, oz, b.x, b.z).d > 0.62) return false;
+      this.deflect(w, 0.35); this.ev('block', { p: w, line: true }); this.endSpecial(false); return true;
+    }
     if (this.noTouch > 0) { this.noTouch -= dt; return false; }
     const sp = hyp(b.vx, b.vz), from = this.passFrom, age = this.time - this.passAt;
     let best = null, bd = 9;
@@ -845,15 +872,17 @@ export class Match {
   beaten(o, p) { p.stun = 0.9; this.addGauge(o.team, 0.1 * this.fx[o.team].beatG); this.ev('beat', { p: o, from: p }); }
   feint(p, dx, dz) {
     if (this.owner !== p || p.feint > -0.55 || p.state !== 'run') return false;
-    const fx = this.fx[p.team];
-    p.feint = 0.45; p.en = Math.max(0, p.en - 0.12 * (1 - fx.wide * 0.6));
-    if (hyp(dx, dz) > 0.2) { const v = this.vmax(p) * 1.15; p.vx = dx * v; p.vz = dz * v; }
+    const fx = this.fx[p.team], fresh = 1 / (1 + this.trick[p.team] ** 2 * 0.9);
+    this.trick[p.team] = Math.min(3, this.trick[p.team] + 1);
+    p.feint = lerp(0.12, 0.45, fresh); p.en = Math.max(0, p.en - 0.12 * (1 - fx.wide * 0.6));
+    if (hyp(dx, dz) > 0.2) { const v = this.vmax(p) * lerp(0.75, 1.15, fresh); p.vx = dx * v; p.vz = dz * v; }
     this.ev('feint', { p });
+    // 抜けるのは一番近い相手（かわし屋は2人まで）。続けて使うほど読まれる
+    const near = this.players.filter((q) => q.team !== p.team && !q.out && !q.gk && q.stun <= 0).map((q) => ({ q, d: hyp(q.x - p.x, q.z - p.z) })).filter((e) => e.d < 2.3 + fx.wide).sort((a, c) => a.d - c.d).slice(0, fx.wide > 0.3 ? 2 : 1);
     let hit = false;
-    for (const q of this.players) if (q.team !== p.team && !q.out && !q.gk && q.stun <= 0 && hyp(q.x - p.x, q.z - p.z) < 2.3 + fx.wide) {
-      if (this.rng.chance(clamp(0.62 + fx.feint + (p.st.dri - q.st.def) / 110, 0.25, 0.95))) { q.stun = 0.75 * fx.dizzy; hit = true; }
-    }
-    if (hit) { this.addGauge(p.team, 0.08 * fx.beatG); this.ev('beat', { p }); }
+    for (const { q } of near) if (this.rng.chance(clamp(0.62 + fx.feint + (p.st.dri - q.st.def) / 110, 0.25, 0.95) * fresh)) { q.stun = 0.75 * fx.dizzy; hit = true; }
+    if (hit) { this.addGauge(p.team, 0.08 * fx.beatG * fresh); this.ev('beat', { p }); }
+    else if (near.length) { p.feint = 0.15; this.ev('read', { p, from: near[0].q }); } // 読まれると、足元が空く
     return true;
   }
 
@@ -1140,7 +1169,7 @@ export class Match {
       if (S.mode !== 'draw') S.think = this.rng.range(0.7, 1.4);
     } else if (S.stage === 'aim') {
       if (S.mode !== 'draw') { if (S.rt > S.think) this.aiSpecialShot(); }
-      else if (S.rt > S.limit) this.fire(this.aiTarget(0.4));
+      else if (S.rt > S.limit) { let a; for (let i = 0; i < 6; i++) { a = this.aiTarget(0.4); if (!this.wallOn(a)) break; } this.fire(a); }
     }
   }
   aiTarget(skill) {
@@ -1158,6 +1187,7 @@ export class Match {
     const S = this.special;
     if (!S || S.stage !== 'aim') return;
     S.stage = 'run'; S.shot = o; S.rt = 0;
+    if (S.mode === 'draw') S.wall = this.wallOn(o);
     this.ts = S.kind === 'zone' ? 0.6 : 1;
     this.pt = 0;
     S.runT = S.kind === 'zone' ? 0.2 : 0.42;
@@ -1167,7 +1197,8 @@ export class Match {
     const S = this.special, b = this.ball, s = this.dir(S.team), p = S.shooter;
     if (S.kind === 'shot') return saveSim(this, S, dt);
     if (S.stage === 'done') return;
-    for (const q of this.players) if (q !== p) { if (S.kind === 'zone' && S.stage !== 'fly') { q.dx *= 0.98; q.dz *= 0.98; } else if (S.stage !== 'fly') q.dx = q.dz = 0; }
+    const held = this.stillness();
+    for (const q of this.players) if (held) { if (held(q)) q.vx = q.vz = q.dx = q.dz = 0; } else if (q !== p) { if (S.kind === 'zone' && S.stage !== 'fly') { q.dx *= 0.98; q.dz *= 0.98; } else if (S.stage !== 'fly') q.dx = q.dz = 0; }
     if (S.stage === 'cut' || S.stage === 'aim') {
       p.dx = p.dz = 0;
       if (S.kind === 'zone') { this.owner = null; b.x = S.bx; b.z = S.bz; b.y = BR; }

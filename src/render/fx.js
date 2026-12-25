@@ -88,6 +88,8 @@ export class Markers {
     const ring = (r0, r1, c, o = 0.95) => { const g = new T.RingGeometry(r0, r1, 40); g.rotateX(-Math.PI / 2); const m = new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const q = new T.Mesh(g, m); q.renderOrder = 1; q.visible = false; this.g.add(q); this.res.push(g, m); return q; };
     this.me = ring(0.62, 0.8, '#ffffff'); this.me2 = ring(0.8, 0.9, color); this.next = ring(0.66, 0.92, '#ffd23e', 0.95); this.land = ring(0.7, 0.95, '#ffffff', 0.9); this.rec = ring(0.55, 0.72, color, 0.9);
     const ag = new T.ConeGeometry(0.24, 0.4, 4); ag.rotateX(Math.PI); const am = new T.MeshBasicMaterial({ color }); this.arrow = new T.Mesh(ag, am); this.arrow.visible = false; this.g.add(this.arrow); this.res.push(ag, am);
+    // 描いた線をふさいでいる相手
+    this.wall = ring(0.5, 0.85, '#ff3b1f', 1); const wm = new T.MeshBasicMaterial({ color: '#ff3b1f', depthTest: false, transparent: true }), wg = ag.clone(); this.wallA = new T.Mesh(wg, wm); this.wallA.renderOrder = 9; this.wallA.visible = false; this.g.add(this.wallA); this.res.push(wg, wm); this.pc = [new T.Color(color), new T.Color('#ff1e00')];
     // ゴール面の照準
     const tg = new T.RingGeometry(0.2, 0.3, 28), tm = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, side: T.DoubleSide, depthTest: false }); this.aim = new T.Mesh(tg, tm); this.aim.renderOrder = 9; this.aim.visible = false; this.g.add(this.aim); this.res.push(tg, tm);
     // 球が来る場所。自分のゴールは裏から見るので両面で描き、グローブより手前に出す
@@ -103,7 +105,8 @@ export class Markers {
     this.path = new T.Mesh(pg, pm); this.path.frustumCulled = false; this.path.renderOrder = 8; this.path.visible = false; this.g.add(this.path); this.res.push(pg, pm); this.a = new T.Vector3(); this.b = new T.Vector3();
   }
   place(m, x, z, y = 0.03) { m.visible = true; m.position.set(x, y, z); }
-  setPath(a, b, c, cam, dt) {
+  setPath(a, b, c, cam, dt, bad) {
+    this.path.material.uniforms.c.value.copy(this.pc[bad ? 1 : 0]);
     const N = this.pn, P = this.pp; let px = a[0], py = a[1], pz = a[2];
     for (let i = 0; i < N; i++) { const u = i / (N - 1), w = 1 - u, x = w * w * a[0] + 2 * w * u * b[0] + u * u * c[0], y = w * w * a[1] + 2 * w * u * b[1] + u * u * c[1], z = w * w * a[2] + 2 * w * u * b[2] + u * u * c[2]; this.a.set(x - px, y - py, z - pz); if (i === 0) this.a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); this.b.set(cam.position.x - x, cam.position.y - y, cam.position.z - z); const D = this.b.length(); this.b.cross(this.a).normalize().multiplyScalar(0.0045 * D + 0.02); P[i * 6] = x - this.b.x; P[i * 6 + 1] = y - this.b.y; P[i * 6 + 2] = z - this.b.z; P[i * 6 + 3] = x + this.b.x; P[i * 6 + 4] = y + this.b.y; P[i * 6 + 5] = z + this.b.z; px = x; py = y; pz = z; }
     this.path.geometry.attributes.position.needsUpdate = true; this.path.material.uniforms.t.value += dt; this.path.visible = true;

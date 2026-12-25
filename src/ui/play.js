@@ -82,6 +82,8 @@ export class Play {
         case 'post': audio.play('post'); audio.play('ooh'); H.popup('枠に当たった！', 'bad'); buzz(30); break;
         case 'net': audio.play('net'); break;
         case 'save': audio.play('save'); audio.play(mine ? 'ooh' : 'sigh'); H.popup(mine ? 'ナイスセーブ！' : '止められた', mine ? '' : 'bad'); this.say(`${m.teams[e.p.team].short}の${e.p.name}、${e.k === 'catch' ? 'がっちりつかむ' : 'はじき出す'}`); buzz(35); if (mine && (m.special?.mode === 'save' || this.wasSave)) this.extra.save = (this.extra.save || 0) + 1; break;
+        case 'block': audio.play('tackle'); if (mine) { H.popup('体で止めた！'); buzz(25); } else if (m.user >= 0) { audio.play('sigh'); H.popup(`${e.p.num}番に当たった`, 'bad'); buzz(30); } break;
+        case 'read': if (mine) H.popup('読まれた！', 'bad'); break;
         case 'miss': audio.play('sigh'); if (e.near) H.popup('惜しい！', mine ? 'bad' : ''); break;
         case 'gauge': if (e.team === u) { audio.play('gauge'); H.hint('一蹴がたまった！ 相手ゴールへ近づけ', 2.6); buzz(20); } break;
         case 'whistle': audio.play('whistle', e.k); break;
