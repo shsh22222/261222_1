@@ -39,6 +39,13 @@ export class CameraRig {
     const beta = Math.atan(hgt / back), top = Math.atan((hgt - F.GH - 0.3) / R), half = Math.max((this.fit(9.2, R, 0.96) * Math.PI) / 360, (beta - top) * 0.66), pitch = beta - Math.atan(0.68 * Math.tan(half));
     this.tp.set(b.x - ux * back + uz * o, hgt, b.z - uz * back - ux * o); this.tl.set(b.x + dx + uz * o * 0.5, hgt - Math.tan(pitch) * R, b.z + dz - ux * o * 0.5); this.tf = (half * 360) / Math.PI; this.apply(dt, 5.5);
   }
+  // 一筆書き: 味方の位置とゴールを一度に見渡す高さから
+  relay(dt, b, fly) {
+    const f = fly ? clamp01((-15.5 - b.z) / 18) : 0;
+    if (this.side) { this.tp.set(0, 13, 1 - f * 6); this.tl.set(0, 0, -21.4 - f * 6); this.tf = 37 - f * 6; } else { this.tp.set(0, 22 - f * 6, 2 - f * 7); this.tl.set(0, 0, -23.2 - f * 6); this.tf = clamp(this.fit(12.2, 32, 1), 30, 60); }
+    this.apply(dt, 5);
+  }
+  toGround(nx, ny) { const v = this.tmp || (this.tmp = new T.Vector3()); v.set(nx, ny, 0.5).unproject(this.cam).sub(this.cam.position); const t = -this.cam.position.y / v.y; return { x: this.cam.position.x + v.x * t, z: this.cam.position.z + v.z * t, ok: t > 0 }; }
   // 守る: ゴール裏からキーパー越し
   save(dt, b, s, u = 0) { const d = this.side ? 7.5 : 11.5; this.tp.set(b.x * 0.04, (this.side ? 4.1 : 5.5) - u * 0.4, s * (F.HL + d)); this.tl.set(b.x * 0.12, this.side ? 1 : 0.75, s * (F.HL - 4)); this.tf = this.side ? 46 : this.fit(8.6, d, 0.98); this.apply(dt, 7); }
   hero(dt, x, z, h, a, dist = 4.6, y = 1.5) { this.tp.set(x + Math.sin(a) * dist, y, z + Math.cos(a) * dist); this.tl.set(x, h, z); this.tf = this.side ? 38 : 50; this.apply(dt, 6); }

@@ -6,6 +6,7 @@ export const DEFAULTS = () => ({
   owned: { ball: ['classic'], trail: ['fire'] }, use: { ball: 'classic', trail: 'fire' },
   stars: {}, ach: {}, last: { me: 'jpn', op: 'usa', venue: 'day' },
   rec: { match: 0, win: 0, draw: 0, lose: 0, goal: 0, against: 0, zone: 0, head: 0, clean: 0, save: 0, best: 0, streak: 0, maxStreak: 0, title: 0, cup: 0, pk: 0 },
+  relay: { tries: 0, goals: 0, found: [] },
   club: null, cup: null,
 });
 let mem = null, timer = 0;

@@ -102,14 +102,15 @@ export class Markers {
     // 描いた線の予測軌道
     const N = (this.pn = 40), pg = new T.BufferGeometry(); this.pp = new Float32Array(N * 6); pg.setAttribute('position', new T.BufferAttribute(this.pp, 3)); const u = new Float32Array(N * 2), ix = []; for (let i = 0; i < N; i++) { u[i * 2] = u[i * 2 + 1] = i / (N - 1); if (i < N - 1) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } pg.setAttribute('u', new T.BufferAttribute(u, 1)); pg.setIndex(ix);
     const pm = new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(color) }, t: { value: 0 } }, vertexShader: 'attribute float u; varying float v; void main(){ v = u; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying float v; uniform vec3 c; uniform float t; void main(){ float d = smoothstep(.3,.42, fract(v*22. - t*3.)); gl_FragColor = vec4(mix(c, vec3(1.), .55), d*(.35+.65*v)); \n#include <colorspace_fragment>\n}' });
-    this.path = new T.Mesh(pg, pm); this.path.frustumCulled = false; this.path.renderOrder = 8; this.path.visible = false; this.g.add(this.path); this.res.push(pg, pm); this.a = new T.Vector3(); this.b = new T.Vector3();
+    this.paths = [0, 1, 2].map((i) => { const g = i ? pg.clone() : pg, q = new T.Mesh(g, pm); q.frustumCulled = false; q.renderOrder = 8; q.visible = false; this.g.add(q); this.res.push(g); return q; }); this.res.push(pm); // 2本目からは一筆書き用
+    this.mates = [0, 1].map(() => ring(0.7, 0.98, '#ffd23e', 1)); this.mateD = [0, 1].map(() => ring(0.02, 0.7, '#ffffff', 0.55)); this.gkm = ring(0.62, 0.9, '#ffffff', 0.95); this.a = new T.Vector3(); this.b = new T.Vector3();
   }
   place(m, x, z, y = 0.03) { m.visible = true; m.position.set(x, y, z); }
-  setPath(a, b, c, cam, dt, bad) {
-    this.path.material.uniforms.c.value.copy(this.pc[bad ? 1 : 0]);
-    const N = this.pn, P = this.pp; let px = a[0], py = a[1], pz = a[2];
+  setPath(a, b, c, cam, dt, bad, n = 0) {
+    const path = this.paths[n]; path.material.uniforms.c.value.copy(this.pc[bad ? 1 : 0]);
+    const N = this.pn, P = path.geometry.attributes.position.array; let px = a[0], py = a[1], pz = a[2];
     for (let i = 0; i < N; i++) { const u = i / (N - 1), w = 1 - u, x = w * w * a[0] + 2 * w * u * b[0] + u * u * c[0], y = w * w * a[1] + 2 * w * u * b[1] + u * u * c[1], z = w * w * a[2] + 2 * w * u * b[2] + u * u * c[2]; this.a.set(x - px, y - py, z - pz); if (i === 0) this.a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); this.b.set(cam.position.x - x, cam.position.y - y, cam.position.z - z); const D = this.b.length(); this.b.cross(this.a).normalize().multiplyScalar(0.0045 * D + 0.02); P[i * 6] = x - this.b.x; P[i * 6 + 1] = y - this.b.y; P[i * 6 + 2] = z - this.b.z; P[i * 6 + 3] = x + this.b.x; P[i * 6 + 4] = y + this.b.y; P[i * 6 + 5] = z + this.b.z; px = x; py = y; pz = z; }
-    this.path.geometry.attributes.position.needsUpdate = true; this.path.material.uniforms.t.value += dt; this.path.visible = true;
+    path.geometry.attributes.position.needsUpdate = true; path.material.uniforms.t.value += dt; path.visible = true;
   }
   hideAll() { for (const c of this.g.children) c.visible = false; }
   dispose() { this.scene.remove(this.g); for (const r of this.res) r.dispose(); }

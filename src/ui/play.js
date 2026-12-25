@@ -93,9 +93,10 @@ export class Play {
         case 'set': if (SET_TXT[e.k]) { this.say(SET_TXT[e.k]); if (e.team === u && e.k === 'corner') H.hint('スティックで落とす場所を決めて「蹴る」', 3.5); } break;
         case 'foul': H.popup(e.card === 'red' ? '一発退場' : e.card === 'yellow' ? 'イエローカード' : '反則', 'card ' + (e.card || '')); if (e.pk) this.say('ペナルティーキック！'); buzz(30); break;
         case 'off': this.say(`${e.p.name}が退場`); break;
-        case 'zone': audio.play('zone'); H.cutin(e.p, mine, mine ? '一蹴' : '強襲'); setTimeout(() => H.clearBig(), 900); buzz(60); break;
+        case 'relay': audio.play('kick', 0.9); buzz(30); this.say(`${e.p.name}から${e.to.name}へ`); break;
+        case 'zone': if (e.again) { H.wipe(0); break; } audio.play('zone'); H.cutin(e.p, mine, mine ? '一蹴' : '強襲'); setTimeout(() => H.clearBig(), 900); buzz(60); break;
         case 'incoming': this.wasSave = true; if (!e.again) { H.hint('止めろ！', 1.6); audio.play('beat'); buzz(45); } break;
-        case 'aim': this.wasSave = e.mode === 'save'; H.hint(e.mode === 'draw' ? 'ボールからゴールへ線を引け' : e.mode === 'save' ? '指でグローブを動かして止めろ' : '', e.k === 'zone' ? 5 : 8); if (m.special?.kind === 'so') H.pens(m.pens, m.special.team); break;
+        case 'aim': this.wasSave = e.mode === 'save'; H.hint(m.special?.relay ? 'ボールから味方を通してゴールへ' : e.mode === 'draw' ? 'ボールからゴールへ線を引け' : e.mode === 'save' ? '指でグローブを動かして止めろ' : '', m.special?.relay ? 0 : e.k === 'zone' ? 5 : 8); if (m.special?.kind === 'so') H.pens(m.pens, m.special.team); break;
         case 'fire': H.hint(e.k && m.special?.mode === 'save' ? '来るぞ！' : ''); break;
         case 'launch': audio.play('launch'); buzz(50); break;
         case 'special': if (e.k === 'fk') this.say('直接ねらえる位置'); if (e.k === 'so') H.pens(m.pens, e.team); break;

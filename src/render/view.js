@@ -87,7 +87,7 @@ export class MatchView {
       case 'incoming': if (this.mode !== 'save' || !e.again) { this.mode = 'save'; this.rig.cut(); } break;
       case 'aim': this.mode = e.mode === 'save' ? 'save' : 'draw'; break;
       case 'special': this.mode = e.mode === 'save' ? 'save' : 'draw'; this.rig.cut(); this.trail.clear(); break;
-      case 'zone': this.mode = e.mode === 'save' ? 'save' : 'draw'; break;
+      case 'zone': this.mode = e.mode === 'save' ? 'save' : 'draw'; if (e.again) { rig.cut(); this.trail.clear(); } break;
       case 'set': if (e.k !== 'throw') { this.rig.cut(); } this.trail.clear(); break;
     }
   }
@@ -113,6 +113,7 @@ export class MatchView {
       }
       const cs = [mainColor(this.kits[m.goalInfo.team]), this.kits[m.goalInfo.team].c2, '#ffffff', this.accent];
       if (Math.random() < dt * 26 && (m.user < 0 || m.goalInfo.team === m.user)) this.p.confetti(s ? s.x : 0, 6, s ? s.z : 0, cs, 5, 13);
+    } else if (S?.relay) { rig.relay(dt, b, S.stage === 'fly'); if (S.stage === 'aim') this.relayMarks(dt, S);
     } else if (S && this.mode === 'draw') {
       rig.draw(dt, S.shooter, S.stage === 'fly' ? { x: S.ox, z: S.oz } : ((S.ox = b.x), (S.oz = b.z), b), m.dir(S.team));
       if (this.draw && S.stage === 'aim') { const q = m.pathFor(this.draw); const w = this.draw.wall; k.setPath(q.a, q.b, q.c, rig.cam, dt, !!w); if (w) { const z = 1.25 + Math.sin(this.time * 12) * 0.15; k.place(k.wall, w.x, w.z, 0.05); k.wall.scale.setScalar(z); k.place(k.wallA, w.x, w.z, 2.35 + Math.sin(this.time * 9) * 0.08); k.wallA.scale.setScalar(1.3); } k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(this.draw.x, this.draw.y, m.dir(S.team) * F.HL); k.aim.scale.setScalar(1.3 + Math.sin(this.time * 9) * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(!w && Math.abs(this.draw.x) < F.GW && this.draw.y < F.GH ? '#ffffff' : '#ff5a3c'); }
@@ -142,6 +143,16 @@ export class MatchView {
     const c = this.rig.cam.position; for (const p of this.m.players) { const s = this.s[p.id], q = this.ch[p.id]; if (!q) continue; let hide = false; if (h && p !== h) { const t = this.s[h.id], vx = t.x - c.x, vz = t.z - c.z, L = hyp(vx, vz) || 1, a = ((s.x - c.x) * vx + (s.z - c.z) * vz) / L, d = Math.abs((s.x - c.x) * vz - (s.z - c.z) * vx) / L; hide = a > -1 && a < L + 0.4 && d < 1.7; } if (h || q.hid) { q.hid = hide; if (!s.out) q.mesh.visible = !hide; } }
   }
   // 線を描く場面では、カメラのすぐ前に入り込んだ選手を隠す
+  // 一筆書き: 通せる味方、予定の道筋、キーパーがどこへ寄るか
+  relayMarks(dt, S) {
+    const k = this.k, d = this.draw, P = d?.plan, used = d ? d.o.via.map((v) => v.i) : [], w = P?.wall, puls = Math.sin(this.time * 7);
+    S.mates.forEach((p, i) => { const on = used.includes(i); k.place(k.mates[i], p.x, p.z, 0.04); k.mates[i].scale.setScalar(on ? 1.25 : 1.05 + puls * 0.1); if (on) k.place(k.mateD[i], p.x, p.z, 0.035); });
+    if (!P) return;
+    P.legs.forEach((l, i) => k.setPath(l.q.a, l.q.b, l.q.c, this.rig.cam, i ? 0 : dt, !!w, i));
+    if (w) { k.place(k.wall, w.x, w.z, 0.05); k.wall.scale.setScalar(1.25 + puls * 0.15); k.place(k.wallA, w.x, w.z, 2.35 + puls * 0.08); k.wallA.scale.setScalar(1.3); }
+    if (used.length) { k.place(k.gkm, P.kx, -F.HL + 0.7, 0.05); }
+    if (d.o.end) { const e = d.o.end; k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(e.x, e.y, -F.HL); k.aim.scale.setScalar(1.5 + puls * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(w || Math.abs(e.x) > F.GW || e.y > F.GH || P.odds < 0.3 ? '#ff5a3c' : P.odds > 0.6 ? '#ffffff' : '#ffd23e'); }
+  }
   clearNear(keep) {
     const c = this.rig.cam.position; for (const p of this.m.players) { const q = this.ch[p.id], s = this.s[p.id]; if (!q || s.out || p === keep) continue; const hide = hyp(s.x - c.x, s.z - c.z) < 4.2; if (hide || q.hid) { q.hid = hide; q.mesh.visible = !hide; } }
   }

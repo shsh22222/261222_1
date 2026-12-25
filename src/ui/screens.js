@@ -2,6 +2,7 @@
 import { h, btn, icon, star, coin, shirt, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
 import { NATIONS, CLUBS, FORMATIONS, FORM_LABEL, STAT_LABEL, STYLES, overall, teamById, mainColor, luma, mix, colorDist } from '../data/teams.js';
+import { startRelay, RelayJudge, ROUTES } from '../sim/relay.js';
 import { LEVELS } from '../sim/match.js';
 import { VENUES } from '../render/stadium.js';
 import { BALLS, TRAILS } from '../render/fx.js';
@@ -57,7 +58,7 @@ function settle(app, res, level) { res.saves = res.stats[0].uSave || res.extra.s
 export const SCREENS = {
   title(app) {
     const me = app.data.club ? app.team('me') : app.team(app.data.last.me === 'me' ? 'jpn' : app.data.last.me); app.stage(me, { dist: 5.4, y: 1.0, h: 1.42, a: 0.16, fov: 40, ox: 0 });
-    const next = () => { audio.unlock(); audio.play('ok'); audio.music('menu'); app.data.tut ? app.go('home') : app.go('welcome'); };
+    const next = () => { audio.unlock(); audio.play('ok'); audio.music('menu'); if (location.hash === '#hitofude') return startRelayMode(app); app.data.tut ? app.go('home') : app.go('welcome'); };
     return h('div', { class: 'scr title', onclick: (e) => { if (!e.target.closest('button')) next(); } }, h('h1', { class: 'logo' }, '一蹴', h('small', null, '線を描け、撃ち抜け')), h('button', { class: 'btn', type: 'button', onclick: next }, 'はじめる'));
   },
   welcome(app) {
@@ -133,7 +134,7 @@ export const SCREENS = {
   // ---- チャレンジ ----
   challenge(app) {
     const d = app.data, n = unlockedCount(d.stars), tot = starTotal(d.stars);
-    return flat('#1d8a54', head(app, '名場面チャレンジ'), h('div', { class: 'row', style: 'margin-top:6px' }, star(true), h('b', { style: 'font:400 18px var(--d)' }, `${tot} / 72`)), h('div', { class: 'scroll' }, h('div', { class: 'chs' }, CHALLENGES.map((c, i) => { const s = d.stars[c.id] || 0; return i < n ? h('button', { class: 'ch', type: 'button', onclick: () => { audio.play('tap'); challengeDialog(app, c); } }, h('span', null, h('b', null, c.name), h('small', null, c.desc)), h('span', null, [1, 2, 3].map((k) => star(s >= k, 20)))) : h('div', { class: 'ch lk' }, h('span', null, icon('lock', 22), h('small', null, `星${(i - 5) * 2}個で解放`))); }))));
+    return flat('#1d8a54', head(app, '名場面チャレンジ'), h('div', { class: 'row', style: 'margin-top:6px' }, star(true), h('b', { style: 'font:400 18px var(--d)' }, `${tot} / 72`)), h('div', { class: 'scroll' }, h('button', { class: 'ch rly', type: 'button', onclick: () => { audio.play('ok'); startRelayMode(app); } }, h('span', null, h('em', null, '試作'), h('b', null, '一筆書きゴール'), h('small', null, '1本の線で味方を通し、そのままゴールまで決める')), h('span', null, h('small', null, `見つけた道 ${d.relay.found.length} / ${ROUTES.length}`))), h('div', { class: 'chs' }, CHALLENGES.map((c, i) => { const s = d.stars[c.id] || 0; return i < n ? h('button', { class: 'ch', type: 'button', onclick: () => { audio.play('tap'); challengeDialog(app, c); } }, h('span', null, h('b', null, c.name), h('small', null, c.desc)), h('span', null, [1, 2, 3].map((k) => star(s >= k, 20)))) : h('div', { class: 'ch lk' }, h('span', null, icon('lock', 22), h('small', null, `星${(i - 5) * 2}個で解放`))); }))));
   },
   // ---- ショップ ----
   shop(app) {
@@ -154,7 +155,7 @@ export const SCREENS = {
       h('div', { class: 'card' }, h('h3', null, '操作'), sg('ボタンの位置', [[false, '右手側'], [true, '左手側']], 'left'), sg('ボタンの大きさ', [[0.88, '小'], [1, '中'], [1.14, '大']], 'size'), sg('相手のシュートを止める', [['hand', '自分の指で'], ['auto', 'キーパーにまかせる']], 'save'), sg('振動', yn, 'vib'), h('div', { style: 'margin-top:16px' }, btn('btn sm sub', '操作のしかたを見る', () => howTo()))),
       h('div', { class: 'card' }, h('h3', null, '試合'), h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => { s.level = v; app.save(); }), sg('試合の長さ（前後半それぞれ）', [[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], 'half'), sg('ゴールのリプレイ', yn, 'replay'), sg('画質', [['auto', '自動'], ['low', '軽い'], ['high', '高画質']], 'quality', (q) => app.R.setQuality(q))),
       h('div', { class: 'card' }, h('h3', null, 'このゲームについて'), h('p', { style: 'font-size:14px' }, '登場するクラブと選手はすべて架空です。国名は対戦相手の呼び名として使っており、実在の代表チームや団体とは関係ありません。'), h('div', { class: 'row', style: 'margin-top:12px;flex-wrap:wrap' }, btn('btn sm sub', 'プライバシー', () => dialog({ title: 'プライバシー', body: h('p', { style: 'text-align:left;font-size:14.5px' }, '記録と設定は、この端末の中にだけ保存します。名前や位置などの個人情報は集めず、外部へも送りません。広告と課金はありません。「はじめから」を選ぶか、アプリやブラウザのデータを消すと、記録はすべて消えます。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', '権利表記', () => dialog({ title: '権利表記', body: h('p', { style: 'text-align:left;font-size:14px' }, '3D表示：three.js（MIT License、three.js authors）。書体：Dela Gothic One、Zen Kaku Gothic New（SIL Open Font License 1.1）。音と映像はすべてこのゲームのために作ったものです。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', 'はじめから', () => dialog({ title: 'データを消しますか？', body: 'クラブ、コイン、記録がすべて消えます。元には戻せません。', actions: [{ label: 'やめる', cls: 'sub' }, { label: 'すべて消す', fn: () => { app.data = reset(); audio.setVolumes(app.vol()); app.go('title'); } }] })))),
-      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 1.4.0')));
+      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 1.5.0')));
   },
 };
 
@@ -213,6 +214,19 @@ function startClub(app) {
 }
 function challengeDialog(app, c) {
   const s = app.data.stars[c.id] || 0; dialog({ title: c.name, body: [h('ul', { class: 'lst' }, [c.desc, starText(c.s2), starText(c.s3)].map((t, i) => h('li', { style: 'justify-content:flex-start' }, star(s > i, 24), t))), h('p', { class: 'mu', style: 'font-size:13.5px;margin-top:8px' }, `${teamById(c.t[0]).short} 対 ${teamById(c.t[1]).short}　${LV[c.lv]}${c.sec ? `　${c.sec}秒` : ''}`)], actions: [{ label: '挑戦する', snd: 'ok', fn: () => startChallenge(app, c) }, { label: '戻る', cls: 'ghost', snd: 'back' }] });
+}
+// 試作: 一筆書きゴール
+export function startRelayMode(app) {
+  const run = () => {
+    const d = app.data.relay, j = new RelayJudge(d);
+    app.start({ teams: ['jpn', 'usa'], level: 2, half: 60, venue: 'night', skipIntro: true, noReplay: true, judge: j, onRetry: run, onQuit: () => app.go('challenge'), match: { half: 2, noClock: true, setup: (m) => startRelay(m) }, onDone: (res, play) => {
+      app.save(); audio.play('star'); const all = d.found.length === ROUTES.length, nm = { A: play.m.players[6].name, B: play.m.players[4].name };
+      play.open(h('div', { class: 'dlg res' }, h('h2', null, '一筆で決めた！'), h('p', { class: 'way' }, j.names.join(' → ')), h('div', { class: 'rb' }, h('p', { style: 'text-align:center;font-size:14px;margin-bottom:8px' }, j.fresh ? (all ? 'すべての道を見つけた！' : '新しい道を見つけた！') : 'この道は前にも決めている'),
+        h('ul', { class: 'lst' }, ROUTES.map((r) => { const on = d.found.includes(r); return h('li', { style: 'justify-content:flex-start' }, star(on, 22), on ? (r ? [...r].map((c) => nm[c]).join(' → ') + ' を通す' : '誰も通さず直接') : '？？？'); }), h('li', null, h('span', null, 'この回の挑戦'), h('b', null, `${j.tries}回`)))),
+      h('div', { class: 'dact' }, btn('btn', all ? 'もう一度' : '別の道を探す', run, { snd: 'ok' }), btn('btn ghost', '一覧へ', () => app.go('challenge'))))); play.panel.classList.add('end');
+    } });
+  };
+  run();
 }
 function startChallenge(app, c) {
   const cfg = { teams: c.t, level: c.lv, half: c.sec || 60, venue: c.venue, skipIntro: true, noReplay: true, retry: true, onQuit: () => app.go('challenge'), match: { half: 2, score: c.score && c.score.slice(), gauge: [c.gauge || 0, 0], missing: c.missing, setup: c.setup, noClock: c.so } };

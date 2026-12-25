@@ -1,0 +1,80 @@
+// 試作: 一筆書きゴール。1本の線で味方を順に通し、最後にゴールへ決める
+import { F, BR } from './ball.js';
+import { clamp, clamp01, hyp } from '../core/math.js';
+
+// 攻める向きは -z。mates は線を通せる味方、foes は守備
+export const SCENE = { ball: [-2.6, -15.5], mates: [[4.7, -21.5], [-4.5, -25.5]], foes: [[0.4, -21], [-3.9, -20.6], [0.6, -25.2], [3.4, -27.2], [-9.5, -21], [9.5, -19]] };
+export const ROUTES = ['', 'A', 'B', 'AB', 'BA'];
+
+const cover = (x) => clamp(x * 0.36, -1.8, 1.8); // キーパーが立つ位置。ボールのある側へ寄る
+const RUN = 4.6; // キーパーが横へ動く速さ
+const at = (q, t, k) => (1 - t) * (1 - t) * q.a[k] + 2 * (1 - t) * t * q.b[k] + t * t * q.c[k];
+
+export function startRelay(m, again) {
+  const P = (t, i, x, z) => { const p = m.players[t * 7 + i]; p.x = x; p.z = z; p.vx = p.vz = p.dx = p.dz = 0; p.state = 'run'; p.t = 0; p.stun = 0; p.face = null; p.h = Math.atan2(m.ball.x - x, m.ball.z - z); return p; };
+  const [bx, bz] = SCENE.ball, b = m.ball; b.reset(bx, bz); m.set = null; m.owner = null; m.queue = null; m.passTo = null;
+  const me = P(0, 5, bx + 1.15, bz + 1.2); me.h = Math.PI;
+  const mates = SCENE.mates.map(([x, z], i) => P(0, [6, 4][i], x, z));
+  [[-7, 2], [0, 5], [7, 2]].forEach(([x, z], i) => P(0, i + 1, x, z)); P(0, 0, 0, F.HL - 3);
+  SCENE.foes.forEach(([x, z], i) => P(1, i + 1, x, z));
+  const g = P(1, 0, cover(bx), -F.HL + 0.7); g.h = 0;
+  m.phase = 'special'; m.pt = 0; m.ts = 0.05; m.setCtrl(null);
+  m.special = { kind: 'zone', relay: true, mode: 'draw', team: 0, shooter: me, first: me, mates, stage: again ? 'aim' : 'cut', rt: 0, limit: Infinity, bx, bz, block: 0, wall: null };
+  m.cut(); m.ev('zone', { p: me, team: 0, mode: 'draw', again });
+  if (again) m.ev('aim', { mode: 'draw', k: 'zone' });
+}
+
+// o: { via: [{ i, bend }], end: { x, y, bend } | null } → 足ごとの軌道、ふさぐ相手、キーパーの位置、入る見込み
+export function planRelay(m, o) {
+  const S = m.special, legs = []; let from = [S.bx, S.bz], kx = cover(S.bx), wall = null;
+  const leg = (q, T, to) => { const w = m.wallPath(q); legs.push({ q, T, to, wall: w }); wall = wall || w; };
+  for (const v of o.via) {
+    const p = S.mates[v.i], x = p.x, z = p.z - 0.45, dx = x - from[0], dz = z - from[1], D = hyp(dx, dz), k = v.bend * 2;
+    const T = (D * (1 + Math.abs(v.bend) * 0.03)) / 19;
+    leg({ a: [from[0], BR, from[1]], b: [(from[0] + x) / 2 - (dz / D) * k, BR, (from[1] + z) / 2 + (dx / D) * k], c: [x, BR, z] }, T, p);
+    const c = cover(x); kx += clamp(c - kx, -RUN * T, RUN * T); from = [x, z];
+  }
+  let odds = 0, D = 0;
+  if (o.end) {
+    const e = o.end; D = hyp(e.x - from[0], F.HL + from[1]);
+    leg(m.pathFor(e, e.x, Math.max(BR + 0.02, e.y), { x: from[0], y: BR, z: from[1] }), Math.max(0.3, D / 31), null);
+    odds = 1 / (1 + Math.exp(5.6 - Math.abs(e.x - kx) * 1.45 - clamp01(e.y / 2.4) * 0.5 - o.via.length * 0.35 + clamp(D - 9, 0, 12) * 0.09));
+  }
+  return { legs, wall, kx, odds, D, key: o.via.map((v) => 'AB'[v.i]).join('') };
+}
+
+export function fireRelay(m, o) { const S = m.special; S.stage = 'run'; S.shot = o; S.rt = 0; S.plan = planRelay(m, o); S.leg = -1; m.ts = 0.75; m.pt = 0; m.ev('fire', { p: S.shooter, k: 'zone' }); }
+
+function kick(m, S) {
+  const L = S.plan.legs, i = ++S.leg, g = L[i], p = i ? L[i - 1].to : S.first, b = m.ball, last = i === L.length - 1, o = S.shot.end;
+  S.stage = 'fly'; S.shooter = p; S.ft = 0; S.T = g.T; S.wall = g.wall; m.setLast(p); m.setState(p, 'kick', 0.42); p.h = Math.atan2(g.q.b[0] - g.q.a[0], g.q.b[2] - g.q.a[2]);
+  b.path = { ...g.q, t: 0, T: g.T }; b.fire = true; m.predTick = 0; m.ts = last ? 0.55 : 0.7;
+  if (!last) { S.gk = { ok: false, checked: true, done: true }; m.ev('relay', { p, to: g.to, n: i + 1 }); return; }
+  const on = Math.abs(o.x) < F.GW && o.y < F.GH, ok = !m.rng.chance(S.plan.odds), k = S.plan.kx;
+  m.shotBy = p; m.shotAt = m.time; m.stats[0].shots++; p.s.sh++; if (on) m.stats[0].on++; S.cross = { x: o.x, y: o.y };
+  S.gk = { at: 0.1, ex: ok ? o.x : k + (o.x - k) * 0.45, ey: o.y, gs: 0.8, ok, done: false };
+  m.ev('launch', { p, k: 'zone', on, T: g.T, bend: o.bend || 0 });
+}
+
+// 最後のシュートが飛び始めたら false を返し、あとは普通の一蹴と同じ処理に任せる
+export function relaySim(m, S, dt) {
+  if (S.stage === 'run') { if (m.pt > 0.16) kick(m, S); return true; }
+  if (S.stage !== 'fly' || S.leg === S.plan.legs.length - 1) return false;
+  const g = m.gkOf(1), c = cover(S.plan.legs[S.leg].to.x); S.ft += dt;
+  g.dx = g.dz = g.vx = g.vz = 0; g.x += clamp(c - g.x, -RUN * dt, RUN * dt);
+  if (S.ft >= S.T) kick(m, S);
+  return true;
+}
+
+// 失敗したらすぐ引き直し。決まったら、通した道を記録する
+export class RelayJudge {
+  constructor(d) { this.c = { desc: '線で味方を通して、ゴールまで一筆で決めろ' }; this.d = d; this.done = null; this.w = 0; this.tries = 0; }
+  event(e, m) {
+    if (this.done !== null) return;
+    if (e.type === 'fire') { this.tries++; this.d.tries++; const S = m.special; this.key = S.plan.key; this.odds = S.plan.odds; this.names = [S.first, ...S.plan.legs.map((l) => l.to).filter(Boolean)].map((p) => p.name); }
+    if (e.type === 'goal' && e.team === 0) { this.done = true; this.fresh = !this.d.found.includes(this.key); if (this.fresh) this.d.found.push(this.key); this.d.goals++; }
+    if (['save', 'miss', 'post', 'block'].includes(e.type) && !this.w) { this.w = 1.4; m.special = null; m.ts = 1; m.phase = 'wait'; m.pt = 0; if (e.type === 'save' && this.odds < 0.3) this.note = this.key ? '逆の隅が空く！' : '味方を通せ！'; }
+  }
+  tick(dt, m) { if (this.w > 0 && this.done === null && (this.w -= dt) <= 0) { this.w = 0; startRelay(m, true); } }
+  timeUp() {} finish() {}
+}

@@ -6,6 +6,7 @@ import { FORMATIONS } from '../data/teams.js';
 import { thinkTeam, carrierAI, interceptOf, baseSpot } from './ai.js';
 import { keeperAI, keeperReact, keeperContact } from './keeper.js';
 import { styleFx } from './style.js';
+import { fireRelay, relaySim } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 
 export { F, BR };
@@ -477,8 +478,9 @@ export class Match {
     return (p) => p !== S.shooter && p !== g;
   }
   // 描いた線をふさいでいる相手。いなければ null
-  wallOn(o) {
-    const S = this.special, q = this.pathFor(o);
+  wallOn(o) { return this.wallPath(this.pathFor(o)); }
+  wallPath(q) {
+    const S = this.special;
     for (let i = 1; i < 60; i++) {
       const t = i / 60, u = 1 - t, at = (k) => u * u * q.a[k] + 2 * u * t * q.b[k] + t * t * q.c[k];
       if (at(1) > 1.85) continue;
@@ -1186,6 +1188,7 @@ export class Match {
   fire(o) {
     const S = this.special;
     if (!S || S.stage !== 'aim') return;
+    if (S.relay) return fireRelay(this, o.via ? o : { via: [], end: o });
     S.stage = 'run'; S.shot = o; S.rt = 0;
     if (S.mode === 'draw') S.wall = this.wallOn(o);
     this.ts = S.kind === 'zone' ? 0.6 : 1;
@@ -1205,6 +1208,7 @@ export class Match {
       b.vx = b.vz = b.vy = 0;
       return;
     }
+    if (S.relay && relaySim(this, S, dt)) return;
     if (S.stage === 'run') {
       const d = hyp(b.x - p.x, b.z - p.z);
       b.vx = b.vz = b.vy = 0;
@@ -1224,8 +1228,8 @@ export class Match {
     }
   }
   // 描いた線に対応する3D軌道（予測線の表示と実際の球筋で同じ式を使う）
-  pathFor(o, tx = o.x, ty = Math.max(BR + 0.02, o.y)) {
-    const S = this.special, b = this.ball, s = this.dir(S.team), gz = s * (F.HL + 0.35), D = hyp(o.x - b.x, gz - b.z);
+  pathFor(o, tx = o.x, ty = Math.max(BR + 0.02, o.y), b = this.ball) {
+    const S = this.special, s = this.dir(S.team), gz = s * (F.HL + 0.35), D = hyp(o.x - b.x, gz - b.z);
     const ux = (o.x - b.x) / D, uz = (gz - b.z) / D, k = (o.bend || 0) * 2; // 横の膨らみは進行方向の右を正とする
     const lift = o.lift ?? (S.kind === 'fk' ? 1.6 + D * 0.11 : 0.4 + D * 0.055);
     return { a: [b.x, b.y, b.z], b: [(b.x + tx) / 2 - uz * k, Math.max(BR, (b.y + ty) / 2 + lift), (b.z + gz) / 2 + ux * k], c: [tx, ty, gz], ux, uz };

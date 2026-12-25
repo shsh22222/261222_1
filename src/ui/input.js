@@ -1,6 +1,7 @@
 // 操作: タッチ（スティック＋ボタン）、キーボード、ゲームパッド
 import { clamp, clamp01, hyp } from '../core/math.js';
 import { F } from '../sim/match.js';
+import { planRelay } from '../sim/relay.js';
 import { audio } from '../audio/audio.js';
 import { buzz } from './dom.js';
 
@@ -76,6 +77,7 @@ export class Input {
   // ---- 線を描く ----
   goalPoint(px, py) { const rig = this.p.view.rig, S = this.m.special, s = this.m.dir(S.team); return rig.toGoal((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2, s * F.HL); }
   calc() {
+    if (this.m.special.relay) return this.calcRelay();
     const st = this.stroke, P = st.pts, a = P[0], b = P[P.length - 1], cx = b[0] - a[0], cy = b[1] - a[1], L = hyp(cx, cy); if (L < 46 || cy > -20) return null;
     const g = this.goalPoint(b[0], b[1]); if (!g.ok) return null;
     let dev = 0, len = 0; for (let i = 1; i < P.length; i++) { const q = P[i]; len += hyp(q[0] - P[i - 1][0], q[1] - P[i - 1][1]); const d = (cx * (q[1] - a[1]) - cy * (q[0] - a[0])) / L; if (Math.abs(d) > Math.abs(dev)) dev = d; }
@@ -84,11 +86,38 @@ export class Input {
     const bend = clamp((dev / ppm) * 1.05, -4.2, 4.2), v = len / Math.max(60, performance.now() - st.t);
     return { x: clamp(g.x, -9, 9), y: clamp(g.y, 0.17, 5), bend: Math.abs(bend) < 0.22 ? 0 : bend, speed: clamp(0.9 + v * 0.11, 0.92, 1.14) };
   }
+  // 一筆書き: 線が触れた味方を順に拾い、間のふくらみを足ごとに読む
+  calcRelay() {
+    const S = this.m.special, rig = this.p.view.rig, W = innerWidth, H = innerHeight, raw = this.stroke.pts, P = [raw[0]];
+    for (let i = 1; i < raw.length; i++) { const a = raw[i - 1], b = raw[i], n = Math.max(1, Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 5)); for (let k = 1; k <= n; k++) P.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); }
+    const px = (x, y, z) => { const v = rig.project(x, y, z); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H]; }, last = P.length - 1;
+    const via = S.mates.map((p, i) => { const f = px(p.x, 0, p.z), t = px(p.x, 1.6, p.z); let d = 1e9, n = 0; P.forEach((q, j) => { const e = hyp(q[0] - (f[0] + t[0]) / 2, q[1] - clamp(q[1], t[1], f[1])); if (e < d) { d = e; n = j; } }); return { i, n, d, p }; }).filter((v) => v.d < 26 && v.n > 3).sort((a, b) => a.n - b.n);
+    const g = this.goalPoint(...P[last]), end = g.ok && g.y > -0.3 && Math.abs(g.x) < 8 ? { x: g.x, y: clamp(g.y, 0.2, 5), bend: 0 } : null;
+    let a = { n: 0, x: S.bx, z: S.bz };
+    for (const v of via) { // 地面の上でのふくらみ(m)
+      const x = v.p.x, z = v.p.z - 0.45, D = hyp(x - a.x, z - a.z), nx = -(z - a.z) / D, nz = (x - a.x) / D; let dev = 0;
+      for (let j = a.n; j <= v.n; j += 2) { const q = rig.toGround((P[j][0] / W) * 2 - 1, 1 - (P[j][1] / H) * 2), e = q.ok ? (q.x - a.x) * nx + (q.z - a.z) * nz : 0; if (Math.abs(e) > Math.abs(dev)) dev = e; }
+      v.bend = Math.abs(dev) < 0.35 ? 0 : clamp(dev, -4.5, 4.5); a = { n: v.n, x, z };
+    }
+    if (end) { // 最後のシュートは空中なので、画面上のふくらみから読む
+      const s = P[a.n], b = P[last], cx = b[0] - s[0], cy = b[1] - s[1], L = hyp(cx, cy) || 1, mz = (a.z - F.HL) / 2, ppm = Math.max(6, Math.abs(px((a.x + g.x) / 2 + 1, 0.8, mz)[0] - px((a.x + g.x) / 2, 0.8, mz)[0])); let dev = 0;
+      for (let j = a.n; j <= last; j++) { const d = (cx * (P[j][1] - s[1]) - cy * (P[j][0] - s[0])) / L; if (Math.abs(d) > Math.abs(dev)) dev = d; }
+      const bend = dev / ppm; end.bend = Math.abs(bend) < 0.3 ? 0 : clamp(bend, -4.2, 4.2);
+    }
+    return { via: via.map(({ i, bend }) => ({ i, bend })), end };
+  }
+  previewRelay() {
+    const o = this.calcRelay(), st = this.stroke, plan = planRelay(this.m, o), w = plan.wall; this.p.view.draw = { o, plan }; this.hud.ink(st.pts, !!w);
+    if (o.via.length > (st.nv || 0)) { buzz(25); audio.play('trap'); } st.nv = o.via.length;
+    const t = w ? `${w.num}番がふさいでいる。線をずらせ` : !o.end ? (o.via.length ? 'そのままゴールへ。もう1人通してもいい' : '黄色い輪の味方を通せる') : plan.odds > 0.6 ? 'キーパーの逆をついた！ 指を離せ' : plan.odds > 0.3 ? '入るかは五分五分' : 'キーパーがいる側。反対の隅へ';
+    if (t !== st.hint) { st.hint = t; this.hud.hint(t, 0); }
+  }
   preview() {
+    if (this.m.special?.relay) return this.previewRelay();
     const c = this.calc(), st = this.stroke, w = c ? (c.wall = this.m.wallOn(c)) : null; this.p.view.draw = c; this.hud.ink(st.pts, !!w);
     if (w !== (st.wall || null)) { st.wall = w; this.hud.hint(w ? `${w.num}番がふさいでいる。線をずらせ` : 'そのまま指を離せ', 0); if (w) buzz(15); }
   }
-  shootStroke() { const c = this.calc(); this.stroke = null; this.hud.ink(null); this.p.view.draw = null; if (!c) { this.hud.hint('ボールからゴールへ、長めに引く'); return; } this.m.fire(c); buzz(60); }
+  shootStroke() { const c = this.calc(); this.stroke = null; this.hud.ink(null); this.p.view.draw = null; if (c?.via && !c.end) { this.hud.hint('ゴールまで一筆でつなげ', 0); return; } if (!c) { this.hud.hint('ボールからゴールへ、長めに引く'); return; } this.m.fire(c); buzz(60); }
   // 止める場面: ゴールに触れたらそこへ。それ以外（スティックやボタンに置いたままの指も）は、動かした分だけグローブが動く
   grab(e) {
     const S = this.m.special, g = this.goalPoint(e.clientX, e.clientY - (e.pointerType === 'touch' ? 46 : 0)), near = g.ok && Math.abs(g.x) < F.GW + 0.6 && g.y > -0.2 && g.y < F.GH + 0.6;
