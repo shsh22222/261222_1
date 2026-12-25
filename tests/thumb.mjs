@@ -4,13 +4,14 @@
 import { Match, F } from '../src/sim/match.js';
 import { mk } from './balance.mjs';
 import { Bot } from './bot.mjs';
+import { planRelay } from '../src/sim/relay.js';
 import { hyp } from '../src/core/math.js';
 
 export const HANDS = {
-  casual: { lat: 0.35, aimMate: 0.35, ang: 0.4, shootD: 24, tap: [0.06, 0.3], zone: 0.25, think: 0.3, press: 0.35, draw: 0.9, save: 0.35, redraw: 1 },
-  better: { lat: 0.28, aimMate: 0.65, ang: 0.28, shootD: 20, tap: [0.1, 0.45], zone: 0.5, think: 0.25, press: 0.7, draw: 0.55, save: 0.55, redraw: 2 },
+  casual: { lat: 0.35, aimMate: 0.35, ang: 0.4, shootD: 24, tap: [0.06, 0.3], zone: 0.25, relay: 0.4, want: 0.3, think: 0.3, press: 0.35, draw: 0.9, save: 0.35, redraw: 3 },
+  better: { lat: 0.28, aimMate: 0.65, ang: 0.28, shootD: 20, tap: [0.1, 0.45], zone: 0.5, relay: 0.7, want: 0.45, think: 0.25, press: 0.7, draw: 0.55, save: 0.55, redraw: 5 },
   // よく遊び込んだ人
-  pro: { lat: 0.2, aimMate: 0.9, ang: 0.14, shootD: 17, tap: [0.2, 0.45], zone: 0.75, think: 0.17, press: 0.9, draw: 0.3, save: 0.85, redraw: 4 },
+  pro: { lat: 0.2, aimMate: 0.9, ang: 0.14, shootD: 17, tap: [0.2, 0.45], zone: 0.75, relay: 0.9, want: 0.6, think: 0.17, press: 0.9, draw: 0.3, save: 0.85, redraw: 8 },
 };
 
 export class Thumb {
@@ -26,8 +27,12 @@ export class Thumb {
       if (this.pr) { m.releaseBtn('press'); this.pr = false; }
       if (S.stage === 'aim' && S.mode === 'draw' && S.rt > 1.1) {
         const aim = () => ({ x: r.pick([-1, 1]) * r.range(0.8, 2.6) + r.gauss() * o.draw * 0.6, y: Math.max(0.2, r.range(0.5, 1.9) + r.gauss() * o.draw * 0.4), bend: r.gauss() * 1.1 }); let a = aim();
-        for (let i = 0; i < o.redraw && m.wallOn(a); i++) a = aim(); // 線が赤くなったら引き直す
-        m.fire(a);
+        // 味方を通すかを決め、赤い線や「キーパーがいる側」の表示を見たら引き直す
+        const n = S.mates?.length || 0, line = () => { if (!S.relay) return aim(); const via = n && r.chance(o.relay) ? [{ i: r.int(0, n - 1), bend: r.gauss() * 1.2 }] : []; if (via.length && n > 1 && r.chance(0.3)) via.push({ i: 1 - via[0].i, bend: r.gauss() * 1.2 }); return { via, end: aim() }; };
+        // 指を離す前に表示を見比べられるので、試した中でいちばん良い線で蹴る
+        const val = (L) => { if (!S.relay) return m.wallOn(L) ? 0 : 1; const p = planRelay(m, L); return p.wall ? 0 : p.odds; };
+        let L = line(), v = val(L); for (let i = 0; i < o.redraw && v < (S.relay ? o.want : 1); i++) { const q = line(), w = val(q); if (w > v) { L = q; v = w; } }
+        this.last = L; m.fire(L);
       }
       return;
     }
@@ -61,7 +66,7 @@ export class Thumb {
 // n試合遊ばせて、1試合あたりの成績を返す
 // o.me / o.op: 持ち味を差し替える（jpn 対 usa のまま比べられるように）
 export function playThumb(level, hand, n, seed = 4000, o = {}) {
-  const X = { win: 0, draw: 0, lose: 0, gf: 0, ga: 0, shots: 0, against: 0, zones: 0, beats: 0, pass: 0, passOk: 0 };
+  const X = { win: 0, draw: 0, lose: 0, gf: 0, ga: 0, shots: 0, against: 0, zones: 0, zg: 0, way: 0, beats: 0, pass: 0, passOk: 0 };
   for (let i = 0; i < n; i++) {
     const m = new Match({ teams: [{ ...mk('jpn'), style: o.me || 'all' }, { ...mk('usa'), style: o.op || 'all' }], user: 0, level, seed: seed + i * 11, halfSec: 90, kickTeam: i % 2 }); m.recording = false;
     const b = new Thumb(m, HANDS[hand]), hb = new Bot(m, { save: HANDS[hand].save }); m.start();
@@ -70,7 +75,7 @@ export function playThumb(level, hand, n, seed = 4000, o = {}) {
       if (m.special?.mode === 'save') hb.hand(m.special, 1 / 60); else b.step(1 / 60);
       m.advance(1 / 60);
       for (const e of m.events.splice(0)) {
-        if (e.type === 'zone' && !e.team) X.zones++; if (e.type === 'beat' && !e.p.team) X.beats++;
+        if (e.type === 'zone' && !e.team) X.zones++; if (e.type === 'goal' && e.zone && !e.team) { X.zg++; if (e.way) X.way++; } if (e.type === 'beat' && !e.p.team) X.beats++;
         if (e.type === 'kick' && e.p.team === 0 && e.p === m.passFrom) { if (from) X.pass++; from = e.p; at = m.time; }
       }
       if (from) { const w = m.owner; if (w && w !== from) { X.pass++; if (w.team === 0) X.passOk++; from = null; } else if (m.phase === 'out') { X.pass++; from = null; } else if (m.phase !== 'play' || m.time - at > 4) from = null; }
@@ -79,8 +84,8 @@ export function playThumb(level, hand, n, seed = 4000, o = {}) {
     }
     const [a, c] = m.score; X[a > c ? 'win' : a < c ? 'lose' : 'draw']++; X.gf += a; X.ga += c; X.shots += m.stats[0].shots; X.against += m.stats[1].shots;
   }
-  for (const k of ['gf', 'ga', 'shots', 'against', 'zones', 'beats']) X[k] = +(X[k] / n).toFixed(2);
+  for (const k of ['gf', 'ga', 'shots', 'against', 'zones', 'zg', 'way', 'beats']) X[k] = +(X[k] / n).toFixed(2);
   X.rate = Math.round((100 * X.passOk) / X.pass);
   return X;
 }
-if (process.argv[1]?.endsWith('thumb.mjs')) { const [, , lv = 1, hand = 'casual', n = 12, me, op] = process.argv, r = playThumb(+lv, hand, +n, 4000, { me, op }); console.log(`難易度${lv} ${hand} ${me || ''}${op ? '対' + op : ''}`.padEnd(24), `${r.win}勝${r.draw}分${r.lose}敗 得${r.gf} 失${r.ga} 打${r.shots} 相打${r.against} 一蹴${r.zones} かわす${r.beats} パス${r.rate}%`); }
+if (process.argv[1]?.endsWith('thumb.mjs')) { const [, , lv = 1, hand = 'casual', n = 12, me, op] = process.argv, r = playThumb(+lv, hand, +n, 4000, { me, op }); console.log(`難易度${lv} ${hand} ${me || ''}${op ? '対' + op : ''}`.padEnd(24), `${r.win}勝${r.draw}分${r.lose}敗 得${r.gf} 失${r.ga} 打${r.shots} 相打${r.against} 一蹴${r.zones}(決${r.zg} うち味方経由${r.way}) かわす${r.beats} パス${r.rate}%`); }

@@ -6,7 +6,7 @@ import { FORMATIONS } from '../data/teams.js';
 import { thinkTeam, carrierAI, interceptOf, baseSpot } from './ai.js';
 import { keeperAI, keeperReact, keeperContact } from './keeper.js';
 import { styleFx } from './style.js';
-import { fireRelay, relaySim } from './relay.js';
+import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 
 export { F, BR };
@@ -1073,7 +1073,7 @@ export class Match {
     const assist = !own && this.prevPass && this.prevPass !== sc && this.prevPass.team === t && !(sp && sp.kind !== 'zone') ? this.prevPass : null;
     if (!own) sc.s.g++; if (assist) assist.s.a++;
     const D = hyp(sc.x, s * F.HL - sc.z);
-    const g = { team: t, p: sc, own, assist, min: this.minute + 1, zone: sp?.kind === 'zone', kind: sp ? sp.kind : sc.state === 'head' ? 'head' : 'shot', D, x, y, half: this.half, clock: this.clock, late: sv?.off };
+    const g = { team: t, p: sc, own, assist, min: this.minute + 1, zone: sp?.kind === 'zone', way: sp?.plan && sp.plan.key ? [sp.first, ...sp.plan.legs.map((l) => l.to).filter(Boolean)].map((p) => p.name) : null, kind: sp ? sp.kind : sc.state === 'head' ? 'head' : 'shot', D, x, y, half: this.half, clock: this.clock, late: sv?.off };
     this.goals.push(g);
     this.gauge[1 - t] = clamp01(this.gauge[1 - t] + 0.25);
     this.special = null; this.ts = 1;
@@ -1113,7 +1113,7 @@ export class Match {
     this.gauge[t] = 0; this.stats[t].zone++;
     this.phase = 'special'; this.pt = 0;
     p.vx *= 0.3; p.vz *= 0.3;
-    this.special = { kind: 'zone', mode: user ? 'draw' : 'save', team: t, shooter: p, stage: 'cut', rt: 0, limit: 6 * this.fx[t].limit, block: 0.7 };
+    this.special = { kind: 'zone', mode: user ? 'draw' : 'save', team: t, shooter: p, stage: 'cut', rt: 0, limit: (user ? 10 : 6) * this.fx[t].limit, block: 0.7 };
     this.ts = 0.05;
     const b = this.ball, dx = -p.x, dz = this.dir(t) * F.HL - p.z, D = hyp(dx, dz) || 1, ux = dx / D, uz = dz / D, S = this.special;
     p.h = Math.atan2(ux, uz); S.bx = clamp(p.x + ux * 0.9, -F.HW + 0.5, F.HW - 0.5); S.bz = p.z + uz * 0.9;
@@ -1124,6 +1124,7 @@ export class Match {
       const ax = (q.x - S.bx) * ux + (q.z - S.bz) * uz, lat = (q.x - S.bx) * uz - (q.z - S.bz) * ux, w = 1.7 - clamp01((ax - 4) / 5) * 0.7;
       if (ax > -3 && ax < 9 && Math.abs(lat) < w) { const k = (lat >= 0 ? w : -w) - lat; q.x += uz * k; q.z -= ux * k; }
     }
+    if (user) joinRelay(this, S);
     this.cut();
     this.ev('zone', { p, team: t, mode: this.special.mode });
   }

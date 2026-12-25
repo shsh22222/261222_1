@@ -93,10 +93,11 @@ export class Input {
     const px = (x, y, z) => { const v = rig.project(x, y, z); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H]; }, last = P.length - 1;
     const via = S.mates.map((p, i) => { const f = px(p.x, 0, p.z), t = px(p.x, 1.6, p.z); let d = 1e9, n = 0; P.forEach((q, j) => { const e = hyp(q[0] - (f[0] + t[0]) / 2, q[1] - clamp(q[1], t[1], f[1])); if (e < d) { d = e; n = j; } }); return { i, n, d, p }; }).filter((v) => v.d < 26 && v.n > 3).sort((a, b) => a.n - b.n);
     const g = this.goalPoint(...P[last]), end = g.ok && g.y > -0.3 && Math.abs(g.x) < 8 ? { x: g.x, y: clamp(g.y, 0.2, 5), bend: 0 } : null;
+    if (end) { const m = 16 / Math.max(4, Math.abs(px(F.GW, 1, -F.HL)[0] - px(-F.GW, 1, -F.HL)[0]) / (F.GW * 2)); if (Math.abs(end.x) < F.GW + m) end.x = clamp(end.x, -F.GW + 0.3, F.GW - 0.3); if (end.y < F.GH + m) end.y = Math.min(end.y, F.GH - 0.3); } // 枠のすぐ外で離した指は、枠の内へ寄せる
     let a = { n: 0, x: S.bx, z: S.bz };
     for (const v of via) { // 地面の上でのふくらみ(m)
-      const x = v.p.x, z = v.p.z - 0.45, D = hyp(x - a.x, z - a.z), nx = -(z - a.z) / D, nz = (x - a.x) / D; let dev = 0;
-      for (let j = a.n; j <= v.n; j += 2) { const q = rig.toGround((P[j][0] / W) * 2 - 1, 1 - (P[j][1] / H) * 2), e = q.ok ? (q.x - a.x) * nx + (q.z - a.z) * nz : 0; if (Math.abs(e) > Math.abs(dev)) dev = e; }
+      const gr = (j) => rig.toGround((P[j][0] / W) * 2 - 1, 1 - (P[j][1] / H) * 2), x = v.p.x, z = v.p.z - 0.45, s = gr(a.n), t = gr(v.n), D = hyp(t.x - s.x, t.z - s.z) || 1, nx = -(t.z - s.z) / D, nz = (t.x - s.x) / D; let dev = 0;
+      for (let j = a.n; j <= v.n; j += 2) { const q = gr(j), e = q.ok ? (q.x - s.x) * nx + (q.z - s.z) * nz : 0; if (Math.abs(e) > Math.abs(dev)) dev = e; }
       v.bend = Math.abs(dev) < 0.35 ? 0 : clamp(dev, -4.5, 4.5); a = { n: v.n, x, z };
     }
     if (end) { // 最後のシュートは空中なので、画面上のふくらみから読む
@@ -107,9 +108,9 @@ export class Input {
     return { via: via.map(({ i, bend }) => ({ i, bend })), end };
   }
   previewRelay() {
-    const o = this.calcRelay(), st = this.stroke, plan = planRelay(this.m, o), w = plan.wall; this.p.view.draw = { o, plan }; this.hud.ink(st.pts, !!w);
+    const S = this.m.special, o = this.calcRelay(), st = this.stroke, plan = planRelay(this.m, o), w = plan.wall; this.p.view.draw = { o, plan }; this.hud.ink(st.pts, !!w);
     if (o.via.length > (st.nv || 0)) { buzz(25); audio.play('trap'); } st.nv = o.via.length;
-    const t = w ? `${w.num}番がふさいでいる。線をずらせ` : !o.end ? (o.via.length ? 'そのままゴールへ。もう1人通してもいい' : '黄色い輪の味方を通せる') : plan.odds > 0.6 ? 'キーパーの逆をついた！ 指を離せ' : plan.odds > 0.3 ? '入るかは五分五分' : 'キーパーがいる側。反対の隅へ';
+    const t = w ? `${w.num}番がふさいでいる。線をずらせ` : !o.end ? (o.via.length ? 'そのままゴールへ。もう1人通してもいい' : (S.mates.length ? '黄色い輪の味方を通せる' : 'そのままゴールへ')) : plan.odds > 0.55 ? 'キーパーの逆をついた！ 指を離せ' : plan.odds > 0.28 ? '入るかは五分五分' : 'キーパーがいる側。反対の隅へ';
     if (t !== st.hint) { st.hint = t; this.hud.hint(t, 0); }
   }
   preview() {

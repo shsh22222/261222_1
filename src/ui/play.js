@@ -96,14 +96,14 @@ export class Play {
         case 'relay': audio.play('kick', 0.9); buzz(30); this.say(`${e.p.name}から${e.to.name}へ`); break;
         case 'zone': if (e.again) { H.wipe(0); break; } audio.play('zone'); H.cutin(e.p, mine, mine ? '一蹴' : '強襲'); setTimeout(() => H.clearBig(), 900); buzz(60); break;
         case 'incoming': this.wasSave = true; if (!e.again) { H.hint('止めろ！', 1.6); audio.play('beat'); buzz(45); } break;
-        case 'aim': this.wasSave = e.mode === 'save'; H.hint(m.special?.relay ? 'ボールから味方を通してゴールへ' : e.mode === 'draw' ? 'ボールからゴールへ線を引け' : e.mode === 'save' ? '指でグローブを動かして止めろ' : '', m.special?.relay ? 0 : e.k === 'zone' ? 5 : 8); if (m.special?.kind === 'so') H.pens(m.pens, m.special.team); break;
+        case 'aim': this.wasSave = e.mode === 'save'; H.hint(m.special?.relay && m.special.mates.length ? 'ボールから味方を通してゴールへ' : e.mode === 'draw' ? 'ボールからゴールへ線を引け' : e.mode === 'save' ? '指でグローブを動かして止めろ' : '', m.special?.relay ? 0 : 8); if (m.special?.kind === 'so') H.pens(m.pens, m.special.team); break;
         case 'fire': H.hint(e.k && m.special?.mode === 'save' ? '来るぞ！' : ''); break;
         case 'launch': audio.play('launch'); buzz(50); break;
         case 'special': if (e.k === 'fk') this.say('直接ねらえる位置'); if (e.k === 'so') H.pens(m.pens, e.team); break;
         case 'pen': H.pens(m.pens, 1 - e.team); H.popup(e.scored ? '決まった！' : '外れた！', e.scored === (e.team === u) ? '' : 'bad'); audio.play(e.scored ? 'net' : 'sigh'); if (e.scored) audio.play('roar'); this.extra.pk = (this.extra.pk || 0) + (e.team === u && e.scored ? 1 : 0); break;
         case 'shootout': H.popup('PK戦'); break;
         case 'soend': H.pens(null); this.pens = m.pens.map((x) => x.reduce((a, b) => a + b, 0)); if (this.cfg.judge) { const j = this.cfg.judge; j.so = this.pens; j.soMiss = m.pens[u].filter((x) => !x).length; j.finish(e.w === u, m); } this.finish(); break;
-        case 'goal': this.state = 'goal'; this.t = 0; H.goal(e, m); audio.play('roar'); audio.play('net'); this.chain = 0; if (e.team === u || u < 0) { this.say(`${e.p.name}、決めた！`); buzz(90); } else this.say('立て直そう'); break;
+        case 'goal': this.state = 'goal'; this.t = 0; H.goal(e, m); audio.play('roar'); audio.play('net'); this.chain = 0; if (e.team === u || u < 0) { this.say(e.way ? `${e.way.join('、')}と渡って決めた！` : `${e.p.name}、決めた！`); buzz(90); } else this.say('立て直そう'); break;
         case 'halftime': setTimeout(() => this.halftime(), 1300); break;
         case 'fulltime': this.cfg.judge ? (this.cfg.judge.timeUp(m), this.finish()) : setTimeout(() => this.fulltime(), 1300); break;
       }

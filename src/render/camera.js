@@ -39,11 +39,26 @@ export class CameraRig {
     const beta = Math.atan(hgt / back), top = Math.atan((hgt - F.GH - 0.3) / R), half = Math.max((this.fit(9.2, R, 0.96) * Math.PI) / 360, (beta - top) * 0.66), pitch = beta - Math.atan(0.68 * Math.tan(half));
     this.tp.set(b.x - ux * back + uz * o, hgt, b.z - uz * back - ux * o); this.tl.set(b.x + dx + uz * o * 0.5, hgt - Math.tan(pitch) * R, b.z + dz - ux * o * 0.5); this.tf = (half * 360) / Math.PI; this.apply(dt, 5.5);
   }
-  // 一筆書き: 味方の位置とゴールを一度に見渡す高さから
-  relay(dt, b, fly) {
-    const f = fly ? clamp01((-15.5 - b.z) / 18) : 0;
-    if (this.side) { this.tp.set(0, 13, 1 - f * 6); this.tl.set(0, 0, -21.4 - f * 6); this.tf = 37 - f * 6; } else { this.tp.set(0, 22 - f * 6, 2 - f * 7); this.tl.set(0, 0, -23.2 - f * 6); this.tf = clamp(this.fit(12.2, 32, 1), 30, 60); }
-    this.apply(dt, 5);
+  // 一筆書き: ボール・味方・ゴールが全部入り、ゴールがいちばん大きく見える向きと高さを探す
+  frame(S) {
+    if (S.view?.a === this.aspect) return S.view;
+    const c = this.tmpc || (this.tmpc = new T.PerspectiveCamera(50, 1, 0.3, 520)), v = new T.Vector3(), gz = -F.HL, side = this.side, B = side ? { h: 13, b: 16.5, l: 5.9, lo: -0.52, hi: 0.6, w: 0.8 } : { h: 22, b: 17.5, l: 7.7, lo: -0.48, hi: 0.66, w: 0.88 }, fov = side ? 37 : clamp(this.fit(12.2, 32, 1), 30, 60);
+    const P = [[S.bx, 0, S.bz], [-F.GW - 0.3, 0, gz], [F.GW + 0.3, 0, gz], [-F.GW, F.GH, gz], [F.GW, F.GH, gz]]; for (const p of S.mates) P.push([p.x - 0.7, 0, p.z], [p.x + 0.7, 1.9, p.z]);
+    c.fov = fov; c.aspect = this.aspect; c.updateProjectionMatrix(); const yaw = Math.atan2(-S.bx, S.bz + F.HL), tan = Math.tan((fov * Math.PI) / 360); let best = null;
+    for (const f of [0, 0.35, 0.7, 1]) {
+      const y = clamp(yaw * f, -0.75, 0.75), ux = Math.sin(y), uz = -Math.cos(y); let lat = 0, l = B.l, k = 0.7, ok = false, w = 0; // ux,uz=見る向き lat=横ずれ l=見る点までの距離
+      for (; k < 3.2 && !ok; k *= 1.06) for (let n = 0; n < 6 && !ok; n++) {
+        const X = S.bx - uz * lat, Z = S.bz + ux * lat, H = B.h * k, b = B.b * k; c.position.set(X - ux * b, H, Z - uz * b); c.lookAt(X + ux * l, 0, Z + uz * l); c.updateMatrixWorld(); let a = 9, e = -9, lo = 9, hi = -9;
+        const Q = P.map((q) => { v.set(...q).project(c); a = Math.min(a, v.x); e = Math.max(e, v.x); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); return v.x; });
+        ok = a > -B.w && e < B.w && lo > B.lo && hi < B.hi; w = Q[2] - Q[1]; const R = hyp(H, b + l) * tan;
+        if (ok) { if (!best || w > best.w) best = { a: this.aspect, w, k, fov, ux, uz, x: X - ux * b, y: H, z: Z - uz * b, lx: X + ux * l, lz: Z + uz * l }; } else { lat += ((a + e) / 2) * R * this.aspect * 0.8; l += ((lo + hi - B.lo - B.hi) / 2) * R * 1.2; }
+      }
+    }
+    return (S.view = best || { a: this.aspect, w: 0, k: 2, fov, ux: 0, uz: -1, x: 0, y: B.h * 2, z: S.bz + B.b * 2, lx: 0, lz: S.bz - B.l * 2 });
+  }
+  relay(dt, S, b, fly) {
+    const V = this.frame(S), f = fly ? clamp01((S.bz - b.z) / (F.HL + S.bz)) : 0, d = f * 7 * V.k;
+    this.tp.set(V.x + V.ux * d, V.y * (1 - f * 0.27), V.z + V.uz * d); this.tl.set(lerp(V.lx, 0, f * 0.55), 0, lerp(V.lz, -F.HL + 3, f * 0.55)); this.tf = V.fov - (this.side ? f * 6 : 0); this.apply(dt, 5);
   }
   toGround(nx, ny) { const v = this.tmp || (this.tmp = new T.Vector3()); v.set(nx, ny, 0.5).unproject(this.cam).sub(this.cam.position); const t = -this.cam.position.y / v.y; return { x: this.cam.position.x + v.x * t, z: this.cam.position.z + v.z * t, ok: t > 0 }; }
   // 守る: ゴール裏からキーパー越し

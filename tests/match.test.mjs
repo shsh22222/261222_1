@@ -32,11 +32,12 @@ for (const team of [0, 1]) for (const type of ['fk', 'pk']) test(`${type} team${
   }
   assert.ok(goals > 0 && goals < 24, `得点 ${goals}/24`);
 });
-test('必殺シュート: 四隅は入りやすく正面は止められる', () => {
-  const rate = (x, y, bend) => { let g = 0; for (let i = 0; i < 60; i++) { const m = make({ seed: 100 + i }); run(m, 1.5); const p = m.players[6]; p.x = 2; p.z = -16; m.owner = p; m.phase = 'play'; for (const q of m.players) if (q.team === 1 && !q.gk) { q.x = -15 + q.idx * 2; q.z = 5; } m.gkOf(1).x = 0; m.gkOf(1).z = -33; m.gauge[0] = 1; m.startZone(p); for (let k = 0; k < 200 && m.special?.stage !== 'aim'; k++) m.advance(1 / 60); m.fire({ x, y, bend }); if (has(run(m, 4, null, (m) => m.phase !== 'special'), 'goal')) g++; } return g / 60; };
-  const corner = rate(3, 2.2, 0), curve = rate(2.9, 1.8, 2.2), mid = rate(0.2, 1.2, 0);
-  console.log('入る割合 隅', corner, '曲げて隅', curve, '正面', mid);
-  assert.ok(corner > 0.5 && curve >= corner - 0.05 && mid < 0.35);
+test('必殺シュート: 直接は遠い隅だけが五分。味方を通して逆をつくほど入る', () => {
+  const rate = (shot) => { let g = 0; for (let i = 0; i < 60; i++) { const m = make({ seed: 100 + i }); run(m, 1.5); const p = m.players[6]; p.x = 2; p.z = -16; m.owner = p; m.phase = 'play'; for (const q of m.players) if (q.team === 1 && !q.gk) { q.x = -15 + q.idx * 2; q.z = 5; } m.gauge[0] = 1; m.startZone(p); for (let k = 0; k < 200 && m.special?.stage !== 'aim'; k++) m.advance(1 / 60); m.fire(shot(m.special)); if (has(run(m, 6, null, (m) => m.phase !== 'special'), 'goal')) g++; } return g / 60; };
+  const far = rate(() => ({ x: -3, y: 1.8, bend: 0 })), near = rate(() => ({ x: 3, y: 1.8, bend: 0 })), mid = rate(() => ({ x: 0.2, y: 1.2, bend: 0 }));
+  const one = rate((S) => { const i = Math.abs(S.mates[0].x) > Math.abs(S.mates[1].x) ? 0 : 1; return { via: [{ i, bend: 0 }], end: { x: -Math.sign(S.mates[i].x) * 3, y: 1.8, bend: 0 } }; });
+  console.log('入る割合 遠い隅', far, '近い隅', near, '正面', mid, '味方を通して逆の隅', one);
+  assert.ok(mid < 0.25 && near < far && far > 0.15 && far < 0.75 && one > far + 0.15);
 });
 test('守りの場面: 手が合えば止まる', () => {
   const rate = (save) => { let sv = 0; for (let i = 0; i < 120; i++) { const m = make({ seed: 300 + i }); run(m, 1); m.penalty(1); const b = new Bot(m, { save }); const ev = run(m, 8, b, (m) => m.phase !== 'special'); if (has(ev, 'save')) sv++; } return sv / 120; };
