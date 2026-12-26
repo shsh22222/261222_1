@@ -80,7 +80,7 @@ export class Match {
         this.players.push({
           id: this.players.length, team: t, idx: i, d, name: d.name, num: d.num, gk: i === 0, role: slot[0], st: d.st,
           x: 0, z: 0, y: 0, vx: 0, vz: 0, h: 0, dx: 0, dz: 0, spd: 0, sprint: false,
-          state: 'run', t: 0, dur: 0, cd: 0, stun: 0, en: 1, enMax: 1, phase: this.rng.next() * 6, lean: 0, v1: 0, v2: 0,
+          state: 'run', t: 0, dur: 0, cd: 0, stun: 0, en: 0.6 + (d.fit ?? 100) * 0.004, enMax: 0.6 + (d.fit ?? 100) * 0.004, phase: this.rng.next() * 6, lean: 0, v1: 0, v2: 0,
           out: !!(o.missing && o.missing[t] && o.missing[t].includes(i)), yellow: 0, feint: 0, prot: 0, think: this.rng.next() * 0.3, tx: 0, tz: 0, spotT: 0, run: 0, tackleCd: 0, headCd: 0,
           s: { g: 0, a: 0, sh: 0, pa: 0, po: 0, tk: 0, sv: 0, r: 6 },
         });
