@@ -1,7 +1,7 @@
 // セーブデータ。localStorage が使えない環境でも落ちずに遊べる。
 const KEY = 'isshu.save.v1';
 export const DEFAULTS = () => ({
-  v: 1, coins: 300, tut: false,
+  v: 1, coins: 300, tut: false, gfx: 0,
   set: { sfx: 0.9, crowd: 0.8, music: 0.55, vib: true, quality: 'auto', left: false, size: 1, level: 1, half: 90, replay: true, save: 'hand' },
   owned: { ball: ['classic'], trail: ['fire'] }, use: { ball: 'classic', trail: 'fire' },
   stars: {}, ach: {}, last: { me: 'jpn', op: 'usa', venue: 'day' },

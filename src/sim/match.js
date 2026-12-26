@@ -161,7 +161,7 @@ export class Match {
       this.prev.set(this.cur);
       this.step(DT, real);
       this.snap(this.cur);
-      if (this.recording) { this.hist.push(this.cur.slice()); if (this.hist.length > 420) this.hist.shift(); }
+      if (this.recording) { const h = this.hist.length >= 420 ? this.hist.shift() : new this.cur.constructor(this.cur.length); h.set(this.cur); this.hist.push(h); }
     }
     if (this.acc > DT) this.acc = 0;
     if (this.special) this.specialReal(real);
@@ -480,12 +480,14 @@ export class Match {
   // 描いた線をふさいでいる相手。いなければ null
   wallOn(o) { return this.wallPath(this.pathFor(o)); }
   wallPath(q) {
-    const S = this.special;
+    // 線の近くにいる相手だけを、先に選り分けてから細かく調べる
+    const S = this.special, { a, b, c } = q, x0 = Math.min(a[0], b[0], c[0]) - 0.45, x1 = Math.max(a[0], b[0], c[0]) + 0.45, z0 = Math.min(a[2], b[2], c[2]) - 0.45, z1 = Math.max(a[2], b[2], c[2]) + 0.45;
+    const N = this.players.filter((p) => p.team !== S.team && !p.gk && !p.out && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1); if (!N.length) return null;
     for (let i = 1; i < 60; i++) {
-      const t = i / 60, u = 1 - t, at = (k) => u * u * q.a[k] + 2 * u * t * q.b[k] + t * t * q.c[k];
-      if (at(1) > 1.85) continue;
-      const x = at(0), z = at(2);
-      for (const p of this.players) if (p.team !== S.team && !p.gk && !p.out && hyp(p.x - x, p.z - z) < 0.45) return p;
+      const t = i / 60, u = 1 - t, A = u * u, B = 2 * u * t, C = t * t;
+      if (A * a[1] + B * b[1] + C * c[1] > 1.85) continue;
+      const x = A * a[0] + B * b[0] + C * c[0], z = A * a[2] + B * b[2] + C * c[2];
+      for (const p of N) { const dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < 0.2025) return p; }
     }
     return null;
   }

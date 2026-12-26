@@ -8,25 +8,41 @@ import { BallView, Trail, Particles, Markers, BALLS, TRAILS } from './fx.js';
 import { CameraRig } from './camera.js';
 import { mainColor, luma, pickKits } from '../data/teams.js';
 
+// 画質の段階。0が最も細かい。pr=解像度の倍率 sh=影を何コマおきに描くか
+const LV = [{ pr: 2, sh: 1 }, { pr: 1.6, sh: 1 }, { pr: 1.3, sh: 2 }, { pr: 1, sh: 2 }, { pr: 0.8, sh: 3 }];
 export class Renderer {
-  constructor(canvas) {
+  constructor(canvas, lvl = 0) {
     this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
-    this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
-    this.scene = new T.Scene(); this.rig = new CameraRig(1); this.quality = 'auto'; this.pr = Math.min(2, devicePixelRatio || 1); this.ms = 16; this.n = 0;
-    this.resize();
+    this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.shadowMap.autoUpdate = false;
+    this.scene = new T.Scene(); this.rig = new CameraRig(1); this.quality = 'auto'; this.auto = clamp(lvl | 0, 0, LV.length - 1); this.calm(); this.f = 0;
+    this.setLevel(this.auto);
   }
-  setQuality(q) { this.quality = q; this.pr = Math.min(q === 'low' ? 1.25 : q === 'high' ? 3 : 2, devicePixelRatio || 1); this.r.shadowMap.enabled = true; this.resize(true); }
-  get tier() { return this.quality === 'low' ? 'low' : 'high'; }
+  setQuality(q) { this.quality = q; this.lock = false; this.from = null; this.setLevel(q === 'low' ? 3 : q === 'high' ? 0 : this.auto); }
+  setLevel(n) { this.lvl = n; const max = this.quality === 'high' ? 3 : LV[n].pr; this.sh = LV[n].sh; this.maxPr = max; this.resize(); }
+  get tier() { return this.quality === 'low' ? 'low' : this.quality === 'high' ? 'max' : 'high'; }
+  calm() { this.n = -45; this.sum = 0; } // 場面が変わった直後は、速さを測らない
   resize() {
     const w = innerWidth, h = innerHeight; this.w = w; this.h = h;
+    this.pr = Math.min(this.maxPr, devicePixelRatio || 1, Math.max(0.8, Math.sqrt((this.quality === 'high' ? 6e6 : 2.6e6) / (w * h)))); // 大きな画面で点の数が増えすぎないように
     this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.rig.resize(w / h);
   }
-  render(dt) {
+  // dt は実際にかかった時間。遅い状態が続いたら、画質を1段下げる
+  render(dt, watch = true) {
+    if (this.f++ % this.sh === 0) this.r.shadowMap.needsUpdate = true;
     this.r.render(this.scene, this.rig.cam);
-    // 重い端末では解像度を自動で下げる
-    if (this.quality !== 'auto' || document.hidden) return;
-    this.ms += (Math.min(100, dt * 1000) - this.ms) * 0.04; if (++this.n < 90) return;
-    if (this.ms > 23 && this.pr > 1) { this.pr = Math.max(1, this.pr - 0.25); this.n = 0; this.resize(); } else if (this.ms > 30 && this.pr <= 1 && this.pr > 0.75) { this.pr = 0.75; this.n = 0; this.resize(); }
+    if (this.quality !== 'auto' || document.hidden || !watch) return;
+    if (++this.n <= 0) return; this.sum += Math.min(0.1, dt);
+    if (this.n < 40) return; const ms = (this.sum / this.n) * 1000; this.calm(); this.n = 0;
+    if (this.lock) return; if (ms <= 21.5) { this.from = null; return; }
+    const set = (n) => { this.auto = n; this.setLevel(n); this.onLevel?.(n); this.n = -20; };
+    if (this.auto < LV.length - 1) { this.from ||= { lvl: this.auto, ms }; set(Math.min(LV.length - 1, this.auto + (ms > 40 ? 2 : 1))); }
+    else if (this.from && ms > this.from.ms * 0.9) { this.lock = true; set(this.from.lvl); } // 下げても速くならない（省電力で30コマに制限されているなど）なら、元の画質へ戻す
+  }
+  // 初めて使う形や光の準備を、覆いが出ている間に済ませる
+  warm(chars = []) {
+    const off = []; this.scene.traverse((o) => { if (!o.visible) { off.push(o); o.visible = true; } });
+    for (const far of [true, false]) { for (const c of chars) c.detail(far); this.r.shadowMap.needsUpdate = true; this.r.render(this.scene, this.rig.cam); }
+    for (const o of off) o.visible = false;
   }
 }
 
@@ -107,7 +123,7 @@ export class MatchView {
     if (this.mode === 'goal') {
       this.t += dt;
       const h = m.cele?.hero, s = h && this.s[h.id];
-      if (!this.clip && m.pt > 0.85) this.clip = m.hist.slice(-Math.min(m.hist.length, 250));
+      if (!this.clip && m.pt > 0.85) this.clip = m.hist.slice(-Math.min(m.hist.length, 250)).map((a) => a.slice());
       if (this.t < 0.9 || !s) { this.keepCam(dt, b); } else {
         const a = 0.35 + (this.t - 0.9) * 0.22; rig.hero(dt, s.x, s.z, rig.side ? 2.05 : 1.55, a, lerp(8, 5.4, smooth(0.9, 3, this.t)), 2.0);
       }
@@ -153,10 +169,12 @@ export class MatchView {
     if (used.length) { k.place(k.gkm, P.kx, -F.HL + 0.7, 0.05); }
     if (d.o.end) { const e = d.o.end; k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(e.x, e.y, -F.HL); k.aim.scale.setScalar(1.5 + puls * 0.12); k.aim.rotation.set(0, 0, 0); k.aim.material.color.set(w || Math.abs(e.x) > F.GW || e.y > F.GH || P.odds < 0.28 ? '#ff5a3c' : P.odds > 0.55 ? '#ffffff' : '#ffd23e'); }
   }
+  // 小さく映る選手は軽い形にする
+  detail() { const c = this.rig.cam, k = Math.tan((c.fov * Math.PI) / 360) * Math.min(1, 844 / this.R.h + 0.2); for (let i = 0; i < this.ch.length; i++) { const s = this.s[i]; this.ch[i].detail(Math.hypot(s.x - c.position.x, c.position.y - 1, s.z - c.position.z) * k > 6.5); } }
   clearNear(keep) {
     const c = this.rig.cam.position; for (const p of this.m.players) { const q = this.ch[p.id], s = this.s[p.id]; if (!q || s.out || p === keep) continue; const hide = hyp(s.x - c.x, s.z - c.z) < 4.2; if (hide || q.hid) { q.hid = hide; q.mesh.visible = !hide; } }
   }
-  finish(dt, sdt, b) { this.clearView(this.mode === 'goal' && this.t > 0.9 ? this.m.cele?.hero : this.mode === 'end' ? this.hero : null); if (this.mode === 'draw' && this.m.special) this.clearNear(this.m.special.shooter); this.p.update(this.mode === 'draw' || this.mode === 'save' ? Math.max(sdt, dt * 0.35) : dt); this.st.update(dt, { x: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.x : clamp(b.x, -20, 20), z: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.z : this.rig.look.z }); this.nearSide(); }
+  finish(dt, sdt, b) { this.detail(); this.clearView(this.mode === 'goal' && this.t > 0.9 ? this.m.cele?.hero : this.mode === 'end' ? this.hero : null); if (this.mode === 'draw' && this.m.special) this.clearNear(this.m.special.shooter); this.p.update(this.mode === 'draw' || this.mode === 'save' ? Math.max(sdt, dt * 0.35) : dt); this.st.update(dt, { x: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.x : clamp(b.x, -20, 20), z: this.mode === 'goal' || this.mode === 'end' ? this.rig.look.z : this.rig.look.z }); this.nearSide(); }
   // 手前のスタンドがカメラを遮るときは消す
   nearSide() { const p = this.rig.cam.position, s = this.st.sides; const near = p.z > F.HL + 5.5 && p.y < 34, far = p.z < -F.HL - 5.5; s.near.visible = !near; s.far.visible = !far; s.right.visible = !(p.x > F.HW + 6 && p.y < 34); s.left.visible = !(p.x < -F.HW - 6 && p.y < 34); for (const q of this.st.nearBoards) q.visible = !(p.z > F.HL + 4 && p.y < 6); }
   keepCam(dt, b) { const s = this.m.goalInfo ? Math.sign(b.z) : -1; if (this.m.goalInfo.late != null || this.m.goalInfo.zone || this.m.goalInfo.kind === 'pk' || this.m.goalInfo.kind === 'fk') { this.rig.apply(dt, 1); } else this.playCam(dt, b, this.m); }

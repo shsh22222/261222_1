@@ -18,7 +18,7 @@ const AT = 512;
 const R = { torso: [0, 0, 512, 208], sleeve: [0, 208, 256, 64], shorts: [256, 208, 256, 64], sock: [0, 272, 256, 48], skin: [264, 280, 40, 32], boot: [328, 280, 40, 32], hair: [392, 280, 40, 32], glove: [456, 280, 40, 32], head: [0, 320, 384, 192], sole: [400, 330, 40, 32] };
 
 class Builder {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.si = []; this.sw = []; this.ix = []; }
+  constructor(q = 1) { this.q = q; this.p = []; this.n = []; this.uv = []; this.si = []; this.sw = []; this.ix = []; }
   vert(x, y, z, u, v, w) {
     this.p.push(x, y, z); this.uv.push(u / AT, 1 - v / AT);
     const a = w.slice(0, 4); while (a.length < 4) a.push([0, 0]);
@@ -28,6 +28,7 @@ class Builder {
   }
   // rings: [{x,y,z,rx,rz,w,sq}]  下から上へ
   tube(rings, seg, r, o = {}) {
+    seg = Math.max(5, Math.round(seg * this.q));
     const st = this.p.length / 3, off = o.u0 ?? 0;
     rings.forEach((g, i) => {
       for (let j = 0; j <= seg; j++) {
@@ -47,6 +48,7 @@ class Builder {
   }
   // 楕円体。fn(theta, phi) で半径を変えられる
   ball(cx, cy, cz, rx, ry, rz, segU, segV, r, w, o = {}) {
+    if (this.q < 1) { segU = Math.max(5, Math.round(segU * this.q)); segV = Math.max(3, Math.round(segV * this.q)); }
     const st = this.p.length / 3, t0 = o.t0 || 0, W = segU + 1;
     for (let i = 0; i <= segV; i++) for (let j = 0; j <= segU; j++) {
       const f = j / segU, ph = (f - 0.5) * TAU, tm = o.tmax ? o.tmax(ph) : Math.PI, th = t0 + (i / segV) * (tm - t0), k = o.fn ? o.fn(th, ph) : 1;
@@ -73,10 +75,11 @@ class Builder {
 }
 
 const geoCache = new Map();
-export function bodyGeometry(hair, gk) {
-  const key = hair + (gk ? 'g' : '');
+// far: 遠くの選手用の、面の少ない形
+export function bodyGeometry(hair, gk, far) {
+  const key = hair + (gk ? 'g' : '') + (far ? 'f' : '');
   if (geoCache.has(key)) return geoCache.get(key);
-  const b = new Builder(), seg = 12;
+  const b = new Builder(far ? 0.56 : 1);
   // 胴（ユニフォーム）
   b.tube([
     { y: 0.8, rx: 0.185, rz: 0.138, w: [[B.hips, 1]] }, { y: 0.88, rx: 0.188, rz: 0.138, w: [[B.hips, 0.8], [B.spine, 0.2]] },
@@ -229,6 +232,8 @@ export class Character {
     this.lastState = -1; this.seed = Math.random() * 10; this.time = 0;
     this.pose(this.tgt, { st: 'run', t: 0, spd: 0, ph: 0, lean: 0, v: 0, w: 0 }); this.cur.set(this.tgt);
   }
+  // 画面に小さく映るときは軽い形に替える
+  detail(far) { if (far !== this.far) { this.far = far; this.mesh.geometry = bodyGeometry(this.o.look.hair, this.o.gk, far); } }
   dispose() { this.tex.dispose(); this.mat.dispose(); this.mesh.skeleton.dispose(); }
   // s: {x,y,z,h,spd,ph,st(状態名),t,lean,v,w,ready}
   apply(s, dt) {

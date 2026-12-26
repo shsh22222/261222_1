@@ -21,15 +21,17 @@ export class Stadium {
     this.disposables = [];
     this.uni = { uT: { value: 0 }, uEx: { value: 0.2 }, uDim: { value: this.v.crowd } };
     this.lights(); this.sky(); this.pitch(); this.goals(); this.boards(); this.stands(); this.screen(); this.weather();
+    // 動かない物は、毎コマの位置計算を省く
+    this.g.updateMatrixWorld(true); this.g.traverse((x) => { if (x !== this.sun && x !== this.sun.target && !this.flags.includes(x)) x.matrixAutoUpdate = false; });
   }
   keep(x) { this.disposables.push(x); return x; }
   add(geo, mat, parent = this.g) { const m = new T.Mesh(this.keep(geo), this.keep(mat)); parent.add(m); return m; }
 
   lights() {
-    const v = this.v;
+    const v = this.v, o = this.o;
     this.hemi = new T.HemisphereLight(v.hemi[0], v.hemi[1], v.hemi[2]); this.g.add(this.hemi);
     const d = (this.sun = new T.DirectionalLight(v.sun, v.sunI)); d.castShadow = true;
-    d.shadow.mapSize.setScalar(this.hi ? 2048 : 1024); const c = d.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 90; d.shadow.bias = -0.0008; d.shadow.normalBias = 0.03; d.shadow.radius = 2;
+    d.shadow.mapSize.setScalar(o.quality === 'max' ? 2048 : 1024); const c = d.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 90; d.shadow.bias = -0.0008; d.shadow.normalBias = 0.03; d.shadow.radius = 2;
     this.sunDir = new T.Vector3(...v.sunDir).normalize();
     this.g.add(d, d.target);
     this.scene.fog = new T.Fog(v.fog, 90, 260);
@@ -53,7 +55,7 @@ export class Stadium {
           #include <colorspace_fragment>
         }`,
     });
-    const s = this.add(new T.SphereGeometry(240, 24, 14), m); s.renderOrder = -10; s.frustumCulled = false; this.skyMesh = s;
+    const s = this.add(new T.SphereGeometry(240, 24, 14), m); s.renderOrder = 30; s.frustumCulled = false; this.skyMesh = s; // 最後に描き、隠れる所は塗らない
     // 遠くの山並みと街
     const r = new RNG(5), pts = [], idx = [], N = 96;
     for (let i = 0; i <= N; i++) { const an = (i / N) * Math.PI * 2, base = 10 + 7 * Math.sin(an * 3) + 4 * Math.sin(an * 7 + 1) + r.range(0, 3), fuji = Math.max(0, 1 - Math.abs(an - Math.PI * 1.06) / 0.34); const h = Math.max(base, 12 + Math.pow(fuji, 1.5) * 46); pts.push(Math.sin(an) * 215, -4, Math.cos(an) * 215, Math.sin(an) * 215, h, Math.cos(an) * 215); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
@@ -62,7 +64,7 @@ export class Stadium {
     // 雲
     if (!this.v.weather && this.v !== VENUES.night) {
       const cm = this.keep(new T.MeshBasicMaterial({ color: mix(this.v.sky[2], '#ffffff', this.v === VENUES.day ? 0.85 : 0.25), fog: false }));
-      const cg = this.keep(new T.SphereGeometry(1, 12, 8)), im = new T.InstancedMesh(cg, cm, 60), M = new T.Matrix4(); let k = 0;
+      const cg = this.keep(new T.SphereGeometry(1, 8, 5)), im = new T.InstancedMesh(cg, cm, 60), M = new T.Matrix4(); let k = 0;
       for (let i = 0; i < 10; i++) { const an = r.range(0, 6.28), y = r.range(45, 88), R = 185; for (let j = 0; j < 6; j++) { const w = r.range(5, 11) * (1 - Math.abs(j - 2.5) * 0.2); M.makeScale(w * 1.5, w * 0.55, w); M.setPosition(Math.sin(an) * R + (j - 2.5) * 8 * Math.cos(an), y + r.range(-1, 1), Math.cos(an) * R - (j - 2.5) * 8 * Math.sin(an)); im.setMatrixAt(k++, M); } }
       im.frustumCulled = false; this.g.add(im); this.keep(im);
     }
@@ -83,7 +85,7 @@ export class Stadium {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = this.add(g, new T.MeshLambertMaterial({ map: tex, vertexColors: true })); m.receiveShadow = true;
     // 外側の地面
-    const o = this.add(new T.PlaneGeometry(320, 320), new T.MeshLambertMaterial({ color: mix(v.g2, '#1d3a22', v.weather === 'snow' ? 0.12 : 0.22) })); o.rotation.x = -Math.PI / 2; o.position.y = -0.06; o.receiveShadow = true;
+    const o = this.add(new T.PlaneGeometry(320, 320), new T.MeshLambertMaterial({ color: mix(v.g2, '#1d3a22', v.weather === 'snow' ? 0.12 : 0.22) })); o.rotation.x = -Math.PI / 2; o.position.y = -0.06; o.renderOrder = 20; m.renderOrder = 10; // 手前の物から順に描いて、二重塗りを避ける
     this.lines();
   }
   lines() {

@@ -37,7 +37,7 @@ export class Input {
     this.stickId = e.pointerId; this.bx = e.clientX; this.by = e.clientY; this.sx = this.sy = 0; this.hud.stick(this.bx, this.by, 0, 0);
   }
   move(e) {
-    if (this.stroke && e.pointerId === this.stroke.id) { const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of ev.length ? ev : [e]) this.stroke.pts.push([q.clientX, q.clientY]); this.preview(); return; }
+    if (this.stroke && e.pointerId === this.stroke.id) { const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of ev.length ? ev : [e]) this.stroke.pts.push([q.clientX, q.clientY]); this.stroke.dirty = true; return; }
     if (this.at[e.pointerId]) this.at[e.pointerId] = [e.clientX, e.clientY];
     if (this.m.special?.mode === 'save') { if (this.gp[e.pointerId]) this.glove(e); else if (e.pointerType === 'mouse') this.saveTo(e); return; }
     if (e.pointerId !== this.stickId) return;
@@ -72,6 +72,7 @@ export class Input {
     if (kx || ky) { const l = hyp(kx, ky); x = kx / l; y = ky / l; } const gp = this.gamepad(); if (gp) [x, y] = gp;
     const a = this.p.view.rig.yaw, s = Math.sin(a), c = Math.cos(a), f = -y; this.m.setStick(c * x - s * f, -s * x - c * f);
     if (this.m.special?.mode !== 'draw') { this.stroke = null; this.p.view.draw = null; }
+    if (this.stroke?.dirty) { this.stroke.dirty = false; this.preview(); } // 線の計算は1コマに1回
     this.hands(x, y, gp);
   }
   // ---- 線を描く ----

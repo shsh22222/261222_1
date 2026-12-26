@@ -15,7 +15,7 @@ class App {
     const bar = document.getElementById('bar'), step = (x) => (bar.style.width = x + '%');
     try { await Promise.race([Promise.all([document.fonts.load('20px "Dela Gothic One"', '一蹴'), document.fonts.load('700 16px "Zen Kaku Gothic New"', 'あ'), document.fonts.load('900 16px "Zen Kaku Gothic New"', 'あ')]), new Promise((r) => setTimeout(r, 4000))]); } catch { /* 標準フォントで続行 */ }
     step(45); await new Promise((r) => setTimeout(r, 30));
-    try { this.R = new Renderer(document.getElementById('gl')); } catch (e) { console.error(e); document.getElementById('msg').textContent = 'この端末またはブラウザでは3D表示（WebGL）を使えません。ブラウザを最新版にするか、別の端末で開いてください。'; return; }
+    try { this.R = new Renderer(document.getElementById('gl'), this.data.gfx); this.R.onLevel = (n) => { this.data.gfx = n; this.save(); }; } catch (e) { console.error(e); document.getElementById('msg').textContent = 'この端末またはブラウザでは3D表示（WebGL）を使えません。ブラウザを最新版にするか、別の端末で開いてください。'; return; }
     this.R.setQuality(this.data.set.quality); audio.setVolumes(this.vol()); step(75); await new Promise((r) => setTimeout(r, 30));
     this.go('title'); this.tick(performance.now(), true); this.R.render(0.016); step(100);
     const b = document.getElementById('boot'); setTimeout(() => { b.style.opacity = 0; b.style.pointerEvents = 'none'; setTimeout(() => b.remove(), 350); }, 180);
@@ -25,13 +25,17 @@ class App {
     document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
     document.getElementById('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.play?.pause(); this.lost = true; }); document.getElementById('gl').addEventListener('webglcontextrestored', () => { this.lost = false; });
     this.sw();
-    const loop = (t) => { requestAnimationFrame(loop); this.tick(t); }; requestAnimationFrame(loop);
+    // 描く回数: 120Hzなどの画面では2回に1回。メニューの背景や一時停止中は、さらに減らして電池と熱を抑える
+    let n = 0, pv = 0, hz = 16.7; const loop = (t) => {
+      requestAnimationFrame(loop); const d = t - pv; pv = t; if (d > 3 && d < 60) hz += (Math.min(d, hz * 1.5) - hz) * 0.05;
+      const base = hz < 9.6 ? 2 : 1, idle = this.play ? this.play.paused : !!this.show; if (++n % (idle ? base * 2 : base)) return; this.tick(t);
+    }; requestAnimationFrame(loop);
   }
   sw() { try { if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window && !window.claude && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* 埋め込み表示では使わない */ } }
   vol() { const s = this.data.set; return { sfx: s.sfx, crowd: s.crowd, music: s.music }; }
   tick(t, force) {
     if (!this.last) this.last = t; const dt = Math.min(0.066, Math.max(0, (t - this.last) / 1000)); this.last = t; if ((document.hidden || this.lost) && !force) return;
-    if (this.play) { this.play.frame(dt); this.R.render(dt); } else if (this.show && !this.flat) { this.show.update(dt); this.R.render(dt); }
+    if (this.play) { this.play.frame(dt); this.R.render(dt, !this.play.paused); } else if (this.show && !this.flat) { this.show.update(dt); this.R.render(dt, false); }
   }
   // 画面の切り替え
   go(name, arg) { this.endPlay(); this.scr?.remove(); for (const o of this.root.querySelectorAll('.ov')) o.remove(); this.name = name; this.arg = arg; this.flat = false; const el = SCREENS[name](this, arg); this.scr = el; this.flat = el.classList.contains('flat'); this.root.prepend(el); if (audio.ctx) audio.music('menu'); }
@@ -52,7 +56,7 @@ class App {
     requestAnimationFrame(() => setTimeout(() => {
       this.scr?.remove(); this.scr = null; this.show?.dispose(); this.show = null; this.key = '';
       const T = cfg.teams.map((t) => (typeof t === 'string' ? this.team(t) : t));
-      this.play = new Play(this, { half: this.data.set.half, level: this.data.set.level, ...cfg, teams: T, onRetry: cfg.onRetry || (cfg.retry ? () => this.start(cfg) : null) }); this.flat = false; this.last = 0; window.__play = this.play;
+      this.play = new Play(this, { half: this.data.set.half, level: this.data.set.level, ...cfg, teams: T, onRetry: cfg.onRetry || (cfg.retry ? () => this.start(cfg) : null) }); this.flat = false; this.last = 0; window.__play = this.play; this.R.warm(this.play.view.ch); this.R.calm();
       cover.classList.add('out'); setTimeout(() => cover.remove(), 300);
     }, 30));
   }
