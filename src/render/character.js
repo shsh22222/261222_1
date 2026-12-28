@@ -141,6 +141,9 @@ function hairGeo(b, k, hy, w) {
   else if (k === 4) b.ball(0, hy + 0.075, -0.035, 0.272, 0.255, 0.26, 18, 9, R.hair, w, { flat: true, tmax: (p) => (Math.cos(p) > 0.25 ? 1.35 : 2.35), fn: (t, p) => 1 + 0.025 * Math.sin(p * 9) * Math.sin(t * 9) }); // アフロ
   else if (k === 5) { cap(0.86, 1.4, 2.1, 0.012); b.ball(0, hy + 0.155, -0.165, 0.075, 0.07, 0.075, 10, 7, R.hair, w, { flat: true }); } // 団子
   else if (k === 6) { cap(0.8, 1.2, 1.95, 0.003); for (let i = 0; i < 8; i++) { const a = -0.75 + i * 0.32; b.ball(0, hy + Math.cos(a) * 0.235, -Math.sin(a) * 0.215, 0.035, 0.075 - Math.abs(i - 3) * 0.004, 0.06, 8, 6, R.hair, w, { flat: true }); } } // モヒカン
+  else if (k === 8) { cap(0.95, 1.4, 2.0, 0.016); for (let i = 0; i < 17; i++) { const a = 0.95 + (i / 16) * (TAU - 1.9), r = 0.2; for (let j = 0; j < 3; j++) b.ball(Math.sin(a) * (r + j * 0.006), hy + 0.07 - j * 0.085, Math.cos(a) * (r + j * 0.004), 0.027, 0.058, 0.027, 5, 4, R.hair, w, { flat: true }); } } // 編みこみ
+  else if (k === 9) { cap(0.9, 1.5, 2.2, 0.014); b.ball(0, hy + 0.06, -0.225, 0.05, 0.05, 0.05, 8, 6, R.hair, w, { flat: true }); b.ball(0, hy - 0.075, -0.275, 0.05, 0.135, 0.05, 8, 7, R.hair, w, { flat: true }); } // 後ろで結ぶ
+  else if (k === 10) { /* そり上げ */ }
   else { cap(1.02, 1.75, 2.62, 0.026, (t) => 1 + smooth(1.6, 2.6, t) * 0.12); } // 長め
 }
 
@@ -193,7 +196,7 @@ export function kitTexture(kit, o) {
   if (look.hair === 3 || look.hair === 6) { c.fillStyle = mix(skin, hair, 0.72); c.fillRect(x, y, w, h * 0.27); c.fillRect(x, y, w * 0.24, h * 0.6); c.fillRect(x + w * 0.76, y, w * 0.24, h * 0.6); }
   // ほお・影
   c.fillStyle = 'rgba(214,84,60,.13)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(cx + s * 36, ey + 25, 13, 9, 0, 0, TAU); c.fill(); }
-  if (look.beard) { c.fillStyle = mix(skin, hair, 0.5); c.beginPath(); c.moveTo(cx - 52, ey + 12); c.quadraticCurveTo(cx - 44, ey + 72, cx, ey + 76); c.quadraticCurveTo(cx + 44, ey + 72, cx + 52, ey + 12); c.quadraticCurveTo(cx + 34, ey + 34, cx, ey + 32); c.quadraticCurveTo(cx - 34, ey + 34, cx - 52, ey + 12); c.fill(); }
+  if (look.beard === 2) { c.strokeStyle = mix(skin, hair, 0.8); c.lineCap = 'round'; c.lineWidth = 7; c.beginPath(); c.moveTo(cx - 17, ey + 31); c.quadraticCurveTo(cx, ey + 23, cx + 17, ey + 31); c.stroke(); } else if (look.beard) { c.fillStyle = mix(skin, hair, 0.5); c.beginPath(); c.moveTo(cx - 52, ey + 12); c.quadraticCurveTo(cx - 44, ey + 72, cx, ey + 76); c.quadraticCurveTo(cx + 44, ey + 72, cx + 52, ey + 12); c.quadraticCurveTo(cx + 34, ey + 34, cx, ey + 32); c.quadraticCurveTo(cx - 34, ey + 34, cx - 52, ey + 12); c.fill(); }
   const br = look.brow;
   for (const s of [-1, 1]) {
     const px = cx + s * 24;
@@ -227,7 +230,7 @@ export class Character {
     this.mesh.bind(new Skeleton(bones));
     this.mesh.castShadow = true; this.mesh.frustumCulled = false;
     this.scale = (o.scale || 1) * (o.look.h || 1);
-    this.mesh.scale.setScalar(this.scale);
+    this.mesh.scale.set(this.scale * (o.look.b || 1), this.scale, this.scale * (o.look.b || 1));
     this.cur = new Float32Array(PL); this.tgt = new Float32Array(PL);
     this.lastState = -1; this.seed = Math.random() * 10; this.time = 0;
     this.pose(this.tgt, { st: 'run', t: 0, spd: 0, ph: 0, lean: 0, v: 0, w: 0 }); this.cur.set(this.tgt);

@@ -6,6 +6,9 @@ import { VENUES } from '../render/stadium.js';
 import * as C from '../modes/career.js';
 import { LV_RATE } from '../modes/records.js';
 import { LEVELS } from '../sim/match.js';
+import { starById } from '../data/stars.js';
+import * as W from '../modes/world.js';
+import { face, fullName, statBars, trText, traits, welcome, worldView, xpBar } from './player.js';
 import { seg, lvBtn, settle, resultPanel, titleOf, news } from './screens.js';
 
 const put = (e, ...k) => add(e, k), fg = (c) => (luma(c) > 0.55 ? '#17181c' : '#ffffff');
@@ -17,8 +20,7 @@ const venueOf = (c, f) => ['day', 'sunset', 'night', 'day', 'rain', 'sunset', 'n
 const h3 = (t, r) => h('div', { class: 'row sp ch3' }, h('h3', null, t), r || '');
 const mu = (t) => h('p', { class: 'mu sm' }, t);
 const FIT = (p) => h('i', { class: 'fit' + (p.fit < 45 ? ' low' : p.fit < 70 ? ' mid' : ''), 'aria-label': `体力${Math.round(p.fit)}` }, h('u', { style: { width: Math.round(p.fit) + '%' } }));
-const row = (p, sub, fn, right) => { const kids = [h('span', { class: 'ov2' }, overall(p)), h('span', null, h('b', null, h('span', { class: 'pos ' + p.pos }, p.pos), p.name), h('small', null, sub)), right || '']; return fn ? h('button', { class: 'pl', type: 'button', onclick: () => { audio.play('tap'); fn(); } }, kids) : h('div', { class: 'pl' }, kids); };
-const statBars = (p) => h('div', { class: 'bars' }, C.TRAIN_KEYS[p.pos].map((k) => [h('span', null, STAT_LABEL[k]), h('i', null, h('u', { style: { width: p.st[k] + '%' } })), h('b', null, p.st[k])]));
+const row = (p, sub, fn, right) => { const kids = [h('span', { class: 'ov2' }, overall(p)), face(p, 40), h('span', null, h('b', null, h('span', { class: 'pos ' + p.pos }, p.pos), p.name), h('small', null, sub), p.tr?.length ? h('small', { class: 'tr1' }, trText(p)) : ''), right || '']; return fn ? h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); fn(); } }, kids) : h('div', { class: 'pl f5' }, kids); };
 const act = (list, ok = '閉じる', fn) => [...list, { label: ok, cls: 'sub', fn }];
 
 export function clubScreen(app, a = {}) {
@@ -28,7 +30,7 @@ export function clubScreen(app, a = {}) {
   ({ match: tabMatch, squad: tabSquad, market: tabMarket, grow: tabGrow, office: tabOffice })[tab](X);
   return h('div', { class: 'scr flat club5', style: { '--bg': col, '--fg': fg(col) } },
     h('div', { class: 'head' }, btn('rnd', icon('back'), () => app.go('home'), { snd: 'back', aria: '戻る' }), h('h1', { class: 'lg' }, c.name), h('span', { class: 'pill yen' + (c.money < 0 ? ' red' : '') }, yen(c.money))),
-    h('div', { class: 'tabs' }, T.map(([k, l]) => btn(k === tab ? 'on' : '', [l, k === 'match' && (c.bid || c.ev) ? h('i', { class: 'dot' }) : ''], () => { app.sel = null; X.go(k); }))), body);
+    h('div', { class: 'tabs' }, T.map(([k, l]) => btn(k === tab ? 'on' : '', [l, (k === 'match' && (c.bid || c.ev)) || (k === 'market' && ((c.wd.rep && !c.wd.rep.open) || W.ready(c))) || (k === 'grow' && c.squad.some((p) => p.pick)) ? h('i', { class: 'dot' }) : ''], () => { app.sel = null; X.go(k); }))), body);
 }
 
 // ---- 試合 ----
@@ -37,8 +39,9 @@ function tabMatch({ app, c, col, body, redraw, go }) {
   put(body, h('p', { class: 'fx' + (f.cup ? ' cup' : '') }, C.fixtureName(f, c), h('small', null, `${f.home ? 'ホーム' : 'アウェー'}　${VENUES[venueOf(c, f)].name}`)),
     foe ? h('p', { class: 'warn' }, `宿敵との一戦　${c.foe.w + c.foe.d + c.foe.l ? `通算${c.foe.w}勝${c.foe.d}分${c.foe.l}敗` : '初めての対戦'}`, c.foe.bet ? h('span', { style: 'display:block' }, '言い返した。信頼が2倍動く') : '') : '',
     h('div', { class: 'scl', style: 'margin:4px 0 10px' }, shirt(c.kit, 60, 10), h('b', null, c.short, h('br'), h('small', { class: 'mu' }, sty(c), h('br'), `戦力 ${C.strength(c)}`)), h('strong', { style: 'font-size:24px' }, '対'), h('b', null, op.short, h('br'), h('small', { class: 'mu' }, `${C.DIV_NAME[op.div]}　${sty(op)}`, h('br'), `戦力 ${op.str}`)), shirt(op.home, 60)),
-    tip ? h('button', { class: 'pl tip', type: 'button', onclick: () => { audio.play('tap'); go(tip.tab, tip.pos ? { view: 'clubs', pos: tip.pos, div: c.div } : {}); } }, h('span', { class: 'mu sm' }, '次の一手'), h('span', null, tip.t), h('b', null, '見る')) : '',
+    tip ? h('button', { class: 'pl tip', type: 'button', onclick: () => { audio.play('tap'); tip.id ? app.go('player', { id: tip.id, back: { tab: 'match' } }) : tip.to ? app.go(tip.to) : go(tip.tab, tip.arg || { view: 'world' }); } }, h('span', { class: 'mu sm' }, '次の一手'), h('span', null, tip.t), h('b', null, '見る')) : '',
     h('div', { class: 'row' }, btn('btn', '試合へ', () => startClub(app), { snd: 'ok' })), h('div', { class: 'two', style: 'margin-top:8px' }, btn('btn sm sub', '結果だけ見る', () => skip(app)), lvBtn(app)), h('p', { class: 'mu sm', style: 'margin:10px 0' }, `この強さで勝つと、ボーナス×${rate}。リーグ賞金は×${C.LV_PRIZE[Math.min(app.data.set.level, ...c.lvs)]}（今年いちばん低い強さで決まる）`));
+  if (c.wd.aim) { const s = starById(c.wd.aim), q = W.stateOf(c, s.id).h; put(body, h('button', { class: 'aimm', type: 'button', onclick: () => { audio.play('tap'); go('market', { view: 'world' }); } }, face(W.starPlayer(s), 44), h('span', null, h('small', { class: 'mu' }, `本命「${s.nick}」`), h('b', null, s.name), h('i', { class: 'mtr hot' }, h('u', { style: { width: q + '%' } }))), h('strong', null, q))); }
   if (ev) put(body, h('div', { class: 'bid' }, h('b', null, 'クラブの出来事'), h('p', null, ev.t), h('div', { class: 'two' }, ...['b', 'a'].map((k) => btn('btn sm' + (k === 'b' ? ' sub' : ''), ev[k], () => { const t = C.answerEvent(c, k); app.save(); audio.play('ok'); if (t) toast(t); redraw(); })))));
   if (c.bid) { const p = c.squad.find((q) => q.id === c.bid.id); if (p) put(body, h('div', { class: 'bid' }, h('b', null, `${teamById(c.bid.club).short}から移籍の申し出`), h('p', null, `${p.name}（総合${overall(p)}・${p.age}歳）を${yen(c.bid.fee)}でほしい。相場は${yen(C.price(p))}`), h('div', { class: 'two' }, btn('btn sm sub', '断る', () => { C.answerBid(c, false); app.save(); redraw(); }), btn('btn sm', '売る', () => { const q = C.answerBid(c, true); app.save(); audio.play(q ? 'coin' : 'no'); toast(q ? `${q.name}を送り出した` : '人数が足りず、出せなかった'); redraw(); })))); }
   put(body, h3('今年の目標', h('span', { class: 'mu sm' }, `フロントの信頼 ${Math.round(c.trust)}`)), h('ul', { class: 'lst' }, C.goalText(c).map(([t, v]) => h('li', null, h('b', null, t), h('span', null, `達成で${yen(v)}`)))), C.canBold(c) ? btn('btn sm sub bold', '強気の目標にする（賞金2倍）', () => dialog({ title: '強気の目標にしますか？', body: '目標が一段きびしくなり、達成の賞金は2倍になります。フロントの信頼も、達成すれば大きく上がり、届かなければ大きく下がります。', actions: [{ label: 'やめる', cls: 'sub' }, { label: '約束する', snd: 'ok', fn: () => { C.boldGoal(c); app.save(); redraw(); } }] })) : '',
@@ -66,9 +69,10 @@ function tabSquad({ app, c, body, redraw }) {
 
 // ---- 移籍 ----
 function tabMarket({ app, c, body, a, redraw, go }) {
-  const view = a.view || 'scout', full = c.squad.length >= C.SQUAD_MAX;
-  put(body, seg([['scout', 'スカウト'], ['clubs', 'ほかのクラブ']], view, (v) => go('market', { view: v })), h('p', { class: 'mu sm', style: 'margin:8px 0' }, `登録 ${c.squad.length}/${C.SQUAD_MAX}人　${view === 'scout' ? '候補は1節ごとに入れ替わる。いつでも獲得できる' : C.windowText(c)}`));
-  if (view === 'scout') { put(body, c.scout.map((p, i) => (p ? row(p, `${p.age}歳　伸びしろ${C.room(p)}　年俸${n0(C.wage(p))}万`, () => scoutDialog(app, c, i, redraw), h('b', { class: 'pr' }, yen(C.price(p)))) : h('div', { class: 'pl mu' }, h('span'), '獲得した')))); return; }
+  const view = a.view || 'world', full = c.squad.length >= C.SQUAD_MAX;
+  put(body, seg([['world', '海外'], ['scout', '国内の候補'], ['clubs', 'ほかのクラブ']], view, (v) => go('market', { view: v })), view === 'world' ? '' : h('p', { class: 'mu sm', style: 'margin:8px 0' }, `登録 ${c.squad.length}/${C.SQUAD_MAX}人　${view === 'scout' ? '候補は1節ごとに入れ替わる。いつでも獲得できる' : C.windowText(c)}`));
+  if (view === 'world') return worldView({ app, c, body, redraw });
+  if (view === 'scout') { put(body, c.scout.map((p, i) => (p ? row(p, `${p.age}歳　伸びしろ${C.room(p)}　年俸${n0(C.wage(p))}万`, () => scoutDialog(app, c, i, redraw), h('b', { class: 'pr' }, yen(C.price(p)))) : h('div', { class: 'pl f5 mu' }, h('span'), h('span'), '獲得した')))); return; }
   const pos = a.pos || '', div = a.div ?? c.div, L = C.market(c, { pos, div }).slice(0, 40), open = C.windowOpen(c);
   put(body, seg([['', '全員'], ['GK', 'GK'], ['DF', 'DF'], ['MF', 'MF'], ['FW', 'FW']], pos, (v) => go('market', { pos: v })), h('div', { style: 'height:6px' }), seg([1, 2, 3, 4].map((d) => [d, C.DIV_NAME[d]]), div, (v) => go('market', { div: v })),
     full ? h('p', { class: 'warn' }, '登録がいっぱい。育成の画面で選手を手放そう') : '',
@@ -76,28 +80,21 @@ function tabMarket({ app, c, body, a, redraw, go }) {
 }
 function scoutDialog(app, c, i, done) {
   const p = c.scout[i], v = C.price(p);
-  dialog({ title: p.name, body: [h('p', { class: 'mu sm' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), statBars(p)], actions: act([{ label: `${yen(v)}で獲得`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) { toast('登録がいっぱい'); return; } if (c.money < v) { audio.play('no'); toast(`あと${yen(v - c.money)}足りない`); return; } c.money -= v; const q = C.sign(c, i); C.say(c, `${q.name}が加入`); app.save(); audio.play('coin'); toast(`${q.name}が加入`); done(); } }], 'やめる') });
+  dialog({ title: p.name, body: [h('p', { class: 'mu sm' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), traits(p, true), statBars(p)], actions: act([{ label: `${yen(v)}で獲得`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) { toast('登録がいっぱい'); return; } if (c.money < v) { audio.play('no'); toast(`あと${yen(v - c.money)}足りない`); return; } c.money -= v; const q = C.sign(c, i); C.say(c, `${q.name}が加入`); audio.play('coin'); welcome(app, q, { tab: 'market', view: 'scout' }); } }], 'やめる') });
 }
 function buyDialog(app, c, p, club, done) {
   const t = teamById(club), v = C.price(p), x = c.nego[p.id], can = C.windowOpen(c) && x !== 'x' && c.squad.length < C.SQUAD_MAX, fees = typeof x === 'number' ? [[x, '合意した額']] : [[v, '控えめ'], [Math.round(v * 0.125) * 10, '上乗せ'], [Math.ceil(v * 0.171) * 10, '満額で即決']];
   const bid = (fee) => { if (c.money < fee) { audio.play('no'); toast(`あと${yen(fee - c.money)}足りない`); return; } const o = C.offer(c, p.id, fee); app.save();
-    if (o.k === 'ok') { audio.play('win'); news(app); toast(`${p.name}が加入した`); done(); } else if (o.k === 'ask') { audio.play('up'); done(); buyDialog(app, c, p, club, done); toast(`${t.short}「${yen(o.ask)}なら手放す」`); } else { audio.play('no'); toast(o.k === 'will' ? `${p.name}「もっと上のクラブで戦いたい」` : `${t.short}「話にならない」`); done(); } };
-  dialog({ title: p.name, body: [h('p', { class: 'mu sm' }, `${t.name}（${C.DIV_NAME[c.w.div[club]]}）`), h('p', { style: 'margin:4px 0 8px;font-weight:700' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), statBars(p),
+    if (o.k === 'ok') { news(app); welcome(app, o.p, { ...app.arg, tab: 'market', view: 'clubs' }); } else if (o.k === 'ask') { audio.play('up'); done(); buyDialog(app, c, p, club, done); toast(`${t.short}「${yen(o.ask)}なら手放す」`); } else { audio.play('no'); toast(o.k === 'will' ? `${p.name}「もっと上のクラブで戦いたい」` : `${t.short}「話にならない」`); done(); } };
+  dialog({ title: fullName(p), body: [h('p', { class: 'mu sm' }, `${t.name}（${C.DIV_NAME[c.w.div[club]]}）`), h('p', { style: 'margin:4px 0 8px;font-weight:700' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), traits(p, true), statBars(p),
     h('p', { class: 'mu sm', style: 'margin-top:10px' }, x === 'x' ? 'この節の交渉は終わった。次の節にまた話せる' : !C.windowOpen(c) ? C.windowText(c) : typeof x === 'number' ? 'この額を出せば、すぐに移籍が決まる' : C.willing(c, p, club) ? '控えめだと2回に1回は決裂し、この節はもう話せない。上乗せなら、ほぼ条件を出してくれる' : c.sold.includes(p.id) ? '送り出したばかりの選手は、今年は戻ってこない' : 'まだ来てくれそうにない。先発の戦力を上げるか、上の部へ行こう')],
     actions: act(can ? fees.map(([f, l], i) => ({ label: `${l}　${yen(f)}`, cls: i === fees.length - 1 ? '' : 'sub', fn: () => bid(f) })) : [], 'やめる') });
 }
 
 // ---- 育成 ----
 function tabGrow({ app, c, body, redraw }) {
-  put(body, h('label', { class: 'f', style: 'margin-top:0' }, '練習の重点'), seg(Object.entries(C.FOCUS), c.focus, (v) => { c.focus = v; app.save(); }), h('p', { class: 'mu sm', style: 'margin:8px 0 4px' }, '試合に出るほど早く育つ。伸びしろを使い切ると、特訓の費用が2倍になる'),
-    c.squad.slice().sort((x, y) => c.order.includes(y.id) - c.order.includes(x.id) || overall(y) - overall(x)).map((p) => row(p, `${p.age}歳　伸びしろ${C.room(p)}　契約${p.con <= 1 ? '今年まで' : `あと${p.con}年`}`, () => playerDialog(app, c, p, redraw), h('span', { class: 'rt' }, h('b', { style: 'font-size:14px' }, `${p.s.g}点 ${p.s.a}助`), h('small', { class: 'mu' }, c.order.includes(p.id) ? '先発' : '控え')))));
-}
-function playerDialog(app, c, p, done) {
-  const body = h('div'), draw = () => put(clear(body), h('div', { class: 'row sp', style: 'margin-bottom:6px' }, h('span', { style: 'font-weight:700' }, h('span', { class: 'pos ' + p.pos }, p.pos), `総合${overall(p)}　${p.age}歳`), h('b', null, yen(c.money))),
-    h('p', { class: 'mu sm', style: 'text-align:left;margin-bottom:4px' }, `伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}　通算${p.tot.ap}試合${p.tot.g}点`),
-    C.TRAIN_KEYS[p.pos].map((k) => { const v = p.st[k], cost = C.trainCost(p, k); return h('div', { class: 'row', style: 'padding:5px 0;border-top:1px solid var(--line)' }, h('span', { class: 'g', style: 'text-align:left' }, `${STAT_LABEL[k]}　`, h('b', { style: 'font:400 18px var(--d)' }, v)), v >= 99 ? h('b', null, '最高') : btn('btn sm', `+2　${n0(cost)}万`, () => { c.money -= cost; C.train(p, k); app.save(); audio.play('up'); draw(); }, { disabled: c.money < cost })); }),
-    h('div', { class: 'row', style: 'padding:7px 0;border-top:1px solid var(--line)' }, h('span', { class: 'g', style: 'text-align:left' }, `契約　${p.con <= 1 ? '今年まで' : `あと${p.con}年`}`), p.con >= 3 ? h('small', { class: 'mu' }, '最長') : btn('btn sm sub', `延長　${n0(C.renewCost(p))}万`, () => { if (C.extend(c, p)) { app.save(); audio.play('ok'); draw(); } }, { disabled: c.money < C.renewCost(p) }))); draw();
-  dialog({ title: p.name, body, actions: act(C.canRelease(c, p) ? [{ label: `手放す（+${yen(C.sellPrice(p))}）`, cls: 'ghost', fn: () => dialog({ title: `${p.name}を手放しますか？`, body: '取り消せません。移籍の申し出を待つと、もっと高く売れることがあります。', actions: [{ label: 'やめる', cls: 'sub', fn: done }, { label: '手放す', fn: () => { if (C.release(c, p.id)) { c.money += C.sellPrice(p); app.save(); audio.play('coin'); } done(); } }] }) }] : [], '閉じる', done) });
+  put(body, h('label', { class: 'f', style: 'margin-top:0' }, '練習の重点'), seg(Object.entries(C.FOCUS), c.focus, (v) => { c.focus = v; app.save(); }), h('p', { class: 'mu sm', style: 'margin:8px 0 4px' }, '試合に出るほど早く育ち、成長を重ねると特技を覚える。選手を押すと、成長の記録と特訓へ'),
+    c.squad.slice().sort((x, y) => c.order.includes(y.id) - c.order.includes(x.id) || overall(y) - overall(x)).map((p) => row(p, `${p.age}歳　伸びしろ${C.room(p)}　契約${p.con <= 1 ? '今年まで' : `あと${p.con}年`}`, () => app.go('player', { id: p.id, back: { tab: 'grow' } }), h('span', { class: 'rt' }, p.pick ? h('b', { class: 'new' }, '特技を選ぶ') : h('b', { style: 'font-size:14px' }, `${p.s.g}点 ${p.s.a}助`), xpBar(p) || h('small', { class: 'mu' }, '伸びきった'), h('small', { class: 'mu' }, c.order.includes(p.id) ? '先発' : '控え')))));
 }
 
 // ---- クラブ ----
@@ -123,6 +120,7 @@ function review(app, c, col) {
     h('div', { class: 'card hero' }, h('h2', null, title), h('p', null, `${C.DIV_NAME[v.from]} ${v.rank}位`, v.cup != null ? `　全国杯 ${v.cup === 4 ? '優勝' : `${C.CUP_ROUND[v.cup]}敗退`}` : '')),
     h('div', { class: 'card' }, h('h3', null, 'お金と目標'), h('ul', { class: 'lst' }, h('li', null, h('span', null, `${v.rank}位の賞金`), h('b', null, '+' + yen(v.prize))), v.extra ? h('li', null, h('span', null, `相手の強さ「${LEVELS[v.lv].name}」の上乗せ`), h('b', null, '+' + yen(v.extra))) : '', v.goals.map((g) => h('li', null, h('span', null, `目標「${g.t}」`), h('b', { class: g.ok ? '' : 'mu' }, g.ok ? '+' + yen(g.pay) : '届かず'))), h('li', null, h('span', null, 'フロントの信頼'), h('b', null, Math.round(c.trust))))),
     h('div', { class: 'card' }, h('h3', null, '表彰'), h('ul', { class: 'lst' }, v.top[0] ? h('li', { class: v.top[0].t === 'me' ? 'mine' : '' }, h('span', null, '得点王'), h('b', null, `${v.top[0].n}（${nm(c, v.top[0].t)}）${v.top[0].g}点`)) : '', v.mvp ? h('li', null, h('span', null, 'チームの最優秀選手'), h('b', null, `${v.mvp.name}　平均${v.mvp.r.toFixed(1)}`)) : '', h('li', null, h('span', null, '1部の優勝'), h('b', null, nm(c, v.best))), v.cupTop ? h('li', null, h('span', null, '全国杯の優勝'), h('b', null, nm(c, v.cupTop))) : '')),
+    v.grew ? h('div', { class: 'card' }, h('h3', null, '今年いちばん伸びた選手'), h('p', { class: 'grw' }, v.grew.name, h('b', null, `${v.grew.to - v.grew.d} → ${v.grew.to}`))) : '',
     v.dream?.length ? h('div', { class: 'card' }, h('h3', null, 'クラブの夢をかなえた'), h('ul', { class: 'lst' }, v.dream.map((id) => { const x = C.DREAMS.find((q) => q.id === id); return h('li', null, h('b', null, x.name), h('span', null, `+${n0(x.coins)}コイン`)); }))) : '',
     v.ask ? h('div', { class: 'card' }, h('h3', null, '来年の相手の強さ'), mu(v.ask > 0 ? `今年は圧倒した。「${LEVELS[v.lv + 1].name}」に上げると、リーグ賞金が×${C.LV_PRIZE[v.lv + 1]}になる` : `苦しい1年だった。「${LEVELS[v.lv - 1].name}」に下げてもいい`), seg([[v.lv, LEVELS[v.lv].name], [v.lv + v.ask, LEVELS[v.lv + v.ask].name]], app.data.set.level, (x) => { app.data.set.level = x; app.save(); })) : '',
     v.heat > 0 ? h('div', { class: 'card' }, h('h3', null, '追われる立場'), h('p', null, `王者の重圧が${c.heat}に上がった。1部のライバルは、打倒${c.short}で強くなってくる`)) : '',
@@ -135,8 +133,9 @@ function review(app, c, col) {
 
 // ---- 試合を始める ----
 const moneyList = (l) => h('ul', { class: 'lst', style: 'margin-top:8px' }, l.map(([n, v]) => h('li', null, h('span', null, n), h('b', { class: v < 0 ? 'neg' : '' }, (v > 0 ? '+' : '−') + yen(Math.abs(v))))), h('li', null, h('span', null, 'クラブの収支'), h('b', null, ((s) => (s < 0 ? '−' : '+') + yen(Math.abs(s)))(l.reduce((a, x) => a + x[1], 0)))));
-const upList = (ups) => (ups.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, ups.map((u) => h('li', null, h('b', null, `${u.p.name}が成長`), h('span', null, Object.entries(u.got).map(([k, v]) => `${STAT_LABEL[k]}+${v}`).join(' '))))) : '');
-function after(app, out) { const c = app.data.club; if (out.done) { const e = C.endSeason(c); if (e.champ) app.data.rec.title++; for (const id of c.rv.dream) app.data.coins += C.DREAMS.find((x) => x.id === id).coins; audio.play(e.move < 0 || e.champ ? 'win' : 'up'); } app.save(); news(app); app.go('club'); }
+const upList = (ups) => (ups.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, ups.map((u) => h('li', null, h('b', null, `${u.p.name}　`, h('span', { class: u.to > u.from ? 'upn' : 'mu' }, u.to > u.from ? `${u.from} → ${u.to}` : u.to)), h('span', null, u.pick ? '新しい特技を選べる' : Object.entries(u.got).map(([k, v]) => `${STAT_LABEL[k]}+${v}`).join(' '))))) : '');
+function after(app, out) { const c = app.data.club; if (out.done) { const e = C.endSeason(c); if (e.champ) app.data.rec.title++; for (const id of c.rv.dream) app.data.coins += C.DREAMS.find((x) => x.id === id).coins; audio.play(e.move < 0 || e.champ ? 'win' : 'up'); } app.save(); news(app); const go = () => app.go(out.wd.rep && !out.done ? 'report' : 'club'); out.wake && c.squad.some((p) => p.id === out.wake.id) ? app.go('reveal', { id: out.wake.id, kind: 'wake', wake: out.wake, next: go }) : go(); }
+const aimLine = (o) => { const a = o.wd.aim; if (!a || a.to === a.from) return ''; const s = starById(a.id); return h('div', { class: 'aimm in' }, face(W.starPlayer(s), 40), h('span', null, h('small', { class: 'mu' }, a.to >= 100 ? '心は決まった' : '本命の気持ち'), h('b', null, s.name), h('i', { class: 'mtr hot' }, h('u', { style: { width: a.to + '%' } }))), h('strong', null, `+${a.to - a.from}`)); };
 const derbyLine = (c, o) => (o.derby ? h('p', { style: 'font-weight:700;margin-bottom:8px' }, `宿敵${nm(c, c.foe.id)}との通算　${o.derby.w}勝${o.derby.d}分${o.derby.l}敗`) : '');
 function cupTitle(out) { return out.cup.champ ? '全国杯 優勝' : out.cup.win ? `${C.CUP_ROUND[out.cup.rd]}を突破` : `${C.CUP_ROUND[out.cup.rd]}で敗退`; }
 export function startClub(app) {
@@ -144,13 +143,13 @@ export function startClub(app) {
   app.start({ teams: [me, op], level, venue: venueOf(c, f), label: C.fixtureName(f, c), knockout: f.cup, forfeit: () => after(app, C.finishMatch(c, { my: 0, op: 3, level })), onQuit: () => app.go('club'), onDone: (res, play) => {
     const G = (t) => res.goals.filter((g) => g.team === t).map((g) => ({ i: g.own ? -1 : g.p.idx, a: g.assist ? g.assist.idx : -1 }));
     out = C.finishMatch(c, { my: res.score[0], op: res.score[1], pens: res.pens, ratings: res.ratings, level, goals: { me: G(0), op: G(1) } }); const lines = settle(app, res, level); app.save();
-    resultPanel(app, play, { title: out.cup ? cupTitle(out) : titleOf(res), res, lines, extra: [derbyLine(c, out), upList(out.ups), moneyList(out.money)], actions: [btn('btn', '次へ', () => after(app, out), { snd: 'ok' })] });
+    resultPanel(app, play, { title: out.cup ? cupTitle(out) : titleOf(res), res, lines, extra: [derbyLine(c, out), aimLine(out), upList(out.ups), moneyList(out.money)], actions: [btn('btn', '次へ', () => after(app, out), { snd: 'ok' })] });
   } });
 }
 function skip(app) {
   const c = app.data.club, f = C.nextFixture(c), op = teamById(f.op);
   dialog({ title: '結果だけ見る', body: `${op.short}戦を、いまの戦力と体力で決めます。コインはもらえません。`, actions: [{ label: 'やめる', cls: 'sub' }, { label: '結果を見る', snd: 'ok', fn: () => {
     const o = C.simulate(c), [a, b] = o.score; app.save(); audio.play(a > b ? 'win' : 'ok');
-    dialog({ title: o.cup ? cupTitle(o) : titleOf({ diff: a - b }), body: [h('div', { class: 'scl' }, shirt(c.kit, 46), h('strong', { style: 'font-size:34px' }, `${a} − ${b}`), shirt(op.home, 46)), o.pens ? h('p', null, `PK戦　${o.pens[0]} − ${o.pens[1]}`) : '', derbyLine(c, o), upList(o.ups), moneyList(o.money)], actions: [{ label: '次へ', snd: 'ok', fn: () => after(app, o) }] });
+    dialog({ title: o.cup ? cupTitle(o) : titleOf({ diff: a - b }), body: [h('div', { class: 'scl' }, shirt(c.kit, 46), h('strong', { style: 'font-size:34px' }, `${a} − ${b}`), shirt(op.home, 46)), o.pens ? h('p', null, `PK戦　${o.pens[0]} − ${o.pens[1]}`) : '', derbyLine(c, o), aimLine(o), upList(o.ups), moneyList(o.money)], actions: [{ label: '次へ', snd: 'ok', fn: () => after(app, o) }] });
   } }] });
 }

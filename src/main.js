@@ -1,6 +1,6 @@
 // 一蹴 — アプリ本体
 import { load, data, save, saveNow } from './core/save.js';
-import { Renderer, Showcase } from './render/view.js';
+import { Renderer, Showcase, gkKit } from './render/view.js';
 import { audio } from './audio/audio.js';
 import { h, dialog, btn, toast } from './ui/dom.js';
 import { Play } from './ui/play.js';
@@ -8,7 +8,7 @@ import { SCREENS } from './ui/screens.js';
 import { teamById, squadOf } from './data/teams.js';
 import { myTeam, upgrade } from './modes/career.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 class App {
   constructor() { this.data = load(); upgrade(this.data.club); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
   async boot() {
@@ -43,10 +43,10 @@ class App {
   team(id) { if (id === 'me') { const t = myTeam(this.data.club); return { ...t, players: squadOf(t) }; } const t = teamById(id); return { ...t, players: squadOf(t) }; }
   // メニューの背景に選手を立たせる
   stage(team, frame, o = {}) {
-    const p = o.player || team.players.reduce((a, b) => (b.num === 10 ? b : a), team.players[6]), venue = o.venue || 'sunset', key = venue + (o.act || 'juggle') + team.id + JSON.stringify(team.home) + this.data.use.ball + (o.key || '');
+    const p = o.player || team.players.reduce((a, b) => (b.num === 10 ? b : a), team.players[6]), venue = o.venue || 'sunset', key = venue + (o.act || 'juggle') + team.id + JSON.stringify(team.home) + this.data.use.ball + (o.player ? `${p.id}-${p.num}-${p.name}` : '');
     if (this.show && this.key === key) { this.show.frame(frame); return; }
-    const v = { kit: team.home, num: p.num, look: p.look };
-    if (this.show && this.show.o.venue === venue && this.show.act === (o.act || 'juggle') && this.ball === this.data.use.ball) this.show.setPlayer(v); else { this.show?.dispose(); this.show = new Showcase(this.R, { venue, kits: [team.home, team.away], names: [team.short, team.short], ball: this.data.use.ball, act: o.act || 'juggle', player: v }); }
+    const gk = !!o.player && p.pos === 'GK', v = { kit: gk ? gkKit([team.home, team.away], 0) : team.home, num: p.num, look: p.look, gk };
+    if (this.show && this.show.o.venue === venue && this.ball === this.data.use.ball) { this.show.act = o.act || 'juggle'; this.show.setPlayer(v); } else { this.show?.dispose(); this.show = new Showcase(this.R, { venue, kits: [team.home, team.away], names: [team.short, team.short], ball: this.data.use.ball, act: o.act || 'juggle', player: v }); }
     this.ball = this.data.use.ball; this.key = key; this.show.frame(frame);
   }
   endPlay() { if (this.play) { this.play.dead = true; this.play.dispose(); this.play = null; } }

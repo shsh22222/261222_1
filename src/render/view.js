@@ -54,7 +54,7 @@ export class MatchView {
     this.kits = o.kits || pickKits(m.teams[0], m.teams[1]);
     this.st = new Stadium(this.scene, { venue: o.venue, kits: this.kits, names: m.teams.map((t) => t.short), quality: R.tier, seed: 11 });
     this.accent = o.accent || '#ef4123';
-    this.ch = m.players.map((p) => { const k = p.gk ? gkKit(this.kits, p.team) : this.kits[p.team]; const c = new Character({ kit: k, num: p.num, look: p.d.look, gk: p.gk, scale: 1.2, size: R.tier === 'low' ? 256 : 512, boot: p.d.boot || ['#17181c', '#f5f5f0', '#ef4123', '#f2c22b', '#2f8fe0'][(p.num * 7 + p.team) % 5] }); this.scene.add(c.mesh); return c; });
+    this.ch = m.players.map((p) => { const k = p.gk ? gkKit(this.kits, p.team) : this.kits[p.team]; const c = new Character({ kit: k, num: p.num, look: p.d.look, gk: p.gk, scale: 1.2, size: R.tier === 'low' ? 256 : 512, boot: p.d.look.boot || ['#17181c', '#f5f5f0', '#ef4123', '#f2c22b', '#2f8fe0'][(p.num * 7 + p.team) % 5] }); this.scene.add(c.mesh); return c; });
     this.s = m.players.map(S0); this.b = { x: 0, y: 0, z: 0, f: 0, vz: 0 };
     this.trailDef = TRAILS.find((t) => t.id === o.trail) || TRAILS[0];
     this.ball = new BallView(this.scene, BALLS.find((b) => b.id === o.ball) || BALLS[0]); this.trail = new Trail(this.scene, this.trailDef); this.trailOpp = new Trail(this.scene, { c: ['#ffffff', '#c86bff', '#4b1d8f'] });
@@ -224,10 +224,10 @@ export class Showcase {
     this.ball = new BallView(this.scene, BALLS.find((b) => b.id === o.ball) || BALLS[0]); this.p = new Particles(this.scene, 120);
     this.act = o.act || 'juggle'; this.view = { x: 0, dist: 5.2, y: 1.35, h: 1.25, a: 0.12, fov: 40, ox: 0 }; this.setPlayer(o.player); this.rig.cut();
   }
-  setPlayer(p) { if (this.c) { this.scene.remove(this.c.mesh); this.c.dispose(); } this.c = new Character({ kit: p.kit, num: p.num, look: p.look, gk: p.gk, scale: 1.05, size: 512, boot: '#f5f5f0', label: p.label }); this.scene.add(this.c.mesh); this.t = 0; this.snap = 2; }
+  setPlayer(p) { if (this.c) { this.scene.remove(this.c.mesh); this.c.dispose(); } this.c = new Character({ kit: p.kit, num: p.num, look: p.look, gk: p.gk, scale: 1.05, size: 512, boot: p.look.boot || '#f5f5f0', label: p.label }); this.scene.add(this.c.mesh); this.t = 0; this.snap = 2; }
   frame(v) { Object.assign(this.view, v); this.rig.cut(); }
   update(dt) {
-    this.t += dt; this.time += dt; const v = this.view, H = -0.0, s = { x: 0, y: 0, z: 0, h: v.a + 0.1, spd: 0, ph: 0, st: this.act, t: this.t, lean: 0, v: 0, w: 0, snap: this.snap-- > 0 };
+    this.t += dt; this.time += dt; const v = this.view, H = -0.0, s = { x: 0, y: 0, z: 0, h: v.a + 0.1, spd: 0, ph: 0, st: this.act, t: this.t, lean: 0, v: this.act === 'cele' ? 11 : 0, w: 0, ready: false, snap: this.snap-- > 0 };
     this.c.apply(s, dt);
     if (this.act === 'juggle') { const n = Math.floor(this.t / 0.62), u = (this.t / 0.62) % 1, sd = n % 2 === 0 ? -1 : 1, nx = lerp(sd * 0.13, -sd * 0.13, u), y = 0.62 + 4 * 0.55 * u * (1 - u), z = 0.44, h = s.h; this.ball.set(Math.cos(h) * nx + Math.sin(h) * z, y - 0.05, -Math.sin(h) * nx + Math.cos(h) * z, dt); } else this.ball.set(0.62, 0.19, 0.42, dt);
     const a = v.a + Math.sin(this.time * 0.25) * 0.07, d = v.dist; const cx = Math.sin(a) * d, cz = Math.cos(a) * d, rx = Math.cos(a), rz = -Math.sin(a);

@@ -9,9 +9,9 @@ const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez
 // 遠くから打たれたか 0..1。遠い球は見る時間があるので、やさしい相手のキーパーでも落ち着いて止める
 const far = (m) => (m.time - m.shotAt < 2.5 ? clamp01(((m.shotD || 0) - 15.5) / 8) : 0);
 // 難易度を含めた、このキーパーの腕前 0..1
-const skill = (m, g) => clamp01((g.st.gk + lerp(g.team === m.user ? m.mine : m.lv(g.team).keeper, Math.max(6, m.lv(g.team).keeper), far(m)) + m.fx[g.team].gk) / 100);
+const skill = (m, g) => clamp01((g.st.gk + lerp(g.team === m.user ? m.mine : m.lv(g.team).keeper, Math.max(6, m.lv(g.team).keeper), far(m)) + m.fx[g.team].gk + g.k.gk) / 100);
 // 自分のチームは、決定力の高い選手のシュートほど、相手キーパーに読まれにくい（決定力72を基準にする）
-const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.sht - 72) * 0.008, -0.05, 0.16) : 0);
+const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.sht - 72) * 0.008, -0.05, 0.16) + m.shotBy.k.edge : 0);
 // 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）
 export function keeperReact(m, g) {
   const gs = clamp01(skill(m, g) - edge(m, g)), see = lerp(0.3, 0.17, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);

@@ -30,7 +30,7 @@ export function joinRelay(m, S) {
     for (const q of foes) { const r = hyp(q.x - x, q.z - z) || 0.1; if (r < 1.6) { q.x = x + ((q.x - x) / r) * 1.6; q.z = z + ((q.z - z) / r) * 1.6; } }
   }
   Object.assign(g, { x: stand(S.bx), z: gl + 0.7, vx: 0, vz: 0, dx: 0, dz: 0, state: 'run', t: 0, h: 0, face: 0 });
-  const e = 0.73 - clamp01((g.st.gk + m.lv(1).keeper + m.fx[1].gk) / 100); S.ease = e * (e > 0 ? 9 : 4.5) + m.fx[0].line; // キーパーの力と、チームの持ち味
+  const e = 0.73 - clamp01((g.st.gk + m.lv(1).keeper + m.fx[1].gk + g.k.gk) / 100); S.ease = e * (e > 0 ? 9 : 4.5) + m.fx[0].line + S.shooter.k.line; // キーパーの力と、チームの持ち味
 }
 
 // 地面をはうパスの軌道。k は横のふくらみ(m)

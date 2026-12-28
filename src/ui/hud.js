@@ -1,4 +1,5 @@
 // 試合中の表示
+import { starById } from '../data/stars.js';
 import { h, clear, icon, shirt, btn } from './dom.js';
 import { F } from '../sim/match.js';
 import { mainColor, luma } from '../data/teams.js';
@@ -35,7 +36,7 @@ export class Hud {
     const mine = g.team === m.user || m.user < 0, how = g.own ? 'オウンゴール' : g.way ? '一筆書きゴール' : { zone: '一蹴シュート', head: 'ヘディング', fk: '直接フリーキック', pk: 'PK' }[g.kind] || (g.D > 20 ? `${Math.round(g.D)}m弾` : ''), near = !mine && g.late != null && g.late < 1 ? `あと${Math.max(0.1, g.late).toFixed(1)}mで届いた` : ''; clear(this.big); this.big.className = 'big on goal ' + (mine ? 'mine' : 'their'); this.big.style.setProperty('--c', this.col[g.team]); this.big.style.setProperty('--cf', this.fg[g.team]);
     this.big.append(h('div', { class: 'gw' }, h('strong', null, mine ? 'ゴール' : '失点')), h('div', { class: 'gn' }, h('span', { class: 'gnum' }, g.p.num), h('span', null, h('b', null, g.p.name), h('small', null, [`${g.min}分`, how, near || (g.assist ? `アシスト ${g.assist.name}` : '')].filter(Boolean).join('　')))));
   }
-  cutin(p, mine, label = '一蹴') { clear(this.big); this.big.className = 'big on cut ' + (mine ? 'mine' : 'their'); this.big.style.setProperty('--c', this.col[p.team]); this.big.style.setProperty('--cf', this.fg[p.team]); this.big.append(h('div', { class: 'cb' }, h('strong', null, label), h('span', null, `${p.num}　${p.name}`))); }
+  cutin(p, mine, label = '一蹴') { clear(this.big); this.big.className = 'big on cut ' + (mine ? 'mine' : 'their'); this.big.style.setProperty('--c', this.col[p.team]); this.big.style.setProperty('--cf', this.fg[p.team]); this.big.append(h('div', { class: 'cb' }, h('strong', null, label), p.d?.star ? h('em', null, starById(p.d.star).nick) : '', h('span', null, `${p.num}　${p.name}`))); }
   clearBig() { this.big.className = 'big'; clear(this.big); }
   coach(t, sub, prog) { clear(this.coachEl); this.coachEl.classList.toggle('on', !!t); if (t) this.coachEl.append(h('b', null, t), h('p', null, sub || ''), prog != null ? h('em', null, h('i', { style: { width: prog * 100 + '%' } })) : ''); }
   pens(p, turn) { this.so.classList.toggle('on', !!p); if (!p) return; clear(this.so); for (const t of [0, 1]) this.so.append(h('div', { class: turn === t ? 'now' : '' }, h('span', { style: { background: this.col[t], color: this.fg[t] } }, this.p.m.teams[t].short), Array.from({ length: Math.max(5, p[t].length, p[1 - t].length) }, (_, i) => h('i', { class: p[t][i] == null ? '' : p[t][i] ? 'ok' : 'ng' })))); }
