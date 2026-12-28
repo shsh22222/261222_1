@@ -1,22 +1,26 @@
-// クラブ経営: 4部から日本一をめざす。リーグ7試合と全国杯、移籍、育成、契約、施設
+// クラブ経営: 4部から日本一、そして世界一をめざす。リーグ7試合と全国杯、移籍、育成、契約、施設。海外は far.js
 import { RNG, clamp, hashStr } from '../core/math.js';
 import { LV_RATE } from './records.js';
 import { LEARN_AT, ROLES, apt, aptUp, detail } from '../data/roles.js';
 import { TRAITS, canLearn, condUp } from '../data/traits.js';
 import { STARS, starById } from '../data/stars.js';
 import { album, canAim, newWorld, ready, rivalStar, tickWorld, tripCost } from './world.js';
+import { LEAGUES, edgeOf, farIds, farSquad, farStr, inFinals, isFar, isFarClub, meet, moveOn, newFinals, otherChamp, stages, takeFar } from './far.js';
 import { CLUBS, FORMATIONS, makePlayer, overall, randomName, squadOf, STAT_KEYS, teamById } from '../data/teams.js';
 
-export const DIV_NAME = { 1: '1部', 2: '2部', 3: '3部', 4: '4部' };
-export const PRIZE = { 1: [6000, 3600, 2600, 2000, 1600, 1200, 800, 600], 2: [3600, 2600, 1700, 1300, 1000, 800, 600, 400], 3: [2200, 1600, 1100, 850, 650, 500, 400, 300], 4: [1400, 1000, 700, 550, 450, 350, 300, 200] };
+export const DIV_NAME = { 1: '1部', 2: '2部', 3: '3部', 4: '4部', 0: '黒潮リーグ', '-1': '太陽リーグ', '-2': '王冠リーグ' }; // 0から下は海外
+export const PRIZE = { 1: [6000, 3600, 2600, 2000, 1600, 1200, 800, 600], 2: [3600, 2600, 1700, 1300, 1000, 800, 600, 400], 3: [2200, 1600, 1100, 850, 650, 500, 400, 300], 4: [1400, 1000, 700, 550, 450, 350, 300, 200], 0: [7000, 4800, 3700, 2900, 2300, 1800, 1500, 1200], '-1': [8500, 6000, 4500, 3500, 2800, 2200, 1800, 1400], '-2': [11000, 7500, 5600, 4300, 3400, 2700, 2200, 1700] };
 export const LV_PRIZE = [1, 1, 1.2, 1.4, 1.7, 2, 2.5]; // 相手の強さごとの、リーグ賞金の倍率
 export const SQUAD_MAX = 18;
 export const DAYS = 7;
 export const CUP_ROUND = ['1回戦', '準々決勝', '準決勝', '決勝'];
 export const CUP_AT = [1, 3, 5, 7]; // 全国杯の各回を、リーグを何節終えたところで行うか
 const CUP_PAY = [0, 200, 500, 1100, 3000]; // 勝ち抜いた回数ごとの賞金
+// 勝ち抜きの大会。j=全国杯 w=世界一決定戦（リーグがすべて終わったあとに続けて行う）
+export const CUPS = { j: { name: '全国杯', rd: CUP_ROUND, at: CUP_AT, pay: CUP_PAY }, w: { name: '世界一決定戦', rd: CUP_ROUND.slice(1), at: [DAYS, DAYS, DAYS], pay: [0, 1500, 3000, 6000] } };
+export const cupOf = (c) => CUPS[c.nc?.k || 'j'];
 const BASE = { 1: 84, 2: 69.5, 3: 59.5, 4: 48.4 }; // 各部の平均的な強さ
-export const GATE = { 1: 820, 2: 520, 3: 330, 4: 210 }, GRANT = { 1: 2000, 2: 1100, 3: 600, 4: 300 };
+export const GATE = { 1: 820, 2: 520, 3: 330, 4: 210, 0: 950, '-1': 1100, '-2': 1250 }, GRANT = { 1: 2000, 2: 1100, 3: 600, 4: 300, 0: 2200, '-1': 2400, '-2': 2700 };
 export const FOCUS = { all: '全体', atk: '攻撃', def: '守備', run: '走力' };
 export const FAC = {
   st: { name: 'スタジアム', note: '入場料が増える', cost: [0, 700, 1700, 3400, 6500] },
@@ -28,7 +32,7 @@ const r10 = (v) => Math.round(v / 10) * 10;
 
 // ---- 選手 ----
 function potOf(r, p) { const o = overall(p), a = p.age; return Math.min(96, o + (a <= 18 ? r.int(9, 24) : a <= 21 ? r.int(5, 17) : a <= 24 ? r.int(3, 11) : a <= 28 ? r.int(0, 5) : 0)); }
-function dress(r, p) { // 経営に使う項目を足す
+export function dress(r, p) { // 経営に使う項目を足す
   p.age ??= r.int(18, 32); p.pot ??= potOf(r, p); if (!p.star) p.look.h = Math.round(p.look.h * 1000) / 1000; return gift(p);
 }
 // 位置がなかったころに迎えた名手には、名鑑どおりの位置や利き足を付ける
@@ -60,7 +64,7 @@ export function createClub({ name, short, kit, away, seed }) {
 const place = (c) => slotsOf(c).forEach((role, i) => { const p = byId(c, c.order[i]); if (p && !p.ro) { detail(known(p), role); if (apt(p, role) < 3 && role !== 'GK' && p.pos !== 'GK') p.r2.push(role); } });
 // 前の版のセーブに、足りない項目を足す。途中のシーズンはそのまま続けられる
 // あとから増えた項目。どの版のセーブでも、足りなければ初期値を入れる
-function fill(c) { c.heat ??= 0; c.foe ??= null; c.ev ??= null; c.vow ??= null; c.hall ??= []; c.dream ??= {}; c.crown ??= {}; c.lvs ??= []; c.hw ??= 0; c.sold ??= []; place(c); for (const p of c.squad) mine(null, p); for (const id in c.w.sq) c.w.sq[id].forEach((p, i) => gift(detail(known(p), roleIn(id, i)))); c.scout?.forEach((p) => p && gift(p)); c.rv?.youth?.forEach(gift); if (!c.wd) newWorld(c); c.wd.rep?.list.forEach((x) => x.p && detail(x.p)); return c; }
+function fill(c) { c.heat ??= 0; c.foe ??= null; c.ev ??= null; c.vow ??= null; c.hall ??= []; c.dream ??= {}; c.crown ??= {}; c.lvs ??= []; c.hw ??= 0; c.sold ??= []; c.far ??= { open: c.dream.first || c.honor.some((h) => h.t === '日本一') || Object.keys(c.crown).length ? 1 : 0, n: 0 }; place(c); for (const p of c.squad) mine(null, p); for (const id in c.w.sq) c.w.sq[id].forEach((p, i) => gift(detail(known(p), roleIn(id, i)))); c.scout?.forEach((p) => p && gift(p)); c.rv?.youth?.forEach(gift); if (!c.wd) newWorld(c); c.wd.rep?.list.forEach((x) => x.p && detail(x.p)); return c; }
 export function upgrade(c) {
   if (!c) return c; if (c.v >= 2) return fill(c);
   const r = new RNG(hashStr('up' + c.seed));
@@ -73,13 +77,14 @@ export function upgrade(c) {
   fill(c); if (c.teams) { setGoal(c); c.scout?.forEach((p) => p && dress(r, p)); }
   return c;
 }
-const inDiv = (c, d) => Object.keys(c.w.div).filter((id) => c.w.div[id] === d);
+const inDiv = (c, d) => isFar(d) ? farIds(d) : Object.keys(c.w.div).filter((id) => c.w.div[id] === d);
 export const say = (c, t, big) => { c.news.unshift({ s: c.season, d: c.day, t, big: big ? 1 : 0 }); if (c.news.length > 24) c.news.length = 24; };
 
 // ---- チーム ----
 const byId = (c, id) => c.squad.find((p) => p.id === id);
 export const myTeam = (c) => ({ id: 'me', name: c.name, short: c.short, home: c.kit, away: c.away, form: c.form, style: c.style || 'all', str: Math.round(power(c)), div: c.div, region: 'jp', apt: 1, squad: c.order.map((id) => byId(c, id)) });
-export const rival = (c, id) => { const t = teamById(id), sq = c.w?.sq[id]; return sq ? { ...t, str: Math.round(mean(sq)), div: c.w.div[id], squad: sq, players: sq } : t; };
+export const rival = (c, id) => { const t = teamById(id), sq = c.w && squadIn(c, id); return sq ? { ...t, str: Math.round(mean(sq)), div: divOf(c, id), squad: sq, players: sq } : t; };
+export const divOf = (c, id) => (id === 'me' ? c.div : c.w.div[id] ?? teamById(id).div);
 export function strength(c) { const l = c.order.map((id) => byId(c, id)).filter(Boolean); return l.length ? Math.round(mean(l)) : 0; }
 // 調子と位置の慣れを入れた、実際の力。画面の「戦力」は、これを丸めて見せる（目標や名手の条件など、判定は strength で行う）
 export const power = (c) => { const l = slotsOf(c).map((role, i) => [byId(c, c.order[i]), role]).filter((x) => x[0]); return l.reduce((a, [p, role]) => a + overall(p) + condUp(p) + aptUp(p, role), 0) / (l.length || 1); };
@@ -118,7 +123,8 @@ export function swap(c, i, id) { const j = c.order.indexOf(id); if (j >= 0) [c.o
 // 次の試合の調子。前の調子を半分引きつぎ、点や助けで上がる。続けて出ても下がらない
 function nextCond(r, p, v) { p.cond = clamp(Math.round(p.cond * 0.5 + r.gauss() * 0.8 + 0.15 + v), p.tr.includes('iron') ? 0 : -1, 2) || 0; }
 // ---- 1年の始まり ----
-export function newSeason(c, r = new RNG(c.seed + c.season * 77)) {
+// again: 開幕前に舞台を選び直したとき。移籍や名手の動きは、もう一度は起こさない
+export function newSeason(c, r = new RNG(c.seed + c.season * 77), again = false) {
   const others = inDiv(c, c.div); c.lvs = []; c.hw = 0; c.vow = null; c.sold = [];
   if (!c.foe) { const s = strength(c), id = others.slice().sort((a, b) => Math.abs(teamStr(c, a) - s - 1) - Math.abs(teamStr(c, b) - s - 1))[0]; c.foe = { id, w: 0, d: 0, l: 0 }; }
   c.day = 0; c.teams = ['me', ...others]; c.table = Object.fromEntries(c.teams.map((t) => [t, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }])); c.results = []; c.sc = {}; c.nego = {}; c.bid = null; c.rv = null;
@@ -126,18 +132,23 @@ export function newSeason(c, r = new RNG(c.seed + c.season * 77)) {
   // 総当たり（円卓方式）
   const ids = r.shuffle(c.teams), n = ids.length, days = [];
   for (let d = 0; d < n - 1; d++) { const g = []; for (let i = 0; i < n / 2; i++) { const a = ids[i], b = ids[n - 1 - i]; g.push((d + i) % 2 ? [b, a] : [a, b]); } days.push(g); ids.splice(1, 0, ids.pop()); }
-  c.days = days; newCup(c, r); setGoal(c); scouting(c);
-  const g = r10(GRANT[c.div] * (0.5 + c.trust / 100)); if (c.money < 0) { c.money = 0; c.trust = clamp(c.trust - 20, 0, 100); say(c, 'フロントが赤字を穴埋めした。信頼が20下がった', 1); } c.money += g; say(c, `${c.season}年目が開幕。フロントから強化費${g.toLocaleString('ja-JP')}万円`, 1);
+  c.days = days; if (isFar(c.div)) { c.nc = null; c.far.go ??= c.season; } else newCup(c, r); setGoal(c); scouting(c);
+  const g = grant(c); if (c.money < 0) { c.money = 0; c.trust = clamp(c.trust - 20, 0, 100); say(c, 'フロントが赤字を穴埋めした。信頼が20下がった', 1); } c.money += g; say(c, `${c.season}年目が開幕。フロントから強化費${g.toLocaleString('ja-JP')}万円`, 1);
+  if (again) { makeBid(c, r); return c; }
   const rs = rivalStar(c, new RNG(hashStr(`rs${c.seed}-${c.season}`))); if (rs) say(c, `${nameOf(c, rs.id)}が${rs.s.c}の「${rs.s.nick}」${rs.s.name}を獲得した`, 1);
   aiMarket(c, r); makeBid(c, r);
   return c;
 }
+const grant = (c) => r10(GRANT[c.div] * (0.5 + c.trust / 100));
+// 開幕前なら、戦う舞台を選び直せる
+export const canTravel = (c) => !c.rv && c.day === 0 && !c.results.length && stages(c).length > 0;
+export function travel(c, d) { if (!canTravel(c) || d === c.div || !stages(c).includes(d)) return false; c.money -= grant(c); c.news = c.news.filter((x) => !(x.s === c.season && x.t.includes('が開幕。'))); c.div = d; newSeason(c, undefined, true); return true; }
 function setGoal(c) {
-  const s = strength(c), exp = c.teams.filter((t) => t !== 'me' && teamStr(c, t) > s).length + 1, rank = clamp(exp - 1, c.div === 1 ? 1 : 2, 4), cup = { 4: 1, 3: 1, 2: 2, 1: 3 }[c.div];
-  c.goal = { rank, pay: r10(PRIZE[c.div][3] * 0.6), cup: c.nc ? cup : 0, cupPay: r10(PRIZE[c.div][3] * 0.4) };
+  const s = strength(c), exp = c.teams.filter((t) => t !== 'me' && teamStr(c, t) > s).length + 1, rank = clamp(exp - 1, c.div <= 1 ? 1 : 2, isFar(c.div) ? 5 : 4), cup = { 4: 1, 3: 1, 2: 2, 1: 3 }[c.div];
+  c.goal = { rank, pay: r10(PRIZE[c.div][3] * 0.6), cup: c.nc && cup ? cup : 0, cupPay: r10(PRIZE[c.div][3] * 0.4) };
 }
 // 開幕前だけ、目標を一段高くできる。賞金は2倍、信頼の上下も大きくなる
-export const canBold = (c) => c.day === 0 && !c.results.length && !c.goal.bold && !!c.goal.cup;
+export const canBold = (c) => c.day === 0 && !c.results.length && !c.goal.bold && (c.goal.rank > 1 || !!c.goal.cup);
 export function boldGoal(c) { if (!canBold(c)) return false; const g = c.goal; if (g.rank > 1) g.rank = Math.max(1, g.rank - 2); else g.cup = 4; g.pay *= 2; g.cupPay *= 2; g.bold = 1; return true; }
 export const goalText = (c) => [[c.goal.rank === 1 ? 'リーグ優勝' : `リーグ${c.goal.rank}位以内`, c.goal.pay], ...(c.goal.cup ? [[c.goal.cup === 4 ? '全国杯で優勝' : `全国杯で${CUP_ROUND[c.goal.cup]}に進む`, c.goal.cupPay]] : [])];
 
@@ -161,17 +172,17 @@ function cupStep(c, r, my, op, pens) {
 export const cupWins = (c) => (c.nc ? (c.nc.champ ? 4 : c.nc.round) : 0);
 export const nextFixture = (c) => {
   if (c.rv) return null;
-  if (cupOn(c) && CUP_AT[c.nc.round] <= c.day) { const l = c.nc.rounds[c.nc.round], i = l.indexOf('me'); return { cup: true, rd: c.nc.round, home: i % 2 === 0, op: l[i ^ 1] }; }
+  if (cupOn(c) && cupOf(c).at[c.nc.round] <= c.day) { const l = c.nc.rounds[c.nc.round], i = l.indexOf('me'); return { cup: true, rd: c.nc.round, home: i % 2 === 0, op: l[i ^ 1] }; }
   const f = c.days[c.day]?.find((g) => g.includes('me')); return f ? { home: f[0] === 'me', op: f[0] === 'me' ? f[1] : f[0] } : null;
 };
-export const fixtureName = (f, c) => (f.cup ? `全国杯 ${CUP_ROUND[f.rd]}` : `第${c.day + 1}節`);
-export const teamStr = (c, id) => (id === 'me' ? strength(c) : c.w?.sq[id] ? Math.round(mean(c.w.sq[id])) : teamById(id).str);
+export const fixtureName = (f, c, bare) => (f.cup ? `${cupOf(c).name} ${cupOf(c).rd[f.rd]}` : `${isFar(c.div) && !bare ? DIV_NAME[c.div] + ' ' : ''}第${c.day + 1}節`);
+export const teamStr = (c, id) => (id === 'me' ? strength(c) : c.w?.sq[id] ? Math.round(mean(c.w.sq[id])) : c.far && isFarClub(id) ? farStr(c, id) : teamById(id).str);
 export function simScore(r, a, b) { const p = (l) => { let k = 0, x = Math.exp(-l), s = x, u = r.next(); while (u > s && k < 9) { k++; x *= l / k; s += x; } return k; }; const d = (a - b) / 14; return [p(clamp(1.45 * Math.exp(d * 0.55), 0.2, 5)), p(clamp(1.25 * Math.exp(-d * 0.55), 0.2, 5))]; }
 function book(c, a, b, x, y) { const A = c.table[a], B = c.table[b]; A.gf += x; A.ga += y; B.gf += y; B.ga += x; if (x > y) { A.w++; B.l++; A.p += 3; } else if (x < y) { B.w++; A.l++; B.p += 3; } else { A.d++; B.d++; A.p++; B.p++; } }
 export const standings = (c) => c.teams.slice().sort((a, b) => { const A = c.table[a], B = c.table[b]; return B.p - A.p || B.gf - B.ga - (A.gf - A.ga) || B.gf - A.gf || (a < b ? -1 : 1); });
 
 // ---- 得点王争い ----
-const squadIn = (c, id) => (id === 'me' ? c.order.map((q) => byId(c, q)) : c.w.sq[id]);
+const squadIn = (c, id) => (id === 'me' ? c.order.map((q) => byId(c, q)) : c.w.sq[id] || (isFarClub(id) ? farSquad(c, id) : null));
 function tally(c, t, p, k) { if (!p) return; const o = (c.sc[p.id] ||= { n: p.name, t, g: 0, a: 0 }); o.t = t; o[k]++; }
 const picker = (r, l, no) => { const w = l.map((p) => (p === no ? 0 : ({ GK: 0.02, DF: 0.8, MF: 2.4, FW: 5 }[p.pos] || 1) * p.st.sht)), s = w.reduce((a, b) => a + b, 0); let u = r.next() * s; for (let i = 0; i < l.length; i++) if ((u -= w[i]) < 0) return i; return l.length - 1; };
 function invent(r, l, n) { return Array.from({ length: n }, () => { const i = picker(r, l), a = r.chance(0.6) ? picker(r, l, l[i]) : -1; return { i, a: a === i ? -1 : a }; }); }
@@ -182,7 +193,7 @@ export const scorers = (c) => Object.entries(c.sc).map(([id, o]) => ({ id, ...o 
 // level: 自分の手で戦ったときの相手の強さ（0〜6）。結果だけ見たときは渡さない
 export function finishMatch(c, { my, op, pens, ratings, goals, level }) {
   const f = nextFixture(c), r = new RNG(c.seed + c.season * 1000 + c.day * 31 + (f.cup ? 500 + f.rd : 0)), money = [], pay = (n, v) => { v = Math.round(v); if (v) { money.push([n, v]); c.money += v; } };
-  const side = squadIn(c, 'me'), foe = squadIn(c, f.op); goals ||= { me: invent(r, side, my), op: invent(r, foe, op) }; let out = null;
+  const side = squadIn(c, 'me'), foe = squadIn(c, f.op); goals ||= { me: invent(r, side, my), op: invent(r, foe, op) }; let out = null, fin = 0;
   for (const g of goals.me) { const p = side[g.i], a = side[g.a]; if (p) { p.s.g++; p.tot.g++; } if (a) { a.s.a++; a.tot.a++; } if (!f.cup) { tally(c, 'me', p, 'g'); tally(c, 'me', a, 'a'); } }
   if (!f.cup) for (const g of goals.op) { tally(c, f.op, foe[g.i], 'g'); tally(c, f.op, foe[g.a], 'a'); }
   side.forEach((p, i) => { if (p) { p.s.ap++; p.tot.ap++; p.s.r += ratings?.[i] ?? 6; } });
@@ -191,22 +202,24 @@ export function finishMatch(c, { my, op, pens, ratings, goals, level }) {
   if (hand && !f.cup) { c.lvs.push(level); if (win) c.hw++; }
   if (foeG) { const F = c.foe, bet = c.foe.bet ? 2 : 1; F[win ? 'w' : my === op && !f.cup ? 'd' : 'l']++; delete F.bet; pay('宿敵戦の盛り上がり', gate * 0.5 * bet); c.trust = clamp(c.trust + (win ? 3 : my === op && !f.cup ? 0 : -3) * bet, 0, 100); derby = { win, w: F.w, d: F.d, l: F.l }; say(c, `宿敵${nameOf(c, F.id)}に${win ? '勝った' : my === op && !f.cup ? '引き分けた' : '敗れた'}。通算${F.w}勝${F.d}分${F.l}敗`, 1); }
   if (f.cup) {
-    const l = cupStep(c, r, my, op, pens); pay('入場料', gate * 0.6);
-    if (!l.includes('me')) { c.nc.out = true; let q = l; while (q.length > 1) q = cupStep(c, r); say(c, `全国杯は${CUP_ROUND[f.rd]}で敗退。優勝は${nameOf(c, q[0])}`); } else { pay('全国杯の賞金', CUP_PAY[f.rd + 1]); if (l.length === 1) { c.nc.champ = true; c.honor.push({ s: c.season, t: '全国杯 優勝' }); say(c, '全国杯で優勝した', 1); } else { c.nc.round++; say(c, `全国杯の${CUP_ROUND[c.nc.round]}に進んだ`, 1); } }
+    const K = cupOf(c), big = c.nc.k === 'w'; const l = cupStep(c, r, my, op, pens); pay('入場料', gate * 0.6);
+    if (!l.includes('me')) { c.nc.out = true; let q = l; while (q.length > 1) q = cupStep(c, r); say(c, `${K.name}は${K.rd[f.rd]}で敗退。優勝は${nameOf(c, q[0])}`); } else { pay(`${K.name}の賞金`, K.pay[f.rd + 1]); if (l.length === 1) { c.nc.champ = true; c.honor.push({ s: c.season, t: big ? '世界一' : '全国杯 優勝' }); if (big) { c.far.n++; c.far.first ??= c.season; } say(c, big ? `${c.short}が世界一になった` : '全国杯で優勝した', 1); } else { c.nc.round++; say(c, `${K.name}の${K.rd[c.nc.round]}に進んだ`, 1); } }
   } else {
     out = [];
     for (const [a, b] of c.days[c.day]) {
       let s; if (a === 'me') s = [my, op]; else if (b === 'me') s = [op, my]; else { s = simScore(r, teamStr(c, a), teamStr(c, b)); [a, b].forEach((t, k) => { const l = squadIn(c, t); for (const g of invent(r, l, s[k])) { tally(c, t, l[g.i], 'g'); tally(c, t, l[g.a], 'a'); } }); }
       book(c, a, b, s[0], s[1]); out.push([a, b, ...s]);
     }
-    c.results.push(out); c.day++; pay('入場料', gate); if (win) pay('勝利ボーナス', GATE[c.div] * 0.25 * (hand ? LV_RATE[level] : 1)); pay('選手の年俸', -wages(c) / DAYS); pay('王者の手当', -wages(c) * 0.06 * c.heat / DAYS);
+    c.results.push(out); c.day++; pay('入場料', gate); if (win) pay('勝利ボーナス', GATE[c.div] * 0.25 * (hand ? LV_RATE[level] : 1)); pay('選手の年俸', -wages(c) / DAYS); if (isFar(c.div)) pay('海外の遠征費', -GATE[c.div] * 0.3); pay('王者の手当', -wages(c) * 0.06 * c.heat / DAYS);
     c.trust = clamp(c.trust + (win ? 1.5 : my === op ? 0 : -1), 0, 100);
+    if (c.day === DAYS && inFinals(c)) { c.nc = newFinals(c); fin = standings(c).indexOf('me') + 1; say(c, `${DIV_NAME[c.div]}${standings(c).indexOf('me') + 1}位。世界一決定戦に出る`, 1); }
   }
+  if (isFarClub(f.op)) meet(c, f.op);
   if (c.vow && !f.cup) { const p = byId(c, c.vow); c.vow = null; if (p) { if (side.includes(p)) { p.xp += 40; c.trust = clamp(c.trust + 2, 0, 100); say(c, `${p.name}との約束を守った`); } else { p.con = Math.min(p.con, 1); c.trust = clamp(c.trust - 4, 0, 100); say(c, `${p.name}との約束を破った。今年で契約が切れる`, 1); } } }
   const roles = settleIn(c, side, ratings), { ups, wake } = growth(c, r, ratings, goals.me), wd = tickWorld(c, { win, draw: my === op, cup: f.cup });
   const cr = new RNG(hashStr(`cond${c.seed}-${c.season}-${c.day}-${f.cup ? f.rd : 'l'}`)); for (const p of c.squad) { const i = side.indexOf(p), n = i < 0 ? 0 : goals.me.filter((g) => g.i === i || g.a === i).length; nextCond(cr, p, (win ? 0.1 : my === op ? 0 : -0.1) + Math.min(2, n) * 0.4 + (i >= 0 && ratings?.[i] >= 7.5 ? 0.3 : 0)); }
   if (!f.cup) { c.nego = {}; scouting(c); c.bid = null; if (c.day === 3) aiMarket(c, r); makeBid(c, r); c.ev = c.day < DAYS && !c.bid ? makeEvent(c, new RNG(hashStr(`ev${c.seed}-${c.season}-${c.day}`))) : null; }
-  return { results: out, ups, wake, wd, roles, money, cup: f.cup ? { win, rd: f.rd, champ: c.nc.champ } : null, derby, done: c.day >= DAYS && !cupOn(c) };
+  return { results: out, ups, wake, wd, roles, money, cup: f.cup ? { win, rd: f.rd, champ: c.nc.champ, k: c.nc.k || 'j' } : null, fin, derby, done: c.day >= DAYS && !cupOn(c) };
 }
 // ---- クラブの出来事 ----
 // t=本文 / a,b=[ボタン, 結果の一言, 効き目]。n は選手名、G は入場料の目安（部ごとに変わる）
@@ -235,11 +248,13 @@ export const DREAMS = [
   ['goal50', '1人の選手が通算50ゴール', (c) => c.squad.some((p) => p.tot.g >= 50), 400], ['two', '日本一と全国杯の二冠', (c) => has(c, '日本一') && has(c, '全国杯 優勝'), 600], ['home', '下部組織の出身5人で日本一', (c) => has(c, '日本一') && c.order.filter((id) => byId(c, id)?.home).length >= 5, 1000],
   ['run3', '日本一を3連覇', (c) => run(c, 3, '日本一'), 1000], ['all', '7戦全勝で日本一', (c) => has(c, '日本一') && c.table.me.w === 7, 800], ['lv4', '「超一流」以上の相手だけで日本一', (c) => (c.crown[3] || c.crown[4] || c.crown[5] || c.crown[6]) > 0, 1000], ['lv7', '「神」の相手だけで日本一', (c) => c.crown[6] > 0, 5000],
   ['star1', '世界の名手を迎える', (c) => album(c) >= 1, 300], ['wake', '選手が覚醒する', (c) => c.squad.some((p) => p.woke), 300], ['star5', '世界の名手を5人迎える', (c) => album(c) >= 5, 800], ['home85', '下部組織から総合85の選手を育てる', (c) => c.squad.some((p) => p.home && overall(p) >= 85), 1000], ['star15', '世界の名手を15人迎える', (c) => album(c) >= 15, 3000], ['star40', '世界の名手40人をすべて迎える', (c) => album(c) >= 40, 10000],
+  ['far', '海外リーグに挑戦する', (c) => c.far.go > 0, 500], ['far0', '黒潮リーグで優勝する', (c) => has(c, '黒潮リーグ 優勝'), 800], ['far1', '太陽リーグで優勝する', (c) => has(c, '太陽リーグ 優勝'), 1200], ['far2', '王冠リーグで優勝する', (c) => has(c, '王冠リーグ 優勝'), 2000],
+  ['world', '世界一になる', (c) => has(c, '世界一'), 3000], ['wtwo', '王冠リーグと世界一の二冠', (c) => has(c, '王冠リーグ 優勝') && has(c, '世界一'), 4000], ['whome', '下部組織の出身3人で世界一', (c) => has(c, '世界一') && c.order.filter((id) => byId(c, id)?.home).length >= 3, 4000], ['wrun3', '世界一を3連覇', (c) => run(c, 3, '世界一'), 6000],
 ].map(([id, name, ok, coins]) => ({ id, name, ok, coins }));
 
 // 試合をせずに、戦力から結果を出す
 export function simulate(c) {
-  const f = nextFixture(c), r = new RNG(hashStr(`sim${c.seed}-${c.season}-${c.day}-${f.cup ? f.rd : 'l'}-${c.order.join()}`)); const s = simScore(r, power(c) + (f.home ? 1.5 : -1.5), teamStr(c, f.op));
+  const f = nextFixture(c), r = new RNG(hashStr(`sim${c.seed}-${c.season}-${c.day}-${f.cup ? f.rd : 'l'}-${c.order.join()}`)); const s = simScore(r, power(c) + (f.cup && isFar(c.div) ? 0 : f.home ? 1.5 : -1.5), teamStr(c, f.op) + edgeOf(c, f) * 6);
   let pens = null; if (f.cup && s[0] === s[1]) pens = r.chance(0.5) ? [r.int(4, 5), 3] : [3, r.int(4, 5)];
   const ratings = c.order.map(() => clamp(6 + (s[0] - s[1]) * 0.25 + r.gauss() * 0.5, 4.5, 8.5));
   return { ...finishMatch(c, { my: s[0], op: s[1], pens, ratings }), score: s, pens, fx: f };
@@ -272,14 +287,14 @@ function growth(c, r, ratings, goals) {
 // ---- 1年の終わり ----
 const nameOf = (c, id) => (id === 'me' ? c.short : teamById(id).short);
 export function endSeason(c) {
-  const r = new RNG(c.seed + c.season * 131), st = standings(c), rank = st.indexOf('me') + 1, from = c.div, prize = PRIZE[from][rank - 1], champ = from === 1 && rank === 1, wins = cupWins(c);
+  const r = new RNG(c.seed + c.season * 131), st = standings(c), rank = st.indexOf('me') + 1, from = c.div, prize = PRIZE[from][rank - 1], champ = from === 1 && rank === 1, abroad = isFar(from), final = c.nc?.k === 'w', world = final && c.nc.champ, wins = final ? 0 : cupWins(c), top1 = champ || world || (abroad && rank === 1);
   // 目標と信頼
   const lv = c.lvs.length >= 4 ? Math.min(...c.lvs) : null, extra = r10(prize * ((LV_PRIZE[lv] ?? 1) - 1)), ask = lv == null ? 0 : c.hw / c.lvs.length >= 0.8 && lv < 6 ? 1 : c.hw / c.lvs.length <= 0.35 && lv > 0 ? -1 : 0, bold = c.goal.bold ? 1.8 : 1, goals = [{ t: goalText(c)[0][0], ok: rank <= c.goal.rank, pay: c.goal.pay }]; if (c.goal.cup) goals.push({ t: goalText(c)[1][0], ok: wins >= c.goal.cup, pay: c.goal.cupPay });
-  let sum = prize + extra; goals.forEach((g, i) => { if (g.ok) sum += g.pay; c.trust = clamp(c.trust + (g.ok ? [10, 5][i] : [-13, -5][i]) * bold - (g.ok ? 0 : c.heat), 0, 100); }); if (champ) c.trust = 100; c.money += sum;
+  let sum = prize + extra; goals.forEach((g, i) => { if (g.ok) sum += g.pay; c.trust = clamp(c.trust + (g.ok ? [10, 5][i] : [-13, -5][i]) * bold - (g.ok ? 0 : c.heat), 0, 100); }); if (champ || world) c.trust = 100; c.money += sum;
   // 個人賞
   const tops = scorers(c), top = tops[0], reg = c.squad.filter((p) => p.s.ap >= 3), avg = (p) => p.s.r / p.s.ap, mvp = reg.sort((a, b) => avg(b) + b.s.g * 0.12 - avg(a) - a.s.g * 0.12)[0];
   // 昇格と降格
-  const order = {}; for (const d of [1, 2, 3, 4]) order[d] = d === from ? st : inDiv(c, d).map((id) => [id, mean(c.w.sq[id]) + r.gauss() * 3.5 + (id === c.foe?.id && d > from ? 8 : 0)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  const ctop = c.nc ? c.nc.rounds.at(-1)[0] : null, wtop = final ? ctop : otherChamp(c), order = {}; for (const d of [1, 2, 3, 4]) order[d] = d === from ? st : inDiv(c, d).map((id) => [id, mean(c.w.sq[id]) + r.gauss() * 3.5 + (id === c.foe?.id && d > from ? 8 : 0)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
   const moves = []; for (const d of [2, 3, 4]) for (let i = 0; i < 2; i++) { const a = order[d][i], b = order[d - 1][order[d - 1].length - 1 - i]; moves.push([a, d, d - 1], [b, d - 1, d]); }
   let move = 0; for (const [id, , to] of moves) if (id === 'me') { move = to - from; c.div = to; } else c.w.div[id] = to;
   if (rank === 1) c.honor.push({ s: c.season, t: from === 1 ? '日本一' : `${DIV_NAME[from]} 優勝` });
@@ -287,28 +302,29 @@ export function endSeason(c) {
   // 自分の手で4試合以上戦った年の日本一には、いちばん低かった相手の強さが刻まれる
   const dream = []; if (champ && lv != null) c.crown[lv] = (c.crown[lv] || 0) + 1;
   for (const d of DREAMS) if (!c.dream[d.id] && d.ok(c)) { c.dream[d.id] = c.season; dream.push(d.id); }
-  const heat0 = c.heat; c.heat = clamp(c.heat + (champ ? 1 : from > 1 || rank > 3 ? -2 : -1), 0, 8);
-  c.history.push({ s: c.season, div: from, rank, ...c.table.me, cup: c.nc ? wins : null }); if (c.history.length > 40) c.history.shift(); if (c.honor.length > 40) c.honor.shift();
+  const heat0 = c.heat; c.heat = clamp(c.heat + (top1 ? 1 : from > 1 || rank > 3 ? -2 : -1), 0, 8);
+  c.history.push({ s: c.season, div: from, rank, ...c.table.me, cup: c.nc && !final ? wins : null, ...(world ? { top: 1 } : {}) }); if (c.history.length > 40) c.history.shift(); if (c.honor.length > 40) c.honor.shift();
   c.peak = Math.min(c.peak, c.div);
   // 年を取る: 衰え、引退、契約切れ
   const gone = [], old = [], best = c.squad.map((p) => ({ name: p.name, d: overall(p) - (p.log.at(-1)?.[1] ?? p.o0), to: overall(p) })).sort((a, b) => b.d - a.d)[0];
   for (const p of c.squad) { p.log.push([c.season, overall(p)]); if (p.log.length > 16) p.log.shift(); p.age++; p.con--; const lim = (p.pos === 'GK' ? 34 : 31) + (p.gt === 'late' ? 2 : p.gt === 'early' ? -1 : 0); if (p.age >= lim) { const n = p.age - lim + 1; const b = overall(p); p.st.spd = Math.max(20, p.st.spd - Math.min(5, 1 + n)); for (const k of STAT_KEYS) if (k !== 'spd') p.st[k] = Math.max(12, p.st[k] - (n > 2 ? 2 : 1)); p.pot = Math.min(p.pot, overall(p)); if (overall(p) < b) old.push(p.id); } }
   c.squad = c.squad.filter((p) => { const out = p.age >= (p.pos === 'GK' ? 39 : 36) || (p.age >= (p.pos === 'GK' ? 37 : 34) && r.chance(0.35)); if (out && p.star) (c.wd.st[p.star] ||= { h: 0 }).gone = 1; if (out) gone.push({ name: p.name, age: p.age, pos: p.pos, ap: p.tot.ap, g: p.tot.g }); return !out; });
   for (const p of gone) if (p.ap >= 50) c.hall.push({ ...p, s: c.season }); c.hall.sort((a, b) => b.ap + b.g * 2 - a.ap - a.g * 2); c.hall.length = Math.min(c.hall.length, 10);
-  const youth = Array.from({ length: c.fac.yt >= 3 ? 2 : 1 }, () => { const pos = r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW']), age = r.int(16, 18), p = makePlayer(r, { pos, str: BASE[from] - 9 + c.fac.yt * 1.6 + r.gauss() * 2.5, num: r.int(20, 39) }); p.age = age; p.home = 1; p.pot = Math.min(97, overall(p) + r.int(10, 18) + c.fac.yt * 2); return gift(p); });
-  c.rv = { grew: best?.d > 0 ? best : null, dream, heat: c.heat - heat0, lv, extra, ask, season: c.season, rank, from, to: c.div, move, champ, prize, sum, goals, cup: c.nc ? wins : null, cupTop: c.nc ? c.nc.rounds.at(-1)[0] : null, top: tops.slice(0, 3), mvp: mvp ? { name: mvp.name, r: Math.round(avg(mvp) * 10) / 10, g: mvp.s.g, a: mvp.s.a } : null, gone, old, youth, keep: c.squad.filter((p) => p.con <= 0).map((p) => p.id), ends: c.squad.filter((p) => p.con <= 0).map((p) => p.id), join: youth.map((_, i) => i), best: order[1][0], up: moves.filter(([id, a, b]) => id !== 'me' && b < a && (b === c.div || a === from)).map((m) => m[0]) };
+  const youth = Array.from({ length: c.fac.yt >= 3 ? 2 : 1 }, () => { const pos = r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW']), age = r.int(16, 18), p = makePlayer(r, { pos, str: (BASE[from] || BASE[1] + 1) - 9 + c.fac.yt * 1.6 + r.gauss() * 2.5, num: r.int(20, 39) }); p.age = age; p.home = 1; p.pot = Math.min(97, overall(p) + r.int(10, 18) + c.fac.yt * 2); return gift(p); });
+  c.rv = { grew: best?.d > 0 ? best : null, dream, heat: c.heat - heat0, lv, extra, ask, season: c.season, rank, from, to: c.div, move, champ, prize, sum, goals, cup: c.nc && !final ? wins : null, cupTop: final ? null : ctop, world: final ? { r: c.nc.round, champ: c.nc.champ } : null, wtop, far: moveOn(c, from, rank), top: tops.slice(0, 3), mvp: mvp ? { name: mvp.name, r: Math.round(avg(mvp) * 10) / 10, g: mvp.s.g, a: mvp.s.a } : null, gone, old, youth, keep: c.squad.filter((p) => p.con <= 0).map((p) => p.id), ends: c.squad.filter((p) => p.con <= 0).map((p) => p.id), join: youth.map((_, i) => i), best: order[1][0], up: moves.filter(([id, a, b]) => id !== 'me' && b < a && (b === c.div || a === from)).map((m) => m[0]) };
   for (const id of order[1].slice(0, 1)) if (id !== 'me') say(c, `1部は${nameOf(c, id)}が優勝`);
+  if (c.rv.far.news) say(c, { open: '海外リーグから招待状が届いた', up: `${DIV_NAME[from - 1]}から招待状が届いた`, down: `${DIV_NAME[from]}で最下位。来年は${DIV_NAME[from + 1]}で出直す` }[c.rv.far.news], 1);
   c.season++; c.day = 0; ageWorld(c, r);
-  return { rank, prize, from, to: c.div, move, champ };
+  return { rank, prize, from, to: c.div, move, champ, world: !!world };
 }
 export const renewCost = (p) => Math.max(20, r10(wage(p) * (0.6 + Math.max(0, overall(p) - 70) * 0.05))); // 強い選手ほど、残すのに費用がかかる
 // まとめの画面を閉じて、次の年を始める
 export function closeSeason(c) {
-  const v = c.rv, r = new RNG(c.seed + c.season * 53);
+  const v = c.rv, r = new RNG(c.seed + c.season * 53); if (v.far) c.div = v.far.next;
   for (const id of v.ends) { const p = byId(c, id); if (!p) continue; if (v.keep.includes(id)) { c.money -= renewCost(p); p.con = 2; } else c.squad = c.squad.filter((q) => q !== p); }
   for (const i of v.join) if (c.squad.length < SQUAD_MAX) join(c, v.youth[i], 3);
   // 人数が足りないときは、下部組織から補う
-  const need = (pos, n) => { while (c.squad.filter((p) => p.pos === pos).length < n) { const p = makePlayer(r, { pos, str: BASE[c.div] - 9, num: r.int(20, 39) }); p.age = r.int(17, 19); detail(p, short(c, pos)); if (c.squad.length >= SQUAD_MAX) { const cnt = (q) => c.squad.filter((x) => x.pos === q.pos).length, out = c.squad.slice().sort((a, b) => cnt(b) - cnt(a) || overall(a) - overall(b))[0]; c.squad = c.squad.filter((q) => q !== out); } join(c, p, 2); } };
+  const need = (pos, n) => { while (c.squad.filter((p) => p.pos === pos).length < n) { const p = makePlayer(r, { pos, str: (BASE[c.div] || BASE[1]) - 9, num: r.int(20, 39) }); p.age = r.int(17, 19); detail(p, short(c, pos)); if (c.squad.length >= SQUAD_MAX) { const cnt = (q) => c.squad.filter((x) => x.pos === q.pos).length, out = c.squad.slice().sort((a, b) => cnt(b) - cnt(a) || overall(a) - overall(b))[0]; c.squad = c.squad.filter((q) => q !== out); } join(c, p, 2); } };
   need('GK', 1); need('DF', 2); need('MF', 2); need('FW', 2); while (c.squad.length < 9) need('MF', c.squad.filter((p) => p.pos === 'MF').length + 1);
   c.rv = null; autoPick(c); newSeason(c); autoPick(c); return c;
 }
@@ -337,7 +353,7 @@ function aiMarket(c, r) { // 力をつけた選手が、上の部のクラブに
 // ---- 移籍 ----
 export const windowOpen = (c) => !c.rv && (c.day < 2 || c.day === 3 || c.day === 4);
 export const windowText = (c) => (c.day < 2 ? `移籍期間中。あと${2 - c.day}節で閉じる` : c.day === 3 || c.day === 4 ? `移籍期間中。あと${5 - c.day}節で閉じる` : c.day === 2 ? '移籍期間外。次は第3節のあと' : '移籍期間外。次は来年の開幕前');
-export function market(c, { pos, div } = {}) { const l = []; for (const id in c.w.sq) if (!div || c.w.div[id] === div) for (const p of c.w.sq[id]) if (!pos || p.pos === pos || p.ro === pos) l.push({ p, club: id }); return l.sort((a, b) => overall(b.p) - overall(a.p) || a.p.age - b.p.age); }
+export function market(c, { pos, div } = {}) { const l = []; const far = div != null && isFar(div); for (const id of far ? farIds(div) : Object.keys(c.w.sq)) if (far || !div || c.w.div[id] === div) for (const p of squadIn(c, id)) if ((!pos || p.pos === pos || p.ro === pos) && !(far && p.star)) l.push({ p, club: id }); return l.sort((a, b) => overall(b.p) - overall(a.p) || a.p.age - b.p.age); }
 // 最初の1手が分からない人のために、いま一番効くことを1つだけ伝える
 export function tip(c) {
   const at = c.order.map((id) => byId(c, id)).filter(Boolean), weak = at.slice().sort((a, b) => overall(a) - overall(b))[0], s = strength(c);
@@ -354,28 +370,29 @@ export function tip(c) {
   return null;
 }
 export const fame = (c) => c.honor.length;
-export const willing = (c, p, club) => !c.sold.includes(p.id) && overall(p) <= strength(c) + 9 + Math.min(5, fame(c)) + Math.max(0, c.w.div[club] - c.div) * 2;
-export function askFor(c, p, club) { const u = (hashStr(`ask${c.seed}-${c.season}-${p.id}`) % 1000) / 1000, best = c.w.sq[club].every((q) => overall(q) <= overall(p)); return r10(price(p) * (1.02 + u * 0.4) * (best ? 1.2 : 1) * (p.age > 30 ? 0.85 : 1)); }
+// 海外クラブの選手は、同じかそれより上のリーグにいるクラブにしか来ない
+export const willing = (c, p, club) => isFarClub(club) ? c.div <= teamById(club).div && overall(p) <= strength(c) + 6 : !c.sold.includes(p.id) && overall(p) <= strength(c) + 9 + Math.min(5, fame(c)) + Math.max(0, c.w.div[club] - c.div) * 2;
+export function askFor(c, p, club) { const u = (hashStr(`ask${c.seed}-${c.season}-${p.id}`) % 1000) / 1000, best = squadIn(c, club).every((q) => overall(q) <= overall(p)); return r10(price(p) * (1.02 + u * 0.4) * (isFarClub(club) ? 1.5 : 1) * (best ? 1.2 : 1) * (p.age > 30 ? 0.85 : 1)); }
 // 返事: ok=成立 / ask=この額なら / no=話にならない / will=本人が来ない
 export function offer(c, id, fee) {
-  let club = null, i = -1; for (const t in c.w.sq) { i = c.w.sq[t].findIndex((p) => p.id === id); if (i >= 0) { club = t; break; } } if (!club) return { k: 'no' };
-  const p = c.w.sq[club][i]; if (!windowOpen(c) || c.squad.length >= SQUAD_MAX || fee > c.money || c.nego[id] === 'x') return { k: 'no' };
+  let club = null, i = -1; for (const t in c.w.sq) { i = c.w.sq[t].findIndex((p) => p.id === id); if (i >= 0) { club = t; break; } } const far = !club && isFarClub(id.split('.')[1]); if (far) { club = id.split('.')[1]; i = farSquad(c, club).findIndex((p) => p.id === id && !p.star); } if (!club || i < 0) return { k: 'no' };
+  const p = squadIn(c, club)[i]; if (!windowOpen(c) || c.squad.length >= SQUAD_MAX || fee > c.money || c.nego[id] === 'x') return { k: 'no' };
   if (!willing(c, p, club)) { c.nego[id] = 'x'; return { k: 'will' }; }
   const ask = askFor(c, p, club); if (fee < ask) { if (fee >= ask * 0.8) { c.nego[id] = ask; return { k: 'ask', ask }; } c.nego[id] = 'x'; return { k: 'no' }; }
-  c.money -= fee; const r = new RNG(hashStr('rk' + id + c.season)); c.w.sq[club][i] = rookie(c, r, club, i); const q = join(c, p, 3); if (p.star) { const z = (c.wd.st[p.star] ||= { h: 0 }); z.f = z.had = 1; z.h = 0; if (c.wd.aim === p.star) c.wd.aim = null; } say(c, `${p.name}を${nameOf(c, club)}から獲得（${fee.toLocaleString('ja-JP')}万円）`, 1); return { k: 'ok', p: q };
+  c.money -= fee; const r = new RNG(hashStr('rk' + id + c.season)); if (far) takeFar(c, p); else c.w.sq[club][i] = rookie(c, r, club, i); const q = join(c, p, 3); if (p.star) { const z = (c.wd.st[p.star] ||= { h: 0 }); z.f = z.had = 1; z.h = 0; if (c.wd.aim === p.star) c.wd.aim = null; } say(c, `${p.name}を${nameOf(c, club)}から獲得（${fee.toLocaleString('ja-JP')}万円）`, 1); return { k: 'ok', p: q };
 }
 // 自分の選手への買い取りの申し出
 function makeBid(c, r) {
   if (!windowOpen(c) || c.squad.length < 10 || !r.chance(0.45)) return;
-  const l = c.squad.filter((p) => p.pos !== 'GK' && p.con > 0), p = r.pick(l), clubs = Object.keys(c.w.div).filter((id) => Math.abs(teamStr(c, id) - overall(p)) < 9); if (!p || !clubs.length) return;
+  const l = c.squad.filter((p) => p.pos !== 'GK' && p.con > 0), p = r.pick(l), clubs = [...Object.keys(c.w.div), ...(isFar(c.div) ? farIds(c.div) : [])].filter((id) => Math.abs(teamStr(c, id) - overall(p)) < 9); if (!p || !clubs.length) return;
   c.bid = { id: p.id, club: r.pick(clubs), fee: r10(price(p) * r.range(0.85, 1.5)) };
 }
 const canLeave = (c, p) => c.squad.length > 8 && (p.pos !== 'GK' || c.squad.filter((q) => q.pos === 'GK').length > 1);
-export function answerBid(c, yes) { const b = c.bid; c.bid = null; if (!yes || !b) return null; const p = byId(c, b.id); if (!p || !canLeave(c, p)) return null; c.money += b.fee; say(c, `${p.name}が${nameOf(c, b.club)}へ移籍（${b.fee.toLocaleString('ja-JP')}万円）`, 1); drop(c, p); const s = c.w.sq[b.club], k = s.findIndex((q) => q.ro === p.ro), i = k >= 0 ? k : s.findIndex((q) => q.pos === p.pos); if (i >= 0) s[i] = { name: p.name, num: s[i].num, pos: p.pos, st: { ...p.st }, look: p.look, age: p.age, pot: p.pot, tr: p.tr, gt: p.gt, ro: p.ro, r2: p.r2, ft: p.ft, wf: p.wf, ps: p.ps, ...(p.c ? { c: p.c } : {}), ...(p.star ? { star: p.star } : {}), id: 'w' + c.w.uid++ }; if (i >= 0) c.sold.push(s[i].id); return p; }
+export function answerBid(c, yes) { const b = c.bid; c.bid = null; if (!yes || !b) return null; const p = byId(c, b.id); if (!p || !canLeave(c, p)) return null; c.money += b.fee; say(c, `${p.name}が${nameOf(c, b.club)}へ移籍（${b.fee.toLocaleString('ja-JP')}万円）`, 1); drop(c, p); const s = c.w.sq[b.club]; if (!s) return p; const k = s.findIndex((q) => q.ro === p.ro), i = k >= 0 ? k : s.findIndex((q) => q.pos === p.pos); if (i >= 0) s[i] = { name: p.name, num: s[i].num, pos: p.pos, st: { ...p.st }, look: p.look, age: p.age, pot: p.pot, tr: p.tr, gt: p.gt, ro: p.ro, r2: p.r2, ft: p.ft, wf: p.wf, ps: p.ps, ...(p.c ? { c: p.c } : {}), ...(p.star ? { star: p.star } : {}), id: 'w' + c.w.uid++ }; if (i >= 0) c.sold.push(s[i].id); return p; }
 function drop(c, p) { c.squad = c.squad.filter((q) => q !== p); if (c.order.includes(p.id)) autoPick(c); }
 const COUNTRY = { br: 'ブラジル', es: 'スペイン', fr: 'フランス', de: 'ドイツ', it: 'イタリア', nl: 'オランダ', hr: 'クロアチア', kr: '韓国' };
 function scouting(c) {
-  const r = new RNG(hashStr(`sc${c.seed}-${c.season}-${c.day}`)), base = { 4: 50, 3: 60, 2: 70, 1: 82 }[c.div];
+  const r = new RNG(hashStr(`sc${c.seed}-${c.season}-${c.day}`)), base = { 4: 50, 3: 60, 2: 70, 1: 82, 0: 84, '-1': 86, '-2': 88 }[c.div];
   const want = short(c); // 足りない位置があれば、1人目はその位置の選手を探してくる
   c.scout = [0, 1, 2].map((i) => { const role = i ? null : want, pos = role ? r.pick(ROLES[role].pos) : r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW']), foreign = r.chance(0.22), region = foreign ? r.pick(['br', 'es', 'fr', 'de', 'it', 'nl', 'hr', 'kr']) : 'jp'; const p = makePlayer(r, { pos, str: clamp(base + r.gauss() * 4 + (i === 2 ? 5 : 0), 40, 95), region, num: r.int(12, 40) }); return dress(r, { ...detail(p, role), age: r.int(17, 31), xp: 0, ...(foreign ? { c: COUNTRY[region] } : {}) }); });
 }
@@ -392,4 +409,4 @@ export function train(p, k) { p.st[k] = Math.min(99, p.st[k] + 2); }
 export const TRAIN_KEYS = { GK: ['gk', 'pas', 'spd'], DF: ['def', 'spd', 'pas', 'dri'], MF: ['pas', 'dri', 'spd', 'sht', 'def'], FW: ['sht', 'spd', 'dri', 'pas'] };
 export function extend(c, p) { const v = renewCost(p); if (c.money < v || p.con >= 3) return false; c.money -= v; p.con = Math.min(3, p.con + 2); return true; }
 export function build(c, k) { const lv = c.fac[k], v = FAC[k].cost[lv]; if (lv >= 5 || c.money < v) return false; c.money -= v; c.fac[k]++; say(c, `${FAC[k].name}をレベル${c.fac[k]}に広げた`); return true; }
-export { STAT_KEYS };
+export { STAT_KEYS, stages };

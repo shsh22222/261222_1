@@ -7,6 +7,7 @@ import { PLAY, detail } from '../data/roles.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import * as C from '../modes/career.js';
 import * as W from '../modes/world.js';
+import { farHome } from '../modes/far.js';
 import { about, compare, gainBadge, learning, tag } from './posui.js';
 
 const put = (e, ...k) => add(e, k), n0 = (v) => Math.round(v).toLocaleString('ja-JP'), yen = (v) => n0(v) + '万円', wide = () => innerWidth > innerHeight * 1.2;
@@ -93,7 +94,7 @@ const place = (c, s) => { const w = W.whereIs(c, s.id), q = W.stateOf(c, s.id); 
 export function starDialog(app, id, back) {
   const c = app.data.club, s = starById(id), p = W.starPlayer(s), w = W.whereIs(c, id), h0 = W.stateOf(c, id).h, own = c.squad.find((q) => q.star === id);
   const acts = [{ label: '閉じる', cls: 'sub' }]; if (own) acts.unshift({ label: '選手ページへ', fn: () => app.go('player', { id: own.id, back }) }); else if (W.canAim(c, s) && c.wd.aim !== id) acts.unshift({ label: '本命にする', snd: 'ok', fn: () => { W.setAim(c, id); app.save(); toast(`${s.name}を口説きはじめた`); app.go('club', { tab: 'market', view: 'world' }); } });
-  dialog({ title: s.name, cls: 'tall', body: [h('div', { class: 'sdg' }, face(p, 92), h('div', null, h('b', { class: 'nick' }, s.nick), h('p', null, tag(s), `${s.c}　${s.age}歳`), h('p', null, h('b', { class: 'pov' }, s.ov), h('small', { class: 'mu' }, `　伸びしろ${C.room(p)}`)))), own ? '' : compare(c, p), about(p), traits(p, true), h('p', { class: 'tale' }, s.t), h('ul', { class: 'lst', style: 'margin-top:10px' }, h('li', null, h('span', null, '望み'), h('b', { class: W.wishOk(c, s) ? 'yes' : '' }, `${W.wishText(s)}${W.wishOk(c, s) ? '（かなっている）' : ''}`)), h('li', null, h('span', null, '迎える費用'), h('b', null, yen(W.starFee(s)))), w || W.stateOf(c, id).had || h0 ? h('li', null, h('span', null, 'いま'), h('b', null, w || (!h0 && W.stateOf(c, id).had) ? place(c, s) : `気持ち ${h0}/100`)) : ''), !w && !W.stateOf(c, id).had && s.ov > W.reach(c) ? mu(`話を聞いてもらうには、先発の戦力があと${s.ov - W.reach(c)}必要`) : ''], actions: acts });
+  dialog({ title: s.name, cls: 'tall', body: [h('div', { class: 'sdg' }, face(p, 92), h('div', null, h('b', { class: 'nick' }, s.nick), h('p', null, tag(s), `${s.c}　${s.age}歳`), h('p', null, h('b', { class: 'pov' }, s.ov), h('small', { class: 'mu' }, `　伸びしろ${C.room(p)}`)))), own ? '' : compare(c, p), about(p), traits(p, true), h('p', { class: 'tale' }, s.t), h('ul', { class: 'lst', style: 'margin-top:10px' }, h('li', null, h('span', null, '望み'), h('b', { class: W.wishOk(c, s) ? 'yes' : '' }, `${W.wishText(s)}${W.wishOk(c, s) ? '（かなっている）' : ''}`)), h('li', null, h('span', null, '迎える費用'), h('b', null, yen(W.starFee(s)))), farHome(c, id) ? h('li', null, h('span', null, 'いまのクラブ'), h('b', null, `${teamById(farHome(c, id)).short}（${C.DIV_NAME[teamById(farHome(c, id)).div]}）`)) : '', w || W.stateOf(c, id).had || h0 ? h('li', null, h('span', null, 'いま'), h('b', null, w || (!h0 && W.stateOf(c, id).had) ? place(c, s) : `気持ち ${h0}/100`)) : ''), !w && !W.stateOf(c, id).had && s.ov > W.reach(c) ? mu(`話を聞いてもらうには、先発の戦力があと${s.ov - W.reach(c)}必要`) : ''], actions: acts });
 }
 export function worldView({ app, c, body, redraw }) {
   const d = c.wd, s = starById(d.aim), back = { tab: 'market', view: 'world' };

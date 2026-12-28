@@ -26,6 +26,7 @@ export const LEVELS = [
   { name: '怪物', aid: 0.5, speed: 1.1, think: 0.1, err: 0.68, press: 1.25, react: 0, steal: 1.32, gauge: 1.2, keeper: 12, mine: 0, lag: 0.27, cut: 0.9, reach: 0.74, calm: 0.32, grip: 0.29, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
   { name: '神', aid: 0.45, speed: 1.16, think: 0.07, err: 0.55, press: 1.45, react: 0, steal: 1.55, gauge: 1.4, keeper: 18, mine: 0, lag: 0.25, cut: 0.92, reach: 0.76, calm: 0.4, grip: 0.24, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
 ];
+const between = (a, b, k) => { if (!k || !b) return a; const r = { ...a }; for (const n in a) if (typeof a[n] === 'number') r[n] = lerp(a[n], b[n], k); return r; };
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
 
 const SNAP_P = 12, SNAP_B = 4;
@@ -39,6 +40,7 @@ export class Match {
     this.user = o.user ?? 0; // 操作側チーム。-1 で自動対戦
     this.level = o.level ?? 1;
     this.fx = this.teams.map((t, i) => styleFx(t.style, this.user < 0 ? 1 : i === this.user ? 1 : 0.7)); // 持ち味
+    this.foe = between(LEVELS[this.level], LEVELS[this.level + 1], o.edge || 0); // 相手の強さ。edge は、一段上の強さへどれだけ寄せるか（海外の舞台で使う）
     this.aid = this.user >= 0 ? LEVELS[this.level].aid : 0; // 手助けの強さ。おおざっぱな向きや短い押し方でも、つながり、枠の隅へ飛ぶ
     this.mine = this.user >= 0 ? LEVELS[this.level].mine : 0; // 低難度では味方キーパーが少し上手い
     this.ours = { ...EVEN, grip: 0.18, ...LEVELS[this.level].own, ...(o.ours || {}) }; // 操作していない味方の守備。やさしい難度では任せきりにせず、攻め合いになるようにする
@@ -101,7 +103,7 @@ export class Match {
 
   // ---- 共通ヘルパ ----
   dir(t) { return t === 0 ? -1 : 1; }
-  lv(t) { return this.user < 0 ? EVEN : t === this.user ? this.ours : LEVELS[this.level]; }
+  lv(t) { return this.user < 0 ? EVEN : t === this.user ? this.ours : this.foe; }
   mates(p) { return this.players.filter((q) => q.team === p.team && q !== p && !q.out); }
   opps(t) { return this.players.filter((q) => q.team !== t && !q.out); }
   gkOf(t) { return this.players[t * 7]; }
@@ -117,7 +119,7 @@ export class Match {
   vmax(p) { return (5.6 + p.st.spd * 0.021) * this.lv(p.team).speed * this.fx[p.team].run * p.k.run * (this.hot(p) ? 1.06 : 1) * (this.wet > 1 ? 0.95 : 1); }
   addGauge(t, v) {
     if (this.special || this.noGauge) return;
-    if (this.user >= 0) v *= t === this.user ? 1 + this.aid * 0.5 : LEVELS[this.level].gauge; // やさしいほど必殺が早くたまる
+    if (this.user >= 0) v *= t === this.user ? 1 + this.aid * 0.5 : this.foe.gauge; // やさしいほど必殺が早くたまる
     v *= this.fx[t].gauge;
     if (this.score[t] < this.score[1 - t]) v *= 1.25 + (t === this.user ? 0 : Math.max(0, this.mood[t]) * 0.75);
     if (this.late > 0.8 && this.score[t] <= this.score[1 - t]) v *= 1.5; // 終盤、勝っていないチームは一気にたまる
