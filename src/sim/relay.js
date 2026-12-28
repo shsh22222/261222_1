@@ -1,6 +1,7 @@
 // 一筆書き: 1本の線で味方を順に通し、最後にゴールへ決める。誰も通さず直接ねらってもいい
 import { F, BR } from './ball.js';
 import { clamp, clamp01, hyp } from '../core/math.js';
+import { curlFit } from '../data/roles.js';
 
 // 攻める向きは -z。mates は線を通せる味方、foes は守備
 export const SCENE = { ball: [-2.6, -15.5], mates: [[4.7, -21.5], [-4.5, -25.5]], foes: [[0.4, -21], [-3.9, -20.6], [0.6, -25.2], [3.4, -27.2], [-9.5, -21], [9.5, -19]] };
@@ -62,9 +63,10 @@ export function planRelay(m, o) {
   }
   let odds = 0, D = 0;
   if (o.end) {
-    const e = o.end; D = hyp(e.x - from[0], F.HL + from[1]);
+    const e = o.end, p = o.via.length ? S.mates[o.via.at(-1).i] : S.first; D = hyp(e.x - from[0], F.HL + from[1]);
+    const curl = S.ease == null ? 0 : clamp01(Math.abs(e.bend || 0) / 1.8) * curlFit(p.d, e.bend) * 0.35; // 試合中だけ、最後に蹴る選手の利き足に合う曲げ方が得になる
     leg(m.pathFor(e, e.x, Math.max(BR + 0.02, e.y), { x: from[0], y: BR, z: from[1] }), Math.max(0.3, D / 31), null);
-    odds = 1 / (1 + Math.exp(5.2 - (S.ease || 0) - Math.abs(e.x - kx) * 1.2 - clamp01(e.y / 2.4) * 0.5 - [0, 1, 1.4][o.via.length] + clamp(D - 9, 0, 14) * 0.06));
+    odds = 1 / (1 + Math.exp(5.2 - (S.ease || 0) - Math.abs(e.x - kx) * 1.2 - clamp01(e.y / 2.4) * 0.5 - [0, 1, 1.4][o.via.length] - curl + clamp(D - 9, 0, 14) * 0.06));
   }
   return { legs, wall, kx, odds, D, key: o.via.map((v) => 'AB'[v.i]).join('') };
 }
