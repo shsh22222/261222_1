@@ -90,7 +90,7 @@ function tabSquad({ app, c, body, go }) {
       h('div', { class: 'sqstat' }, h('span', null, h('small', null, '戦力'), h('b', { class: moved?.d > 0 ? 'bump' : '' }, C.power(c).toFixed(1))), s ? h('span', { class: 'sqwarn ask' }, '数字は、入れ替えたときの増減') : h('span', { class: 'sqwarn' + (bad ? ' ng' : '') }, bad ? [fitMark(1, 14), `${bad}人が不慣れな位置`] : [fitMark(3, 14), '全員が力を出せる位置']), btn('btn sm sub', 'おまかせ', () => { C.autoPick(c); app.sel = null; app.save(); const no = C.lacking(c); toast(no.length ? `${no.join('と')}をこなせる選手が足りない` : '全員を、力を出せる位置に置いた'); draw(true); })));
     pitch.querySelectorAll('button').forEach((e) => e.remove());
     form.forEach(([pos, x, z], i) => {
-      const p = byId(c.order[i]), role = slots[i], [y, m] = ROWY[pos], style = { left: 50 + x * 44 + '%', top: y - (z - m) * 60 + '%' }, a0 = apt(p, role);
+      const p = byId(c.order[i]), role = slots[i], [y, m] = ROWY[pos], style = { left: 50 + x * 44 + '%', top: y - (z - m) * (innerHeight < 700 ? 12 : 45) + '%' }, a0 = apt(p, role);
       if (!s || s === p) { pitch.append(card(p, { role, a: a0, n: num(val(p, role), aptUp(p, role)), style, cls: s ? 'on' : moved?.ids.includes(p.id) ? 'hit' : '' })); return; }
       if (CX(role, s.pos) || (srole && CX(srole, p.pos))) { pitch.append(card(p, { role, n: h('b', { class: 'sqno' }, '不可'), style, cls: 'no' })); return; }
       const a = apt(s, role); pitch.append(card(p, { role, a, n: diff(val(s, role) - val(p, role) + (srole ? val(p, srole) - val(s, srole) : 0)), style, cls: a > 1 ? 'can' : 'dim' }));
