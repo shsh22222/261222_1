@@ -10,9 +10,11 @@ const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez
 const far = (m) => (m.time - m.shotAt < 2.5 ? clamp01(((m.shotD || 0) - 15.5) / 8) : 0);
 // 難易度を含めた、このキーパーの腕前 0..1
 const skill = (m, g) => clamp01((g.st.gk + lerp(g.team === m.user ? m.mine : m.lv(g.team).keeper, Math.max(6, m.lv(g.team).keeper), far(m)) + m.fx[g.team].gk) / 100);
+// 自分のチームは、決定力の高い選手のシュートほど、相手キーパーに読まれにくい（決定力72を基準にする）
+const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.sht - 72) * 0.008, -0.05, 0.16) : 0);
 // 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）
 export function keeperReact(m, g) {
-  const gs = skill(m, g), see = lerp(0.3, 0.17, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);
+  const gs = clamp01(skill(m, g) - edge(m, g)), see = lerp(0.3, 0.17, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);
   g.react = { at: m.time + (m.rng.chance(clamp01(gs - 0.35) * 0.65) ? 0.04 : see) };
 }
 
@@ -46,7 +48,7 @@ export function keeperAI(m, g, dt) {
       if (c.t > 0.42) { go(m, g, c.x, c.y > 2 ? gz + s * 0.5 : g.z, 0.6); return; }
       if (need > 0.62 || c.y > 2.0 || (c.y < 0.5 && need > 0.35)) {
         // 速い球ほど、見ている時間が短いほど、来る所を読み違える
-        const e = lerp(0.6, 0.2, gs) * clamp((hyp(b.vx, b.vz) - 10) / 14, 0.1, 1.5) * clamp(1.3 - (m.time - m.shotAt), 0.3, 1);
+        const e = lerp(0.6, 0.2, clamp01(gs - edge(m, g))) * clamp((hyp(b.vx, b.vz) - 10) / 14, 0.1, 1.5) * clamp(1.3 - (m.time - m.shotAt), 0.3, 1);
         m.dive(g, c.x + m.rng.gauss() * e, c.y + m.rng.gauss() * e * 0.6, Math.max(0.1, c.t));
         g.react = null;
       } else go(m, g, c.x, g.z, 0.9);

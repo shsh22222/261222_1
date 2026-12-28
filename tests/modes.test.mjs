@@ -51,6 +51,15 @@ test('クラブ経営: 前の版のセーブを、途中からそのまま続け
     const c = C.upgrade(JSON.parse(JSON.stringify(old))); ok(c); assert.ok(old.teams.slice(1).every((t) => c.w.div[t] === div)); let k = 0; while (C.nextFixture(c)) { C.finishMatch(c, { my: 1, op: 0 }); k++; } assert.equal(k, 7); C.endSeason(c); C.closeSeason(c); ok(c); assert.ok(c.nc, '次の年から全国杯がある');
   }
 });
+test('クラブ経営: 宿敵・出来事・重圧・夢がないv2のセーブも続けられ、相手の強さが賞金に効く', () => {
+  const c0 = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 8 }); C.simulate(c0); for (const k of ['heat', 'foe', 'ev', 'vow', 'hall', 'dream', 'crown', 'lvs', 'hw']) delete c0[k]; let c = C.upgrade(JSON.parse(JSON.stringify(c0))), ev = 0;
+  for (let y = 0; y < 8; y++) {
+    if (C.canBold(c) && y % 2) assert.ok(C.boldGoal(c) && !C.boldGoal(c));
+    while (C.nextFixture(c)) { C.autoPick(c); ok(c); C.tip(c); if (c.ev) { assert.ok(!/undefined/.test(JSON.stringify(C.eventText(c)))); assert.ok(C.answerEvent(c, ev++ % 2 ? 'a' : 'b')); assert.equal(c.ev, null); } C.finishMatch(c, { my: 3, op: 1, level: 3 }); c = C.upgrade(JSON.parse(JSON.stringify(c))); }
+    C.endSeason(c); assert.equal(c.rv.lv, 3); assert.equal(c.rv.ask, 1); assert.equal(c.rv.extra, Math.round((c.rv.prize * (C.LV_PRIZE[3] - 1)) / 10) * 10); C.closeSeason(c); assert.ok(c.foe.w + c.foe.l > 0 || y < 1);
+  }
+  assert.ok(ev > 5); assert.ok(c.heat > 0 && c.crown[3] > 0 && c.dream.first && c.dream.run3 && c.dream.lv4 && !c.dream.lv7);
+});
 test('カップ: どの国でも決勝まで進め、負けても閉じる', () => { for (const n of NATIONS) { const c = K.createCup(n.id, 9); assert.equal(new Set(c.rounds[0]).size, 16); for (let i = 0; i < 4; i++) { assert.notEqual(K.opponent(c), n.id); K.advance(c, 1, 1, [4, 2]); } assert.ok(c.champ); const d = K.createCup(n.id, 3); K.advance(d, 0, 1); assert.ok(d.out); assert.ok(K.playOut(d)); } });
 test('チャレンジ: 全24種が始まり、必ず決着する', () => {
   const log = []; const mk = (id) => { const t = teamById(id); return { ...t, players: squadOf(t) }; };
@@ -77,3 +86,4 @@ test('チャレンジ: PKを止められなければ失敗になる', () => {
     assert.equal(j.done, false, id); assert.ok(n <= (c.pks || 1), `${id} 失点 ${n}`);
   }
 });
+test('クラブ経営: 売った選手は、その年は買い戻せない', () => { const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 8 }); c.money = 99999; const p = c.squad.find((q) => !c.order.includes(q.id) && q.pos !== 'GK'), club = Object.keys(c.w.sq)[25]; c.bid = { id: p.id, club, fee: 300 }; assert.equal(C.answerBid(c, true), p); const q = c.w.sq[club].find((x) => x.name === p.name && c.sold.includes(x.id)); assert.ok(q); assert.equal(C.offer(c, q.id, 90000).k, 'will'); });

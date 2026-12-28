@@ -9,7 +9,7 @@ export class Bot {
     const m = this.m, r = this.r, k = this.save;
     if (S !== this.sS) { this.sS = S; this.hx = m.saveAim?.x ?? 0; this.hy = 1; this.see = 0; this.e1 = [r.gauss() * 1.5, r.gauss() * 0.6]; this.e2 = [r.gauss() * (1 - k * 0.65), r.gauss() * (0.62 - k * 0.36)]; }
     if (S.stage !== 'fly') return;
-    const mark = S.mark ?? [0.12, 0.25, 0.42, 0.58, 0.75][m.level]; if (S.ft / S.T >= mark) this.see += dt;
+    const mark = S.mark ?? [0.12, 0.25, 0.42, 0.58, 0.7, 0.74, 0.78][m.level]; if (S.ft / S.T >= mark) this.see += dt;
     const known = this.see > 0.5 - k * 0.2, e = known ? this.e2 : this.e1, tx = S.cross.x + e[0], ty = S.cross.y + e[1], d = hyp(tx - this.hx, ty - this.hy), v = Math.min(d, (6 + k * 7) * dt);
     if (d > 0.01) { this.hx += ((tx - this.hx) / d) * v; this.hy += ((ty - this.hy) / d) * v; }
     m.saveAim = { x: this.hx, y: this.hy };

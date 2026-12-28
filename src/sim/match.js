@@ -16,11 +16,11 @@ export const DT = 1 / 60;
 // speed=足 think=判断の間隔 err=ぶれ press=寄せ react=キーパーの反応の遅れ steal=奪う力 gauge=一蹴のたまり方 keeper=相手GKの補正 mine=自分のGKの補正
 // lag=こちらのパスに反応するまでの秒 cut=通り道で足に当てる確率 reach=足の届く幅(m) calm=受けた直後に奪われない秒 grip=体を寄せてから奪いにかかるまでの秒
 export const LEVELS = [
-  { name: '入門', aid: 1, speed: 0.86, think: 0.42, err: 1.7, press: 0.26, react: 0.18, steal: 0.4, gauge: 0.3, keeper: -28, mine: 10, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7, bold: 0.35, own: { lag: 0.26, cut: 0.8, reach: 0.76, press: 0.5, steal: 0.65 } },
-  { name: 'ふつう', aid: 0.8, speed: 0.96, think: 0.24, err: 0.95, press: 0.38, react: 0.15, steal: 0.5, gauge: 0.85, keeper: -24, mine: 0, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55, bold: 0.5, own: { lag: 0.34, cut: 0.65, reach: 0.68, press: 0.38, steal: 0.52 } },
-  { name: '手ごわい', aid: 0.7, speed: 1.0, think: 0.2, err: 0.95, press: 0.72, react: 0.08, steal: 0.8, gauge: 0.9, keeper: -10, mine: 0, lag: 0.36, cut: 0.82, reach: 0.67, calm: 0.18, grip: 0.5, bold: 0.35, own: { lag: 0.32, cut: 0.7, reach: 0.7, press: 0.55, steal: 0.7 } },
-  { name: '超一流', aid: 0.6, speed: 1.03, think: 0.17, err: 0.88, press: 0.92, react: 0.04, steal: 1.0, gauge: 0.95, keeper: -2, mine: 0, lag: 0.32, cut: 0.86, reach: 0.7, calm: 0.22, grip: 0.42, bold: 0.25, own: { lag: 0.29, cut: 0.74, reach: 0.73, press: 0.75, steal: 0.85 } },
-  { name: '伝説', aid: 0.55, speed: 1.06, think: 0.13, err: 0.78, press: 1.1, react: 0.01, steal: 1.15, gauge: 1.05, keeper: 6, mine: 0, lag: 0.29, cut: 0.89, reach: 0.72, calm: 0.26, grip: 0.34, bold: 0.15, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
+  { name: '入門', aid: 1, speed: 0.88, think: 0.32, err: 1.2, press: 0.26, react: 0.18, steal: 0.4, gauge: 0.6, keeper: -28, mine: 10, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7, bold: 0.9, own: { lag: 0.26, cut: 0.78, reach: 0.76, press: 0.5, steal: 0.6 } },
+  { name: 'ふつう', aid: 0.8, speed: 0.96, think: 0.21, err: 0.85, press: 0.38, react: 0.15, steal: 0.5, gauge: 1.1, keeper: -24, mine: 0, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55, bold: 0.95, own: { lag: 0.34, cut: 0.65, reach: 0.68, press: 0.38, steal: 0.47 } },
+  { name: '手ごわい', aid: 0.7, speed: 1.0, think: 0.2, err: 0.9, press: 0.72, react: 0.08, steal: 0.8, gauge: 1.1, keeper: -10, mine: 0, lag: 0.36, cut: 0.82, reach: 0.67, calm: 0.18, grip: 0.5, bold: 0.5, own: { lag: 0.32, cut: 0.7, reach: 0.7, press: 0.55, steal: 0.68 } },
+  { name: '超一流', aid: 0.6, speed: 1.03, think: 0.17, err: 0.88, press: 0.92, react: 0.04, steal: 1.0, gauge: 1.02, keeper: -2, mine: 0, lag: 0.32, cut: 0.86, reach: 0.7, calm: 0.22, grip: 0.42, bold: 0.32, own: { lag: 0.29, cut: 0.74, reach: 0.73, press: 0.75, steal: 0.85 } },
+  { name: '伝説', aid: 0.55, speed: 1.06, think: 0.13, err: 0.78, press: 1.1, react: 0.01, steal: 1.15, gauge: 1.1, keeper: 6, mine: 0, lag: 0.29, cut: 0.89, reach: 0.72, calm: 0.26, grip: 0.34, bold: 0.15, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
   { name: '怪物', aid: 0.5, speed: 1.1, think: 0.1, err: 0.68, press: 1.25, react: 0, steal: 1.32, gauge: 1.2, keeper: 12, mine: 0, lag: 0.27, cut: 0.9, reach: 0.74, calm: 0.32, grip: 0.29, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
   { name: '神', aid: 0.45, speed: 1.16, think: 0.07, err: 0.55, press: 1.45, react: 0, steal: 1.55, gauge: 1.4, keeper: 18, mine: 0, lag: 0.25, cut: 0.92, reach: 0.76, calm: 0.4, grip: 0.24, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
 ];
@@ -43,6 +43,7 @@ export class Match {
     this.halfSec = o.halfSec ?? 120;
     this.wet = o.weather === 'rain' ? 0.8 : o.weather === 'snow' ? 1.35 : 1;
     this.mental = this.fx.map((f, i) => (i === this.user ? 0 : -f.deep)); // -1 守備的 .. +1 攻撃的
+    this.mood = [0, 0]; // 点差と残り時間で変わる相手の構え。+1 追いかける .. -1 守り切る
     this.score = [...(o.score || [0, 0])];
     this.pens = [[], []];
     this.gauge = [...(o.gauge || [0, 0])];
@@ -55,7 +56,7 @@ export class Match {
     this.events = [];
     this.ball = new Ball();
     this.owner = null;
-    this.last = null; // 最後に触った選手
+    this.last = null; this.shotBy = null; this.shotAt = -9; // 最後に触った選手
     this.prevPass = null;
     this.passTo = null;
     this.pred = [];
@@ -67,6 +68,7 @@ export class Match {
     this.queue = null; // 先行入力（ダイレクトプレー）
     this.ctrl = null;
     this.ctrlT = 0;
+    this.combo = [0, 0]; // 続けてつないだ本数
     this.special = null; this.trick = [0, 0]; // trick: 「かわす」を続けて使った度合い
     this.set = null;
     this.stats = [0, 1].map(() => ({ shots: 0, on: 0, pass: 0, passOk: 0, tackle: 0, foul: 0, corner: 0, poss: 0, zone: 0, save: 0 }));
@@ -108,16 +110,19 @@ export class Match {
     for (const q of this.players) if (q.team !== t && !q.out && !(skipGk && q.gk) && q.stun <= 0) { const d = hyp(q.x - x, q.z - z); if (d < bd) { bd = d; best = q; } }
     return { p: best, d: bd };
   }
-  vmax(p) { return (5.6 + p.st.spd * 0.021) * this.lv(p.team).speed * this.fx[p.team].run * (this.wet > 1 ? 0.95 : 1); }
+  vmax(p) { return (5.6 + p.st.spd * 0.021) * this.lv(p.team).speed * this.fx[p.team].run * (this.wet > 1 ? 0.95 : 1) * lerp(0.9, 1, invLerp(0.45, 0.8, p.enMax)); } // 体力の低いまま出た選手は、終盤ほど足が重い
   addGauge(t, v) {
     if (this.special || this.noGauge) return;
     if (this.user >= 0) v *= t === this.user ? 1 + this.aid * 0.5 : LEVELS[this.level].gauge; // やさしいほど必殺が早くたまる
     v *= this.fx[t].gauge;
-    if (this.score[t] < this.score[1 - t]) v *= 1.25;
+    if (this.score[t] < this.score[1 - t]) v *= 1.25 + (t === this.user ? 0 : Math.max(0, this.mood[t]) * 0.75);
+    if (this.late > 0.8 && this.score[t] <= this.score[1 - t]) v *= 1.5; // 終盤、勝っていないチームは一気にたまる
     const was = this.gauge[t];
     this.gauge[t] = clamp01(was + v);
     if (was < 1 && this.gauge[t] >= 1) this.ev('gauge', { team: t });
   }
+  // 試合の進み具合 0..1
+  get late() { return this.o.noClock ? 0 : clamp01(((Math.min(this.half, 2) - 1) * this.halfSec + this.clock) / (2 * this.halfSec)); }
   get minute() { const f = clamp(this.clock / this.halfSec, 0, 1); return Math.floor((this.half <= 2 ? (this.half - 1) * 45 + f * 45 : 90 + (this.half - 3) * 15 + f * 15)); }
 
   // ---- 開始・配置 ----
@@ -171,7 +176,7 @@ export class Match {
 
   step(dt) {
     this.tick++; this.time += dt; this.pt += dt;
-    for (let t = 0; t < 2; t++) this.trick[t] = Math.max(0, this.trick[t] - dt * 0.2);
+    for (let t = 0; t < 2; t++) this.trick[t] = Math.max(0, this.trick[t] - dt * 0.15);
     const b = this.ball;
     if (this.phase === 'kickoff' && this.pt > 1.1) this.go();
     if (this.phase === 'play') {
@@ -195,7 +200,7 @@ export class Match {
     if (this.phase === 'set') this.stepSet(dt);
     if (this.phase === 'out' && this.pt > this.outDelay) this.beginSet();
     if (this.phase === 'so' && this.pt > 1.7) { const w = this.penWinner(); if (w >= 0) { this.phase = 'break'; this.pt = 0; this.ev('soend', { w }); } else this.nextPen(); }
-    if (this.phase === 'play') { this.contest(dt); this.checkTime(); }
+    if (this.phase === 'play') { this.contest(dt); if (this.tick % 30 === 0) this.updateMood(); this.checkTime(); }
   }
 
   checkTime() {
@@ -211,6 +216,13 @@ export class Match {
     this.ev('whistle', { k: 'end' });
     this.ev(this.half === 1 ? 'halftime' : 'fulltime', { half: this.half });
     for (const p of this.players) if (p.state === 'run') p.dx = p.dz = 0;
+  }
+  // 相手は、負けていれば終盤に前へ出て、勝っていれば引いて時間を使う（名場面のように途中から始まる試合では変えない）
+  updateMood() {
+    if (this.user < 0 || this.o.noClock || this.o.half) return;
+    const t = 1 - this.user, d = this.score[t] - this.score[this.user], u = (this.half - 1 + this.clock / this.halfSec) / 2, k = [0.4, 0.45, 0.75, 0.8][this.level] ?? 0.3;
+    const v = d < 0 ? Math.max(Math.min(0.4, -d * 0.2), invLerp(0.5, 0.82, u + (d < -1 ? 0.12 : 0))) : d > 0 ? -invLerp(0.55, 0.85, u + (d > 1 ? 0.1 : 0)) : 0; this.mood[t] = v * k;
+    for (const g of [1, -1]) if (v * g >= 0.5 && this.moodSaid !== g) { this.moodSaid = g; this.ev('mood', { team: t, k: g > 0 ? 'chase' : 'hold' }); }
   }
   nextHalf() {
     this.half++; this.clock = 0;
@@ -571,7 +583,7 @@ export class Match {
     b.vx = Math.sin(a) * sp * keep + b.vx * 0.12; b.vz = Math.cos(a) * sp * keep + b.vz * 0.12; b.vy = this.rng.range(1, 4.5);
     this.setLast(p); p.cd = 0.35; this.predTick = 0; this.passTo = null;
   }
-  setLast(p) { this.last = p; }
+  setLast(p) { if (this.last && this.last.team !== p.team) this.combo = [0, 0]; this.last = p; }
   control(p) {
     const b = this.ball, prev = this.last;
     this.owner = p; b.path = null; b.curl = 0;
@@ -582,7 +594,8 @@ export class Match {
         p.prot = Math.max(p.prot, this.lv(p.team).calm + (this.isUser(p) ? this.aid * 0.35 : 0)); // 通ったパスは、最初のひと触りを落ち着いてできる
         this.stats[p.team].passOk++; prev.s.po++;
         this.prevPass = prev;
-        this.addGauge(p.team, 0.022 * this.fx[p.team].passG);
+        const n = (this.combo[p.team] = this.combo[p.team] + 1);
+        this.addGauge(p.team, 0.022 * this.fx[p.team].passG * Math.min(2, 0.55 + n * 0.15)); // 続けてつなぐほど、よくたまる
         this.ev('passok', { p, from: prev });
       } else if (prev.team !== p.team) { this.prevPass = null; this.addGauge(p.team, 0.035); p.s.tk += 0.5; this.ev('intercept', { p }); }
     }
@@ -812,7 +825,7 @@ export class Match {
   steal(p, o) {
     const b = this.ball;
     this.stats[p.team].tackle++; p.s.tk++;
-    this.addGauge(p.team, 0.07);
+    this.addGauge(p.team, p.z * this.dir(p.team) > 0 ? 0.1 : 0.06); // 相手の陣地で奪うと大きくたまる
     o.stun = 0.45; o.cd = 0.6; o.pend = null;
     p.tackleCd = 0.5;
     this.prevPass = null; this.passFrom = null;
@@ -884,9 +897,9 @@ export class Match {
     // 抜けるのは一番近い相手（かわし屋は2人まで）。続けて使うほど読まれる
     const near = this.players.filter((q) => q.team !== p.team && !q.out && !q.gk && q.stun <= 0).map((q) => ({ q, d: hyp(q.x - p.x, q.z - p.z) })).filter((e) => e.d < 2.3 + fx.wide).sort((a, c) => a.d - c.d).slice(0, fx.wide > 0.3 ? 2 : 1);
     let hit = false;
-    for (const { q } of near) if (this.rng.chance(clamp(0.62 + fx.feint + (p.st.dri - q.st.def) / 110, 0.25, 0.95) * fresh)) { q.stun = 0.75 * fx.dizzy; hit = true; }
-    if (hit) { this.addGauge(p.team, 0.08 * fx.beatG * fresh); this.ev('beat', { p }); }
-    else if (near.length) { p.feint = 0.15; this.ev('read', { p, from: near[0].q }); } // 読まれると、足元が空く
+    for (const { q, d } of near) if (this.rng.chance(clamp((this.isUser(p) ? 0.5 + this.aid * 0.2 : 0.55) + fx.feint + (p.st.dri - q.st.def) / 110 + (1.6 - d) * 0.2, 0.2, 0.95) * fresh)) { q.stun = 0.75 * fx.dizzy; hit = true; }
+    if (hit) { this.addGauge(p.team, 0.05 * fx.beatG * fresh); this.ev('beat', { p }); }
+    else if (near.length) { const q = near[0].q; p.feint = 0; p.vx *= 0.5; p.vz *= 0.5; p.stun = 0.35; q.duel = 1; q.tackleCd = 0; this.ev('read', { p, from: q }); } // 読まれると足が止まり、足元が空く
     return true;
   }
 
@@ -925,7 +938,7 @@ export class Match {
     }
   }
   toOut(type, team, x, z, delay) {
-    this.phase = 'out'; this.pt = 0; this.outDelay = delay; this.queue = null; this.shotBy = null;
+    this.combo = [0, 0]; this.phase = 'out'; this.pt = 0; this.outDelay = delay; this.queue = null; this.shotBy = null;
     this.next = { type, team, x, z };
     if (type === 'throw' || type === 'corner' || type === 'goalkick') this.ev('out', { k: type, team });
     if (type !== 'throw') this.ev('wipe', { at: delay });

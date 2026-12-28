@@ -7,7 +7,7 @@ const rate = (o, n = 120) => { let k = 0, ok = 0, right = 0; for (let i = 0; i <
 
 test('足元の輪が出ている味方に、そのままパスが渡る', () => {
   let n = 0;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 90; i++) {
     const m = newMatch({ level: 1, seed: i + 1 }), b = new Bot(m, { skill: 0.6 }); for (let t = 0; t < 900 && !(t > 200 + i * 5 && m.phase === 'play' && m.owner && m.owner === m.ctrl && !m.owner.gk && !m.owner.pend); t++) { b.step(1 / 60); m.advance(1 / 60); m.events.length = 0; }
     const p = m.owner; if (!p || p !== m.ctrl || m.phase !== 'play') continue;
     m.held = {}; p.prot = 1; const a = i * 0.7, kind = i % 2 ? 'pass' : 'through'; m.setStick(Math.sin(a), Math.cos(a)); m.press(kind); m.advance(1 / 60); const ring = m.nextTarget(); m.releaseBtn(kind); if (i % 3 === 0) m.setStick(0, 0);

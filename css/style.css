@@ -237,6 +237,8 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .fx{text-align:center;font:400 18px/1.3 var(--d);margin-bottom:4px}.fx small{display:block;font:700 13px/1.5 "Zen Kaku Gothic New",sans-serif;color:var(--sub)}.fx.cup{color:var(--red2)}
 .warn{background:#fff3c4;color:var(--ink);border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:700;margin:8px 0;text-align:left}
 .bid{margin-top:14px;border:3px solid var(--ink);border-radius:14px;padding:12px}.bid p{font-size:14px;margin:4px 0 10px}
+.two .btn.sm{white-space:normal;text-wrap:balance;line-height:1.25;padding:6px 8px}.btn.bold{margin-top:10px}.club5 .lst b{white-space:nowrap}.pl.tip{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;margin:12px 0;border:3px solid var(--ink);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.5}.pl.tip>.mu{grid-column:1/-1}.pl.tip>b{align-self:center}
+@media (max-width:350px){.two .btn.sm{font-size:13px}}
 .scr .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn.sm{width:100%}.club5>.scroll .btn.sub,.dlg .btn.sub{background:#eceeea}.lst .mine{font-weight:900}.lst .mine span:first-child{color:var(--red2)}.nw li{font-size:13.5px}.nw .nb span{font-weight:900}.nw small{white-space:nowrap}
 .fit{display:block;width:38px;height:5px;border-radius:5px;background:rgba(0,0,0,.28);overflow:hidden;margin:3px auto 0}.fit u{display:block;height:100%;background:#37c871}.fit.mid u{background:var(--yel)}.fit.low u{background:#ff5a3c}
 .rt{display:grid;justify-items:end;gap:2px;text-align:right}.rt .fit{margin:0;background:#dcdcd8}.pr{font:400 15px var(--d)!important;white-space:nowrap}
