@@ -76,12 +76,18 @@ export const myTeam = (c) => ({ id: 'me', name: c.name, short: c.short, home: c.
 export const rival = (c, id) => { const t = teamById(id), sq = c.w?.sq[id]; return sq ? { ...t, str: Math.round(mean(sq)), div: c.w.div[id], squad: sq, players: sq } : t; };
 export function strength(c) { const l = c.order.map((id) => byId(c, id)).filter(Boolean); return l.length ? Math.round(mean(l)) : 0; }
 const power = (c) => { const l = c.order.map((id) => byId(c, id)).filter(Boolean); return l.reduce((a, p) => a + overall(p) + condUp(p), 0) / (l.length || 1); };
-// 陣形の役割に合わせて先発を自動で選ぶ（order[0]=GK, 以降は陣形の並び）。調子のよい選手を少し優先する
+// 陣形の役割に合わせて先発を自動で選ぶ（order[0]=GK, 以降は陣形の並び）。まず全部の枠を本職で埋め、
+// 人数が足りない枠だけ、近い位置の選手で補う。同じ位置の中では、調子のよい選手を少し優先する
+const NEAR = { GK: ['DF', 'MF', 'FW'], DF: ['MF', 'FW', 'GK'], MF: ['DF', 'FW', 'GK'], FW: ['MF', 'DF', 'GK'] };
 export function autoPick(c) {
-  const left = c.squad.slice(), take = (pos) => { const fit = (p) => overall(p) + condUp(p) - (p.pos === pos ? 0 : p.pos === 'GK' || pos === 'GK' ? 60 : 8); left.sort((a, b) => fit(b) - fit(a)); return left.shift(); };
-  c.order = [take('GK'), ...FORMATIONS[c.form].map(([pos]) => take(pos))].map((p) => p.id);
-  return c;
+  const slots = ['GK', ...FORMATIONS[c.form].map(([pos]) => pos)], left = c.squad.slice().sort((a, b) => overall(b) + condUp(b) - overall(a) - condUp(a)), out = Array(slots.length).fill(null);
+  const take = (pos) => { const i = left.findIndex((p) => p.pos === pos); return i < 0 ? null : left.splice(i, 1)[0]; };
+  slots.forEach((pos, i) => { out[i] = take(pos); });
+  slots.forEach((pos, i) => { for (const q of NEAR[pos]) out[i] ||= take(q); });
+  c.order = out.map((p) => p.id); return c;
 }
+// 本職の人数が足りない位置
+export const lacking = (c) => ['GK', 'DF', 'MF', 'FW'].filter((pos) => c.squad.filter((p) => p.pos === pos).length < (pos === 'GK' ? 1 : FORMATIONS[c.form].filter(([q]) => q === pos).length));
 export function swap(c, i, id) { const j = c.order.indexOf(id); if (j >= 0) [c.order[i], c.order[j]] = [c.order[j], c.order[i]]; else c.order[i] = id; }
 
 // 次の試合の調子。前の調子を半分引きつぎ、点や助けで上がる。続けて出ても下がらない

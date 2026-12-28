@@ -4,8 +4,9 @@ import * as C from '../src/modes/career.js';
 import * as K from '../src/modes/cup.js';
 import { CHALLENGES, ChallengeJudge, starText, unlockedCount } from '../src/modes/challenge.js';
 import { Match } from '../src/sim/match.js';
-import { teamById, squadOf, overall, NATIONS, CLUBS } from '../src/data/teams.js';
+import { FORMATIONS, teamById, squadOf, overall, NATIONS, CLUBS } from '../src/data/teams.js';
 import { RNG } from '../src/core/math.js';
+import { condUp } from '../src/data/traits.js';
 import { Bot } from './bot.mjs';
 const kit = teamById('sak').home, away = teamById('sak').away;
 const ok = (c) => {
@@ -92,4 +93,12 @@ test('クラブ経営: 売った選手は、その年は買い戻せない', () 
 test('クラブ経営: 全試合に続けて出しても調子は偏らず、体力の値は残らない', () => {
   const n = { '-1': 0, 0: 0, 1: 0, 2: 0 }, b = { ...n }; for (let seed = 1; seed < 9; seed++) { let c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed }); c.squad[0].fit = 12; delete c.squad[0].cond; c = C.upgrade(c); const same = c.order.slice(); for (let y = 0; y < 3; y++) { while (C.nextFixture(c)) { C.finishMatch(c, { my: 1, op: 1 }); for (const p of c.squad) { assert.ok(!('fit' in p) && p.cond in n); (same.includes(p.id) ? n : b)[p.cond]++; } } C.endSeason(c); C.closeSeason(c); } }
   const avg = (o) => Object.entries(o).reduce((a, [k, v]) => a + k * v, 0) / Object.values(o).reduce((a, v) => a + v, 0); console.log('# 調子 出場', JSON.stringify(n), avg(n).toFixed(2), '控え', JSON.stringify(b), avg(b).toFixed(2)); assert.ok(avg(n) >= avg(b) - 0.08, '出つづけても不利にならない'); assert.ok(n[-1] < n[0] && n[2] > 0);
+});
+
+test('クラブ経営: おまかせは、総合に差があっても本職を優先する', () => {
+  for (let seed = 1; seed < 12; seed++) for (const form in FORMATIONS) for (const star of ['DF', 'MF', 'FW']) {
+    const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed }); c.form = form; for (const p of c.squad) if (p.pos === star) for (const k in p.st) p.st[k] = 99; C.autoPick(c); ok(c);
+    const want = ['GK', ...FORMATIONS[form].map(([q]) => q)], at = c.order.map((id) => c.squad.find((p) => p.id === id)), v = (p) => overall(p) + condUp(p);
+    for (const pos of ['GK', 'DF', 'MF', 'FW']) { const have = c.squad.filter((p) => p.pos === pos), n = want.filter((q) => q === pos).length, put = at.filter((p, i) => want[i] === pos && p.pos === pos); assert.equal(put.length, Math.min(n, have.length), `${form} ${pos}`); if (have.length < n) assert.ok(C.lacking(c).includes(pos)); else assert.ok(Math.min(...put.map(v)) >= Math.max(0, ...have.filter((p) => !at.includes(p)).map(v))); }
+  }
 });
