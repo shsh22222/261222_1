@@ -1,13 +1,15 @@
 // 1試合の進行役。エンジン・3D・音・操作をつなぐ
 import { Match, F } from '../sim/match.js';
 import { MatchView } from '../render/view.js';
-import { playFx } from '../data/roles.js';
+import { apt, aptUp, playFx } from '../data/roles.js';
+import { condUp } from '../data/traits.js';
+import { SHORT, fitMark, signed } from './posui.js';
 import { pickKits, mainColor, luma, FORMATIONS, STYLES } from '../data/teams.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { audio } from '../audio/audio.js';
 import { h, btn, shirt, icon, clear, buzz, star, coin } from './dom.js';
-import { clamp01 } from '../core/math.js';
+import { clamp, clamp01 } from '../core/math.js';
 
 const SET_TXT = { corner: 'コーナーキック', goalkick: 'ゴールキック', throw: 'スローイン', free: '反則　続けてパス', fk: 'フリーキック' };
 export class Play {
@@ -124,7 +126,18 @@ export class Play {
   scoreline() { const m = this.m, nm = (t) => { const s = m.teams[t].short; return h('b', { style: { fontSize: s.length > 5 ? '12px' : s.length > 3 ? '14px' : '16px', whiteSpace: 'nowrap', letterSpacing: s.length > 3 ? '-.04em' : 0 } }, s); }; return h('div', { class: 'scl' }, shirt(this.kits[0], 42), nm(0), h('strong', null, `${m.score[0]} − ${m.score[1]}`), nm(1), shirt(this.kits[1], 42)); }
   tactics() {
     const m = this.m, seg = (opts, cur, fn) => { const w = h('div', { class: 'seg' }); opts.forEach(([v, l]) => w.append(btn(v === cur ? 'on' : '', l, (e) => { for (const c of w.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); fn(v); }))); return w; };
-    return h('div', { class: 'tac' }, h('label', null, '攻め方'), seg([[-1, '守備的'], [0, 'ふつう'], [1, '攻撃的']], m.mental[0], (v) => (m.mental[0] = v)), h('label', null, '陣形'), seg(Object.keys(FORMATIONS).map((f) => [f, f]), m.tm[0].form0, (f) => { m.tm[0].form = FORMATIONS[f]; m.tm[0].form0 = f; m.players.forEach((p) => { if (p.team === 0 && !p.gk) { [p.role, , , p.sr] = FORMATIONS[f][p.idx - 1]; p.y0 = playFx(p.d, p.sr); } }); }));
+    const box = h('div', { class: 'tacmap' }), map = (on) => { clear(box).append(this.formMap()); box.classList.toggle('on', !!on); if (on) box.scrollIntoView({ block: 'nearest' }); }; map();
+    return h('div', { class: 'tac' }, h('label', null, '攻め方'), seg([[-1, '守備的'], [0, 'ふつう'], [1, '攻撃的']], m.mental[0], (v) => (m.mental[0] = v)), h('label', null, '陣形'), seg(Object.keys(FORMATIONS).map((f) => [f, f]), m.tm[0].form0, (f) => { this.reform(f); map(true); }), box);
+  }
+  // 陣形を変える。クラブの試合では、位置の慣れも新しい位置で付けなおす
+  reform(f) {
+    const m = this.m; m.tm[0].form = FORMATIONS[f]; m.tm[0].form0 = f;
+    for (const p of m.players) if (p.team === 0 && !p.gk) { [p.role, , , p.sr] = FORMATIONS[f][p.idx - 1]; p.y0 = playFx(p.d, p.sr); if (m.teams[0].apt) { const up = condUp(p.d) + aptUp(p.d, p.sr); p.st = up ? Object.fromEntries(Object.entries(p.d.st).map(([k, v]) => [k, clamp(v + up, 1, 99)])) : p.d.st; } }
+  }
+  // だれがどこに入るかの図。クラブの試合では、慣れも色で出す
+  formMap() {
+    const m = this.m, L = m.players.filter((p) => p.team === 0 && !p.gk), fit = !!m.teams[0].apt;
+    return h('div', { class: 'tacrows' }, ['FW', 'MF', 'DF'].map((r) => h('div', null, L.filter((p) => p.role === r).sort((a, b) => m.tm[0].form[a.idx - 1][1] - m.tm[0].form[b.idx - 1][1]).map((p) => { const a = apt(p.d, p.sr); return h('span', { class: 'taccard' + (fit ? ' fit' + a : '') + (p.out ? ' out' : '') }, h('i', null, SHORT[p.sr], fit ? fitMark(a, 12) : ''), h('b', null, p.name.split('・').at(-1), fit && a < 3 ? h('em', null, signed(aptUp(p.d, p.sr))) : '')); }))));
   }
   statRows() {
     const [a, b] = this.m.stats, ps = a.poss + b.poss || 1, pc = (x) => Math.round((x.passOk / Math.max(1, x.pass)) * 100), R = [['支配率', Math.round((a.poss / ps) * 100), 100 - Math.round((a.poss / ps) * 100), '%'], ['シュート', a.shots, b.shots], ['枠内', a.on, b.on], ['パス成功', pc(a), pc(b), '%'], ['奪取', a.tackle, b.tackle], ['セーブ', a.save, b.save]];

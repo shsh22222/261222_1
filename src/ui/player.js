@@ -3,10 +3,11 @@ import { h, btn, icon, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
 import { SKIN_TONES, HAIR_COLORS, STAT_LABEL, overall, teamById, mainColor, luma, mix } from '../data/teams.js';
 import { COND, GROW, TRAITS } from '../data/traits.js';
-import { APT, FOOT, LEARN_AT, PLAY, ROLES, WEAK, apt } from '../data/roles.js';
+import { PLAY, detail } from '../data/roles.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import * as C from '../modes/career.js';
 import * as W from '../modes/world.js';
+import { about, compare, gainBadge, learning, tag } from './posui.js';
 
 const put = (e, ...k) => add(e, k), n0 = (v) => Math.round(v).toLocaleString('ja-JP'), yen = (v) => n0(v) + '万円', wide = () => innerWidth > innerHeight * 1.2;
 const mu = (t) => h('p', { class: 'mu sm' }, t);
@@ -14,16 +15,8 @@ export const nickOf = (p) => (p.star ? starById(p.star)?.nick : null);
 export const fullName = (p) => (nickOf(p) ? `「${nickOf(p)}」${p.name}` : p.name);
 export const trText = (p) => (p.tr || []).map((t) => TRAITS[t].name).join('・');
 
-// ---- ポジション・利き足・プレースタイル ----
-const GRP = { GK: 'GK', CB: 'DF', SB: 'DF', DM: 'MF', OM: 'MF', WG: 'FW', AT: 'FW', CF: 'FW' };
-export const tag = (p, role = p.ro || p.pos) => h('span', { class: 'pos ' + (GRP[role] || role), title: ROLES[role]?.name }, role);
-export const footText = (p) => (p.wf === 4 ? `${FOOT[p.ft]}利き（両足で蹴れる）` : `${FOOT[p.ft]}利き　逆足は${WEAK[p.wf]}`);
-const AT = { CF: [50, 13], AT: [50, 32], WG: [[15, 24], [85, 24]], OM: [50, 49], DM: [50, 65], SB: [[15, 76], [85, 76]], CB: [50, 81], GK: [50, 95] };
-// どの位置をこなせるかを、小さなピッチで見せる
-export const roleMap = (p) => h('div', { class: 'rmap', role: 'img', 'aria-label': Object.keys(ROLES).map((k) => `${ROLES[k].name}${APT[apt(p, k)]}`).join(' ') }, Object.entries(AT).flatMap(([k, v]) => (Array.isArray(v[0]) ? v : [v]).map(([x, y]) => h('i', { class: 'a' + apt(p, k), style: { left: x + '%', top: y + '%' } }, k))));
-export const about = (p, full) => { const y = PLAY[p.ps]; return h('div', { class: 'abt' }, full ? roleMap(p) : '', h('dl', null, h('dt', null, '位置'), h('dd', null, h('b', null, ROLES[p.ro].name), p.r2.length ? h('small', null, `${p.r2.map((k) => ROLES[k].name).join('・')}もこなす`) : ''), h('dt', null, 'プレースタイル'), h('dd', null, h('b', null, y.name), h('small', null, y.note)), p.ro === 'GK' ? '' : [h('dt', null, '利き足'), h('dd', null, h('b', null, FOOT[p.ft] + '足'), h('small', null, p.wf === 4 ? '両足とも正確に蹴れる' : `逆足は${WEAK[p.wf]}`))])); };
-// 覚えかけの位置
-export const learning = (p) => Object.entries(p.rx || {}).sort((a, b) => b[1] / LEARN_AT[apt(p, b[0])] - a[1] / LEARN_AT[apt(p, a[0])]).slice(0, 2).map(([k, n]) => `${ROLES[k].name} ${Math.floor(n)}/${LEARN_AT[apt(p, k)]}試合`).join('　');
+// 一覧の行に出す、位置・スタイル・特技の1行
+export const roleLine = (p) => h('small', { class: 'rolel' }, tag(p), h('i', null, PLAY[p.ps].name), p.tr?.length ? h('em', null, trText(p)) : '');
 
 // ---- 似顔絵 ----
 const HEX = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888888');
@@ -41,6 +34,9 @@ export function face(p, size = 40, o = {}) {
   const id = 'fc' + ++fid; return h('span', { class: 'fce' + (p.star ? ' nst' : ''), style: { width: size + 'px', height: size + 'px' }, html: `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${id})">${g}</g></svg>` });
 }
 let fid = 0;
+// 注目の選手。いちばん総合の高い、キーパー以外の1人
+export const aceOf = (l) => l.filter((p) => p.pos !== 'GK').reduce((a, p) => (overall(p) > overall(a) ? p : a));
+export const aceRow = (l, label, kit) => { const p = aceOf(l); return h('div', { class: 'acerow' }, face(p, 42, { kit }), h('span', null, h('small', null, label), h('b', null, p.name), h('span', { class: 'rolel' }, tag(p), h('i', null, PLAY[p.ps].name))), h('strong', null, overall(p))); };
 export const traits = (p, note) => (p.tr?.length ? h('div', { class: note ? 'trs note' : 'trs' }, p.tr.map((t) => h('span', null, h('b', null, TRAITS[t].name), note ? TRAITS[t].note : ''))) : '');
 export const statBars = (p) => h('div', { class: 'bars' }, C.TRAIN_KEYS[p.pos].map((k) => [h('span', null, STAT_LABEL[k]), h('i', null, h('u', { style: { width: p.st[k] + '%' } })), h('b', null, p.st[k])]));
 const meter = (v, cls = '') => h('i', { class: 'mtr ' + cls }, h('u', { style: { width: Math.max(0, Math.min(100, v)) + '%' } }));
@@ -54,15 +50,16 @@ function graph(p) {
 }
 
 // ---- 選手ページ ----
+const statRow = (p) => h('div', { class: 'statrow' }, C.TRAIN_KEYS[p.pos].map((k) => h('div', null, h('small', null, STAT_LABEL[k]), h('b', null, p.st[k]))));
+const learnBox = (p) => { const l = learning(p); return l.length ? h('div', { class: 'learnbox' }, h('small', { class: 'mu' }, '覚えかけの位置'), l) : ''; };
 const frame = (app, p, act) => { const t = C.myTeam(app.data.club), w = wide(); app.stage({ ...t, id: 'me' }, w ? { dist: 5.6, y: 1.2, h: 0.95, a: 0.16, fov: 40, ox: 1.35 } : { dist: 7.3, y: 1.2, h: -0.62, a: 0.16, fov: 40, ox: 0 }, { player: p, act, venue: act === 'pose' ? 'sunset' : 'night' }); };
 export function playerScreen(app, a) {
   const c = app.data.club, p = c.squad.find((q) => q.id === a.id); if (!p) return h('div', { class: 'scr' });
   frame(app, p, 'pose'); const s = starById(p.star), sheet = h('div', { class: 'sheet scroll' }), money = h('span', { class: 'pill yen' }), draw = () => {
     money.textContent = yen(c.money); const o = overall(p), full = o >= p.pot, first = c.order.includes(p.id), nums = C.freeNums(c, p);
     put(clear(sheet), h('div', { class: 'ptop' }, h('b', { class: 'pov' }, o), h('div', null, h('p', null, tag(p), `${p.age}歳`, p.c ? `　${p.c}` : p.home ? '　下部組織の出身' : ''), h('p', { class: 'mu sm' }, `${first ? '先発' : '控え'}　伸びしろ${C.room(p)}　${COND[p.cond].name === 'ふつう' ? '調子はふつう' : COND[p.cond].name}`))),
-      s ? h('p', { class: 'tale' }, s.t) : '',
       p.pick ? h('div', { class: 'bid' }, h('b', null, '新しい特技を覚えられる'), h('p', null, 'どちらか1つを選ぶ。特技は3つまで'), p.pick.map((t) => h('button', { class: 'pkt', type: 'button', onclick: () => { C.learn(c, p, t); app.save(); audio.play('zone'); toast(`「${TRAITS[t].name}」を覚えた`); draw(); } }, h('b', null, TRAITS[t].name), h('span', null, TRAITS[t].note)))) : '',
-      h('h3', null, 'ポジションとプレースタイル'), about(p, true), learning(p) ? mu(`覚えかけの位置　${learning(p)}`) : p.pos === 'GK' ? '' : mu('本職でない位置で出しつづけると、その位置を覚える'),
+      statRow(p), about(p, true), learnBox(p), s ? h('p', { class: 'tale' }, s.t) : '',
       h('h3', null, '特技'), p.tr.length ? traits(p, true) : mu('まだない。試合に出て成長を重ねると覚える'),
       h('h3', null, '成長'), graph(p), h('p', { class: 'sm', style: 'font-weight:700' }, h('b', null, GROW[p.gt].name), `　${GROW[p.gt].note}`, p.woke ? `　${p.woke}年目に覚醒` : ''), full ? mu('伸びしろを使い切った。特訓か覚醒でさらに伸びる') : h('div', { class: 'xpr' }, h('span', { class: 'mu sm' }, '次の成長まで'), xpBar(p)),
       p.pos === 'GK' ? '' : [h('label', { class: 'f' }, 'この選手の練習'), h('div', { class: 'seg' }, [['', '全体と同じ'], ['atk', '攻撃'], ['def', '守備'], ['run', '走力']].map(([k, l]) => btn((p.foc || '') === k ? 'on' : '', l, () => { if (k) p.foc = k; else delete p.foc; app.save(); draw(); })))],
@@ -96,7 +93,7 @@ const place = (c, s) => { const w = W.whereIs(c, s.id), q = W.stateOf(c, s.id); 
 export function starDialog(app, id, back) {
   const c = app.data.club, s = starById(id), p = W.starPlayer(s), w = W.whereIs(c, id), h0 = W.stateOf(c, id).h, own = c.squad.find((q) => q.star === id);
   const acts = [{ label: '閉じる', cls: 'sub' }]; if (own) acts.unshift({ label: '選手ページへ', fn: () => app.go('player', { id: own.id, back }) }); else if (W.canAim(c, s) && c.wd.aim !== id) acts.unshift({ label: '本命にする', snd: 'ok', fn: () => { W.setAim(c, id); app.save(); toast(`${s.name}を口説きはじめた`); app.go('club', { tab: 'market', view: 'world' }); } });
-  dialog({ title: s.name, cls: 'tall', body: [h('div', { class: 'sdg' }, face(p, 92), h('div', null, h('b', { class: 'nick' }, s.nick), h('p', null, tag(s), `${s.c}　${s.age}歳`), h('p', null, h('b', { class: 'pov' }, s.ov), h('small', { class: 'mu' }, `　伸びしろ${C.room(p)}`)))), h('p', { class: 'tale' }, s.t), about(p), traits(p, true), h('ul', { class: 'lst', style: 'margin-top:10px' }, h('li', null, h('span', null, '望み'), h('b', { class: W.wishOk(c, s) ? 'yes' : '' }, `${W.wishText(s)}${W.wishOk(c, s) ? '（かなっている）' : ''}`)), h('li', null, h('span', null, '迎える費用'), h('b', null, yen(W.starFee(s)))), w || W.stateOf(c, id).had || h0 ? h('li', null, h('span', null, 'いま'), h('b', null, w || (!h0 && W.stateOf(c, id).had) ? place(c, s) : `気持ち ${h0}/100`)) : ''), !w && !W.stateOf(c, id).had && s.ov > W.reach(c) ? mu(`話を聞いてもらうには、先発の戦力があと${s.ov - W.reach(c)}必要`) : ''], actions: acts });
+  dialog({ title: s.name, cls: 'tall', body: [h('div', { class: 'sdg' }, face(p, 92), h('div', null, h('b', { class: 'nick' }, s.nick), h('p', null, tag(s), `${s.c}　${s.age}歳`), h('p', null, h('b', { class: 'pov' }, s.ov), h('small', { class: 'mu' }, `　伸びしろ${C.room(p)}`)))), own ? '' : compare(c, p), about(p), traits(p, true), h('p', { class: 'tale' }, s.t), h('ul', { class: 'lst', style: 'margin-top:10px' }, h('li', null, h('span', null, '望み'), h('b', { class: W.wishOk(c, s) ? 'yes' : '' }, `${W.wishText(s)}${W.wishOk(c, s) ? '（かなっている）' : ''}`)), h('li', null, h('span', null, '迎える費用'), h('b', null, yen(W.starFee(s)))), w || W.stateOf(c, id).had || h0 ? h('li', null, h('span', null, 'いま'), h('b', null, w || (!h0 && W.stateOf(c, id).had) ? place(c, s) : `気持ち ${h0}/100`)) : ''), !w && !W.stateOf(c, id).had && s.ov > W.reach(c) ? mu(`話を聞いてもらうには、先発の戦力があと${s.ov - W.reach(c)}必要`) : ''], actions: acts });
 }
 export function worldView({ app, c, body, redraw }) {
   const d = c.wd, s = starById(d.aim), back = { tab: 'market', view: 'world' };
@@ -105,7 +102,7 @@ export function worldView({ app, c, body, redraw }) {
   put(body, h('h3', { class: 'h3w' }, '本命'));
   if (s) {
     const q = W.stateOf(c, s.id), ok = W.wishOk(c, s), rd = W.ready(c), fee = W.starFee(s), v = W.dineCost(s);
-    put(body, h('div', { class: 'aim' }, h('button', { type: 'button', class: 'aimh', onclick: () => { audio.play('tap'); starDialog(app, s.id, back); } }, face(W.starPlayer(s), 64), h('span', null, h('small', null, s.nick), h('b', null, s.name), h('small', { class: 'mu' }, `${s.c}　${ROLES[s.ro].name}　総合${s.ov}`))), h('div', { class: 'hrt' }, meter(q.h, 'hot'), h('b', null, q.h)), h('p', { class: 'sm' + (ok ? ' yes' : '') }, rd ? '心は決まった。あとは迎えるだけ' : ok ? `望みがかなっている。勝つたびに早く近づく` : `望み「${W.wishText(s)}」。かなうまでは80で止まる`),
+    put(body, h('div', { class: 'aim' }, h('button', { type: 'button', class: 'aimh', onclick: () => { audio.play('tap'); starDialog(app, s.id, back); } }, face(W.starPlayer(s), 64), h('span', null, h('small', null, s.nick), h('b', null, s.name), h('small', { class: 'mu' }, `${s.c}　総合${s.ov}`), h('small', { class: 'rolel' }, tag(s), PLAY[s.ps].name), h('small', null, gainBadge(c, W.starPlayer(s))))), h('div', { class: 'hrt' }, meter(q.h, 'hot'), h('b', null, q.h)), h('p', { class: 'sm' + (ok ? ' yes' : '') }, rd ? '心は決まった。あとは迎えるだけ' : ok ? `望みがかなっている。勝つたびに早く近づく` : `望み「${W.wishText(s)}」。かなうまでは80で止まる`),
       rd ? btn('btn', `${yen(fee)}で迎える`, () => { if (c.squad.length >= C.SQUAD_MAX) return toast('登録がいっぱい。だれかを手放そう'); if (c.money < fee) { audio.play('no'); return toast(`あと${yen(fee - c.money)}足りない`); } const p = W.signStar(c); if (p) welcome(app, p, back); }) : btn('btn sm sub', d.dined ? '次の試合のあと、また招ける' : `食事に招く　${n0(v)}万`, () => { const o = W.dine(c); if (o) { app.save(); audio.play('up'); toast(`気持ちが${o.from}から${o.to}になった`); redraw(); } }, { disabled: d.dined || c.money < v || q.h >= (ok ? 100 : 80) })));
   } else put(body, mu('下の「世界の名手」から1人選ぶと、勝つたびに心が近づき、100になると入団してくれる'));
   // 派遣
@@ -113,21 +110,21 @@ export function worldView({ app, c, body, redraw }) {
     d.rep?.open ? [h('h3', { class: 'h3w' }, `${AREAS[d.rep.g].name}の報告`), d.rep.list.map((x, i) => foundRow(app, c, x, i, back))] : '');
   // 図鑑
   const l = STARS.slice().sort((a, b) => !!W.stateOf(c, b.id).f - !!W.stateOf(c, a.id).f || a.ov - b.ov);
-  put(body, h('h3', { class: 'h3w' }, '世界の名手', h('small', { class: 'mu' }, `会った${W.found(c)}　迎えた${W.album(c)}　全${STARS.length}人`)), h('div', { class: 'alb' }, l.map((x) => { const q = W.stateOf(c, x.id); return q.f ? h('button', { type: 'button', class: q.had ? 'had' : '', onclick: () => { audio.play('tap'); starDialog(app, x.id, back); } }, face(W.starPlayer(x), 56, q.had ? { kit: c.kit.c1 } : {}), h('b', null, x.ov), h('span', null, x.nick), h('small', null, place(c, x) || ROLES[x.ro].name)) : h('div', null, face({ look: x.look, pos: x.pos }, 56, { hide: 1 }), h('span', null, '？？？'), h('small', null, AREAS[x.g].name)); })));
+  put(body, h('h3', { class: 'h3w' }, '世界の名手', h('small', { class: 'mu' }, `会った${W.found(c)}　迎えた${W.album(c)}　全${STARS.length}人`)), h('div', { class: 'alb' }, l.map((x) => { const q = W.stateOf(c, x.id); return q.f ? h('button', { type: 'button', class: q.had ? 'had' : '', onclick: () => { audio.play('tap'); starDialog(app, x.id, back); } }, face(W.starPlayer(x), 56, q.had ? { kit: c.kit.c1 } : {}), h('b', null, x.ov), h('span', null, x.nick), tag(x), h('small', null, place(c, x))) : h('div', null, face({ look: x.look, pos: x.pos }, 56, { hide: 1 }), h('span', null, '？？？'), h('small', null, AREAS[x.g].name)); })));
 }
 function foundRow(app, c, x, i, back) {
   if (x.done) return h('div', { class: 'pl f5 mu' }, h('span'), h('span'), `${x.done}は入団した`);
-  const p = x.star ? W.starPlayer(starById(x.star)) : x.p; return h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); x.star ? starDialog(app, x.star, back) : foundDialog(app, c, i, back); } }, h('span', { class: 'ov2' }, overall(p)), face(p, 40), h('span', null, h('b', null, tag(p), p.name), h('small', null, `${p.c}　${p.age}歳　${trText(p)}`)), h('b', { class: 'pr' }, x.star ? '名手' : yen(C.price(p))));
+  const p = x.star ? W.starPlayer(starById(x.star)) : detail(x.p); return h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); x.star ? starDialog(app, x.star, back) : foundDialog(app, c, i, back); } }, h('span', { class: 'ov2' }, overall(p)), face(p, 40), h('span', null, h('b', null, p.name), roleLine(p), h('small', null, `${p.c}　${p.age}歳`)), h('span', { class: 'rt' }, h('b', { class: 'pr' }, x.star ? '名手' : yen(C.price(p))), gainBadge(c, p)));
 }
 function foundDialog(app, c, i, back) {
-  const p = c.wd.rep.list[i].p, v = C.price(p); dialog({ title: p.name, body: [h('div', { class: 'sdg' }, face(p, 84), h('div', null, h('p', null, tag(p), `${p.c}　${p.age}歳`), h('p', null, h('b', { class: 'pov' }, overall(p)), h('small', { class: 'mu' }, `　伸びしろ${C.room(p)}　${GROW[p.gt].name}`)))), about(p), traits(p, true), statBars(p)], actions: [{ label: `${yen(v)}で迎える`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) return toast('登録がいっぱい'); if (c.money < v) { audio.play('no'); return toast(`あと${yen(v - c.money)}足りない`); } const q = W.signFound(c, i); if (q) welcome(app, q, back); } }, { label: 'やめる', cls: 'sub' }] });
+  const p = detail(c.wd.rep.list[i].p), v = C.price(p); dialog({ title: p.name, body: [h('div', { class: 'sdg' }, face(p, 84), h('div', null, h('p', null, tag(p), `${p.c}　${p.age}歳`), h('p', null, h('b', { class: 'pov' }, overall(p)), h('small', { class: 'mu' }, `　伸びしろ${C.room(p)}　${GROW[p.gt].name}`)))), compare(c, p), about(p), traits(p, true), statBars(p)], actions: [{ label: `${yen(v)}で迎える`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) return toast('登録がいっぱい'); if (c.money < v) { audio.play('no'); return toast(`あと${yen(v - c.money)}足りない`); } const q = W.signFound(c, i); if (q) welcome(app, q, back); } }, { label: 'やめる', cls: 'sub' }] });
 }
 // スカウトの報告: 伏せた3枚を自分でめくる
 export function reportScreen(app) {
   const c = app.data.club, R = c.wd.rep, back = { tab: 'market', view: 'world' }; if (!R) { setTimeout(() => app.go('club', back), 0); return h('div', { class: 'scr flat' }); }
   let left = R.list.length; const foot = h('div', { class: 'foot' }), hint = h('p', { class: 'rph' }, 'カードを押してめくる');
   const end = () => { R.open = 1; app.save(); hint.textContent = R.list.some((x) => x.star) ? '世界の名手を見つけた。本命に選べる' : '気に入った選手は、いつでも迎えられる'; put(clear(foot), btn('btn', '移籍の画面へ', () => app.go('club', back), { snd: 'ok' })); };
-  const card = (x, i) => { const p = x.star ? W.starPlayer(starById(x.star)) : x.p; if (!p) return ''; const e = h('button', { type: 'button', class: 'rpc' + (x.star ? ' star' : ''), 'aria-label': `報告${i + 1}`, onclick: () => { if (!e.classList.contains('on')) { e.classList.add('on'); audio.play(x.star ? 'win' : 'up'); if (x.star) audio.play('roar'); if (--left === 0) setTimeout(end, 500); } else if (left === 0) x.star ? starDialog(app, x.star, back) : foundDialog(app, c, i, back); } },
-    h('span', { class: 'bk' }, h('b', null, i + 1), h('small', null, AREAS[R.g].name)), h('span', { class: 'fr' }, face(p, 74), h('span', null, h('em', null, x.star ? starById(x.star).nick : `${p.c}の新星`), h('b', null, p.name), h('small', null, `${ROLES[p.ro].name}　${p.age}歳`), h('small', null, trText(p))), h('strong', null, overall(p)))); return e; };
+  const card = (x, i) => { const p = x.star ? W.starPlayer(starById(x.star)) : x.p; if (!p) return ''; detail(p); const e = h('button', { type: 'button', class: 'rpc' + (x.star ? ' star' : ''), 'aria-label': `報告${i + 1}`, onclick: () => { if (!e.classList.contains('on')) { e.classList.add('on'); audio.play(x.star ? 'win' : 'up'); if (x.star) audio.play('roar'); if (--left === 0) setTimeout(end, 500); } else if (left === 0) x.star ? starDialog(app, x.star, back) : foundDialog(app, c, i, back); } },
+    h('span', { class: 'bk' }, h('b', null, i + 1), h('small', null, AREAS[R.g].name)), h('span', { class: 'fr' }, face(p, 74), h('span', null, h('em', null, x.star ? starById(x.star).nick : `${p.c}の新星`), h('b', null, p.name), h('small', { class: 'rolel' }, tag(p), PLAY[p.ps].name), h('small', null, `${p.age}歳`, h('span', { class: 'rptr' }, `　${trText(p)}`))), h('strong', null, overall(p), gainBadge(c, p)))); return e; };
   if (R.open) end(); return h('div', { class: 'scr flat rps', style: { '--bg': '#1c2a5e', '--fg': '#ffffff' } }, h('div', { class: 'head' }, h('h1', { class: 'lg' }, `${AREAS[R.g].name}からの報告`)), hint, h('div', { class: 'rpl' }, R.list.map(card)), foot);
 }

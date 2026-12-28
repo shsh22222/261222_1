@@ -8,12 +8,13 @@ import { VENUES } from '../render/stadium.js';
 import { BALLS, TRAILS } from '../render/fx.js';
 import * as C from '../modes/career.js';
 import { clubScreen } from './club.js';
-import { playerScreen, reportScreen, revealScreen } from './player.js';
+import { aceOf, aceRow, playerScreen, reportScreen, revealScreen } from './player.js';
 import * as K from '../modes/cup.js';
 import { CHALLENGES, ChallengeJudge, starText, unlockedCount } from '../modes/challenge.js';
 import { Tutorial } from '../modes/tutorial.js';
 import { ACH, checkAch, book, starTotal, LV_RATE } from '../modes/records.js';
 import { reset, persistent } from '../core/save.js';
+import { PLAY } from '../data/roles.js';
 
 const fg = (c) => (luma(c) > 0.55 ? '#17181c' : '#ffffff');
 const put = (e, ...k) => add(e, k);
@@ -84,7 +85,7 @@ export const SCREENS = {
   versus(app, { mode }) {
     const d = app.data, s = d.set, pk = mode === 'pk'; if (d.last.op === d.last.me) d.last.op = d.last.me === 'bra' ? 'arg' : 'bra'; const ids = [...ALL].filter((i) => i !== d.last.me), me = teamOf(app, d.last.me);
     const vs = h('div', { class: 'card' }), drawV = () => { const op = teamById(d.last.op), nm = (t) => h('b', null, t.short, h('small', null, styleOf(t).name)); put(clear(vs), h('div', { class: 'scl', style: 'margin:0 0 4px' }, shirt(me.home, 52), nm(me), h('strong', { style: 'font-size:24px' }, '対'), nm(op), shirt(op.home, 52)), bars(null, [['自分の戦力', me.str], ['相手の戦力', op.str]])); }; drawV();
-    const tip = h('p', { class: 'tip' }), drawT = () => { const y = styleOf(teamById(d.last.op)); put(clear(tip), h('b', null, y.name), y.foe); }; drawT();
+    const tip = h('p', { class: 'tip' }), drawT = () => { const t = app.team(d.last.op), y = styleOf(t), p = aceOf(t.players); put(clear(tip), h('b', null, y.name), y.foe, h('br'), h('b', null, `要注意 ${p.name}`), PLAY[p.ps].note); }; drawT();
     const car = teamPick(app, ids, d.last.op, (id) => { d.last.op = id; drawV(); drawT(); });
     const ven = h('div', { class: 'venues' }, Object.entries(VENUES).map(([k, v]) => btn(d.last.venue === k ? 'on' : '', v.name, (e) => { d.last.venue = k; for (const c of ven.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); }))); for (const [i, k] of Object.keys(VENUES).entries()) ven.children[i].style.background = VCSS[k];
     for (const v of ven.children) v.style.background = VCSS[Object.keys(VENUES)[[...ven.children].indexOf(v)]];
@@ -149,7 +150,7 @@ function picker(app, { title, cur, next, ids, label = 'このチームでいく'
   const draw = () => {
     const t = teamOf(app, cur), ps = (t.players || app.team(cur).players), av = (k, f = () => true) => { const q = ps.filter(f); return Math.round(q.reduce((a, p) => a + p.st[k], 0) / q.length); }, fl = (p) => p.pos !== 'GK', y = styleOf(t);
     app.stage(app.team(cur), { dist: 6.5, y: 1.1, h: 0.22, a: 0.16, fov: 40, ox: innerWidth > innerHeight * 1.2 ? 1.5 : 0 }); put(clear(nm), h('h2', null, t.name));
-    put(clear(card), h('div', { class: 'sty' }, h('h3', null, y.name), h('span', { class: 'mu' }, `戦力 ${t.str}　${t.form}`)), h('p', { class: 'how' }, y.play), h('div', { class: 'b2' }, bars(null, [['攻撃', av('sht', (p) => p.pos === 'FW')], ['守備', av('def', (p) => p.pos === 'DF')]]), bars(null, [['パス', av('pas', fl)], ['速さ', av('spd', fl)]])));
+    put(clear(card), h('div', { class: 'sty' }, h('h3', null, y.name), h('span', { class: 'mu' }, `戦力 ${t.str}　${t.form}`)), h('p', { class: 'how' }, y.play), h('div', { class: 'b2' }, bars(null, [['攻撃', av('sht', (p) => p.pos === 'FW')], ['守備', av('def', (p) => p.pos === 'DF')]]), bars(null, [['パス', av('pas', fl)], ['速さ', av('spd', fl)]])), aceRow(ps, '注目の選手', t.home.c1));
   };
   const w = teamPick(app, L, cur, (id) => { cur = id; draw(); }); draw();
   return h('div', { class: 'scr pick' }, h('div', { class: 'head' }, btn('rnd', icon('back'), () => app.go('home'), { snd: 'back', aria: '戻る' }), h('h1', { style: 'color:#fff;font-size:22px;text-shadow:0 2px 0 rgba(0,0,0,.3)' }, title)), h('div', { style: 'flex:1' }), nm, w, card, h('div', { class: 'foot' }, btn('btn', label, () => next(cur), { snd: 'ok' })));
