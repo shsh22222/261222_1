@@ -2,7 +2,7 @@
 import { h, btn, icon, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
 import { SKIN_TONES, HAIR_COLORS, STAT_LABEL, overall, teamById, mainColor, luma, mix } from '../data/teams.js';
-import { GROW, TRAITS } from '../data/traits.js';
+import { COND, GROW, TRAITS } from '../data/traits.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import * as C from '../modes/career.js';
 import * as W from '../modes/world.js';
@@ -47,7 +47,7 @@ export function playerScreen(app, a) {
   const c = app.data.club, p = c.squad.find((q) => q.id === a.id); if (!p) return h('div', { class: 'scr' });
   frame(app, p, 'pose'); const s = starById(p.star), sheet = h('div', { class: 'sheet scroll' }), money = h('span', { class: 'pill yen' }), draw = () => {
     money.textContent = yen(c.money); const o = overall(p), full = o >= p.pot, first = c.order.includes(p.id), nums = C.freeNums(c, p);
-    put(clear(sheet), h('div', { class: 'ptop' }, h('b', { class: 'pov' }, o), h('div', null, h('p', null, h('span', { class: 'pos ' + p.pos }, p.pos), `${p.age}歳`, p.c ? `　${p.c}` : p.home ? '　下部組織の出身' : ''), h('p', { class: 'mu sm' }, `${first ? '先発' : '控え'}　伸びしろ${C.room(p)}　体力${Math.round(p.fit)}`))),
+    put(clear(sheet), h('div', { class: 'ptop' }, h('b', { class: 'pov' }, o), h('div', null, h('p', null, h('span', { class: 'pos ' + p.pos }, p.pos), `${p.age}歳`, p.c ? `　${p.c}` : p.home ? '　下部組織の出身' : ''), h('p', { class: 'mu sm' }, `${first ? '先発' : '控え'}　伸びしろ${C.room(p)}　${COND[p.cond].name === 'ふつう' ? '調子はふつう' : COND[p.cond].name}`))),
       s ? h('p', { class: 'tale' }, s.t) : '',
       p.pick ? h('div', { class: 'bid' }, h('b', null, '新しい特技を覚えられる'), h('p', null, 'どちらか1つを選ぶ。特技は3つまで'), p.pick.map((t) => h('button', { class: 'pkt', type: 'button', onclick: () => { C.learn(c, p, t); app.save(); audio.play('zone'); toast(`「${TRAITS[t].name}」を覚えた`); draw(); } }, h('b', null, TRAITS[t].name), h('span', null, TRAITS[t].note)))) : '',
       h('h3', null, '特技'), p.tr.length ? traits(p, true) : mu('まだない。試合に出て成長を重ねると覚える'),

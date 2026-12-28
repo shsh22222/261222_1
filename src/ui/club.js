@@ -8,6 +8,7 @@ import { LV_RATE } from '../modes/records.js';
 import { LEVELS } from '../sim/match.js';
 import { starById } from '../data/stars.js';
 import * as W from '../modes/world.js';
+import { COND } from '../data/traits.js';
 import { face, fullName, statBars, trText, traits, welcome, worldView, xpBar } from './player.js';
 import { seg, lvBtn, settle, resultPanel, titleOf, news } from './screens.js';
 
@@ -19,7 +20,7 @@ const nm = (c, id) => (id === 'me' ? c.short : teamById(id).short);
 const venueOf = (c, f) => ['day', 'sunset', 'night', 'day', 'rain', 'sunset', 'night', 'snow'][(c.season * 5 + c.day * 3 + c.div + (f?.cup ? 2 : 0)) % 8];
 const h3 = (t, r) => h('div', { class: 'row sp ch3' }, h('h3', null, t), r || '');
 const mu = (t) => h('p', { class: 'mu sm' }, t);
-const FIT = (p) => h('i', { class: 'fit' + (p.fit < 45 ? ' low' : p.fit < 70 ? ' mid' : ''), 'aria-label': `体力${Math.round(p.fit)}` }, h('u', { style: { width: Math.round(p.fit) + '%' } }));
+const FIT = (p) => h('i', { class: 'cnd c' + p.cond, role: 'img', 'aria-label': COND[p.cond].name, html: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4M4.500 11.500 12 4l7.500 7.500"/></svg>' });
 const row = (p, sub, fn, right) => { const kids = [h('span', { class: 'ov2' }, overall(p)), face(p, 40), h('span', null, h('b', null, h('span', { class: 'pos ' + p.pos }, p.pos), p.name), h('small', null, sub), p.tr?.length ? h('small', { class: 'tr1' }, trText(p)) : ''), right || '']; return fn ? h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); fn(); } }, kids) : h('div', { class: 'pl f5' }, kids); };
 const act = (list, ok = '閉じる', fn) => [...list, { label: ok, cls: 'sub', fn }];
 
@@ -41,6 +42,7 @@ function tabMatch({ app, c, col, body, redraw, go }) {
     h('div', { class: 'scl', style: 'margin:4px 0 10px' }, shirt(c.kit, 60, 10), h('b', null, c.short, h('br'), h('small', { class: 'mu' }, sty(c), h('br'), `戦力 ${C.strength(c)}`)), h('strong', { style: 'font-size:24px' }, '対'), h('b', null, op.short, h('br'), h('small', { class: 'mu' }, `${C.DIV_NAME[op.div]}　${sty(op)}`, h('br'), `戦力 ${op.str}`)), shirt(op.home, 60)),
     tip ? h('button', { class: 'pl tip', type: 'button', onclick: () => { audio.play('tap'); tip.id ? app.go('player', { id: tip.id, back: { tab: 'match' } }) : tip.to ? app.go(tip.to) : go(tip.tab, tip.arg || { view: 'world' }); } }, h('span', { class: 'mu sm' }, '次の一手'), h('span', null, tip.t), h('b', null, '見る')) : '',
     h('div', { class: 'row' }, btn('btn', '試合へ', () => startClub(app), { snd: 'ok' })), h('div', { class: 'two', style: 'margin-top:8px' }, btn('btn sm sub', '結果だけ見る', () => skip(app)), lvBtn(app)), h('p', { class: 'mu sm', style: 'margin:10px 0' }, `この強さで勝つと、ボーナス×${rate}。リーグ賞金は×${C.LV_PRIZE[Math.min(app.data.set.level, ...c.lvs)]}（今年いちばん低い強さで決まる）`));
+  const hot = c.squad.filter((p) => p.cond === 2); if (hot.length) put(body, h('p', { class: 'hotl' }, FIT(hot[0]), h('b', null, '絶好調'), hot.map((p) => p.name).join('、')));
   if (c.wd.aim) { const s = starById(c.wd.aim), q = W.stateOf(c, s.id).h; put(body, h('button', { class: 'aimm', type: 'button', onclick: () => { audio.play('tap'); go('market', { view: 'world' }); } }, face(W.starPlayer(s), 44), h('span', null, h('small', { class: 'mu' }, `本命「${s.nick}」`), h('b', null, s.name), h('i', { class: 'mtr hot' }, h('u', { style: { width: q + '%' } }))), h('strong', null, q))); }
   if (ev) put(body, h('div', { class: 'bid' }, h('b', null, 'クラブの出来事'), h('p', null, ev.t), h('div', { class: 'two' }, ...['b', 'a'].map((k) => btn('btn sm' + (k === 'b' ? ' sub' : ''), ev[k], () => { const t = C.answerEvent(c, k); app.save(); audio.play('ok'); if (t) toast(t); redraw(); })))));
   if (c.bid) { const p = c.squad.find((q) => q.id === c.bid.id); if (p) put(body, h('div', { class: 'bid' }, h('b', null, `${teamById(c.bid.club).short}から移籍の申し出`), h('p', null, `${p.name}（総合${overall(p)}・${p.age}歳）を${yen(c.bid.fee)}でほしい。相場は${yen(C.price(p))}`), h('div', { class: 'two' }, btn('btn sm sub', '断る', () => { C.answerBid(c, false); app.save(); redraw(); }), btn('btn sm', '売る', () => { const q = C.answerBid(c, true); app.save(); audio.play(q ? 'coin' : 'no'); toast(q ? `${q.name}を送り出した` : '人数が足りず、出せなかった'); redraw(); })))); }
@@ -60,11 +62,11 @@ function bracket(c) {
 function tabSquad({ app, c, body, redraw }) {
   const F = [['GK', 0, 0.05], ...FORMATIONS[c.form]], byId = (id) => c.squad.find((p) => p.id === id), sel = app.sel;
   const tapP = (id) => { if (app.sel == null) app.sel = id; else if (app.sel === id) app.sel = null; else { const i = c.order.indexOf(app.sel), j = c.order.indexOf(id); if (i >= 0) C.swap(c, i, id); else if (j >= 0) C.swap(c, j, app.sel); app.sel = null; app.save(); audio.play('ok'); } redraw(); };
-  put(body, seg(Object.keys(FORMATIONS).map((f) => [f, f]), c.form, (f) => { c.form = f; app.save(); redraw(); }), h('div', { class: 'row sp', style: 'margin:8px 0' }, h('span', { class: 'mu', style: 'font-size:14px' }, `${FORM_LABEL[c.form]}　戦力 ${C.strength(c)}`), btn('btn sm sub', 'おまかせ', () => { C.autoPick(c); app.sel = null; app.save(); toast('疲れも考えて選んだ'); redraw(); })),
+  put(body, seg(Object.keys(FORMATIONS).map((f) => [f, f]), c.form, (f) => { c.form = f; app.save(); redraw(); }), h('div', { class: 'row sp', style: 'margin:8px 0' }, h('span', { class: 'mu', style: 'font-size:14px' }, `${FORM_LABEL[c.form]}　戦力 ${C.strength(c)}`), btn('btn sm sub', 'おまかせ', () => { C.autoPick(c); app.sel = null; app.save(); toast('調子も考えて選んだ'); redraw(); })),
     h('label', { class: 'f' }, 'クラブの持ち味'), h('div', { class: 'chips lt' }, Object.entries(STYLES).map(([k, v]) => btn(k === (c.style || 'all') ? 'on' : '', v.name, () => { c.style = k; app.save(); redraw(); }))), h('p', { style: 'font-size:14px;margin:2px 0 10px' }, STYLES[c.style || 'all'].play),
-    h('div', { class: 'field' }, F.map(([pos, x, z], i) => { const p = byId(c.order[i]); return h('button', { type: 'button', class: sel === p.id ? 'on' : '', style: { left: 50 + x * 42 + '%', top: 91 - z * 100 + '%' }, onclick: () => { audio.play('tap'); tapP(p.id); } }, shirt(i ? c.kit : { pat: 'plain', c1: '#ffd23e', c2: '#17181c', num: '#17181c' }, 40, p.num), h('span', null, p.name), h('em', null, overall(p) + (p.pos === pos ? '' : ' ↓')), FIT(p)); })),
-    mu(sel == null ? '入れ替える2人を順番に選ぶ。↓は本職ではない位置。棒は体力で、出つづけると減り、試合の終わりに足が止まる' : `${byId(sel)?.name}と入れ替える選手を選ぶ`),
-    c.squad.filter((p) => !c.order.includes(p.id)).sort((x, y) => overall(y) - overall(x)).map((p) => row(p, `${p.age}歳　背番号${p.num}`, () => tapP(p.id), h('span', { class: 'rt' }, FIT(p), h('small', { class: 'mu' }, sel === p.id ? '選択中' : '控え')))));
+    h('div', { class: 'field' }, F.map(([pos, x, z], i) => { const p = byId(c.order[i]); return h('button', { type: 'button', class: sel === p.id ? 'on' : '', style: { left: 50 + x * 42 + '%', top: 91 - z * 100 + '%' }, onclick: () => { audio.play('tap'); tapP(p.id); } }, shirt(i ? c.kit : { pat: 'plain', c1: '#ffd23e', c2: '#17181c', num: '#17181c' }, 40, p.num), h('span', null, p.name), h('em', null, overall(p) + (p.pos === pos ? '' : ' ↓'), FIT(p))); })),
+    mu(sel == null ? '入れ替える2人を順番に選ぶ。↓は本職ではない位置。矢印は調子で、試合ごとに変わる。続けて出しても下がらない' : `${byId(sel)?.name}と入れ替える選手を選ぶ`),
+    c.squad.filter((p) => !c.order.includes(p.id)).sort((x, y) => overall(y) - overall(x)).map((p) => row(p, `${p.age}歳　背番号${p.num}`, () => tapP(p.id), h('span', { class: 'rt' }, h('span', { class: 'cnl' }, COND[p.cond].name, FIT(p)), h('small', { class: 'mu' }, sel === p.id ? '選択中' : '控え')))));
 }
 
 // ---- 移籍 ----
@@ -148,7 +150,7 @@ export function startClub(app) {
 }
 function skip(app) {
   const c = app.data.club, f = C.nextFixture(c), op = teamById(f.op);
-  dialog({ title: '結果だけ見る', body: `${op.short}戦を、いまの戦力と体力で決めます。コインはもらえません。`, actions: [{ label: 'やめる', cls: 'sub' }, { label: '結果を見る', snd: 'ok', fn: () => {
+  dialog({ title: '結果だけ見る', body: `${op.short}戦を、いまの戦力と調子で決めます。コインはもらえません。`, actions: [{ label: 'やめる', cls: 'sub' }, { label: '結果を見る', snd: 'ok', fn: () => {
     const o = C.simulate(c), [a, b] = o.score; app.save(); audio.play(a > b ? 'win' : 'ok');
     dialog({ title: o.cup ? cupTitle(o) : titleOf({ diff: a - b }), body: [h('div', { class: 'scl' }, shirt(c.kit, 46), h('strong', { style: 'font-size:34px' }, `${a} − ${b}`), shirt(op.home, 46)), o.pens ? h('p', null, `PK戦　${o.pens[0]} − ${o.pens[1]}`) : '', derbyLine(c, o), aimLine(o), upList(o.ups), moneyList(o.money)], actions: [{ label: '次へ', snd: 'ok', fn: () => after(app, o) }] });
   } }] });

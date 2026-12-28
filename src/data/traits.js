@@ -6,7 +6,7 @@ export const TRAITS = {
   long: { name: '遠め自慢', note: '20m前後からも決める', pos: A, k: { range: 4, sig: 0.85 } },
   head: { name: '空の王', note: '高い球の競り合いに強い', pos: A, k: { head: 0.2 } },
   dash: { name: '快足', note: '走るのが速い', pos: A, k: { run: 1.06, carry: 0.02 } },
-  iron: { name: '鉄人', note: 'ばてにくく、続けて出られる', pos: A, k: { tire: 0.5 } },
+  iron: { name: '鉄人', note: 'ばてにくく、不調にもならない', pos: A, k: { tire: 0.5 } },
   drib: { name: '吸いつく足', note: '体を寄せられても失わない', pos: A, k: { hold: 0.55, carry: 0.03 } },
   trick: { name: '魔術師', note: '「かわす」が決まりやすい', pos: A, k: { feint: 0.2, beatG: 1.8 } },
   eye: { name: '司令塔', note: 'パスが正確で切られにくい', pos: ['GK', ...A], k: { perr: 0.5, slip: 0.14 } },
@@ -27,6 +27,9 @@ export function traitFx(list) {
   cache.set(key, r); return r;
 }
 export const canLearn = (p) => Object.keys(TRAITS).filter((t) => TRAITS[t].pos.includes(p.pos) && !p.tr?.includes(t));
+// 調子: 試合ごとに変わる。up は全能力への上乗せ。不調でも少し下がるだけで、休ませる必要はない
+export const COND = { 2: { name: '絶好調', up: 4 }, 1: { name: '好調', up: 2 }, 0: { name: 'ふつう', up: 0 }, '-1': { name: '不調', up: -2 } };
+export const condUp = (p) => COND[p.cond ?? 0].up;
 // 成長タイプ
 export const GROW = {
   std: { name: 'ふつう', note: '年相応に育つ' },

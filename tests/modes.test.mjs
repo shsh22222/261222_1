@@ -9,6 +9,7 @@ import { RNG } from '../src/core/math.js';
 import { Bot } from './bot.mjs';
 const kit = teamById('sak').home, away = teamById('sak').away;
 const ok = (c) => {
+  for (const p of c.squad) assert.ok(p.gt && p.tr && p.cond >= -1 && p.cond <= 2, `${p.name}の特技・成長・調子`);
   assert.equal(new Set(c.order).size, 7); assert.ok(c.squad.length <= C.SQUAD_MAX && c.squad.length >= 8, '人数 ' + c.squad.length); assert.ok(c.order.every((id) => c.squad.some((p) => p.id === id)), '先発が登録にいる');
   assert.equal(new Set(c.squad.map((p) => p.num)).size, c.squad.length, '背番号が重ならない'); assert.ok(c.squad.some((p) => p.pos === 'GK')); assert.ok(Number.isFinite(c.money));
   for (const d of [1, 2, 3, 4]) assert.equal(Object.values(c.w.div).filter((x) => x === d).length + (c.div === d ? 1 : 0), 8, d + '部は8クラブ');
@@ -87,3 +88,8 @@ test('チャレンジ: PKを止められなければ失敗になる', () => {
   }
 });
 test('クラブ経営: 売った選手は、その年は買い戻せない', () => { const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 8 }); c.money = 99999; const p = c.squad.find((q) => !c.order.includes(q.id) && q.pos !== 'GK'), club = Object.keys(c.w.sq)[25]; c.bid = { id: p.id, club, fee: 300 }; assert.equal(C.answerBid(c, true), p); const q = c.w.sq[club].find((x) => x.name === p.name && c.sold.includes(x.id)); assert.ok(q); assert.equal(C.offer(c, q.id, 90000).k, 'will'); });
+
+test('クラブ経営: 全試合に続けて出しても調子は偏らず、体力の値は残らない', () => {
+  const n = { '-1': 0, 0: 0, 1: 0, 2: 0 }, b = { ...n }; for (let seed = 1; seed < 9; seed++) { let c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed }); c.squad[0].fit = 12; delete c.squad[0].cond; c = C.upgrade(c); const same = c.order.slice(); for (let y = 0; y < 3; y++) { while (C.nextFixture(c)) { C.finishMatch(c, { my: 1, op: 1 }); for (const p of c.squad) { assert.ok(!('fit' in p) && p.cond in n); (same.includes(p.id) ? n : b)[p.cond]++; } } C.endSeason(c); C.closeSeason(c); } }
+  const avg = (o) => Object.entries(o).reduce((a, [k, v]) => a + k * v, 0) / Object.values(o).reduce((a, v) => a + v, 0); console.log('# 調子 出場', JSON.stringify(n), avg(n).toFixed(2), '控え', JSON.stringify(b), avg(b).toFixed(2)); assert.ok(avg(n) >= avg(b) - 0.08, '出つづけても不利にならない'); assert.ok(n[-1] < n[0] && n[2] > 0);
+});

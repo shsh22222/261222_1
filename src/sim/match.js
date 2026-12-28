@@ -6,7 +6,7 @@ import { FORMATIONS } from '../data/teams.js';
 import { thinkTeam, carrierAI, interceptOf, baseSpot } from './ai.js';
 import { keeperAI, keeperReact, keeperContact } from './keeper.js';
 import { styleFx } from './style.js';
-import { traitFx } from '../data/traits.js';
+import { condUp, traitFx } from '../data/traits.js';
 import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 
@@ -81,10 +81,10 @@ export class Match {
       this.teams[t].players.slice(0, 7).forEach((d, i) => {
         const slot = i === 0 ? ['GK', 0, 0.03] : this.tm[t].form[i - 1];
         this.players.push({
-          id: this.players.length, team: t, idx: i, d, name: d.name, num: d.num, gk: i === 0, role: slot[0], st: d.st, k: traitFx(d.tr), // k: 特技の効き目
+          id: this.players.length, team: t, idx: i, d, name: d.name, num: d.num, gk: i === 0, role: slot[0], st: condUp(d) ? Object.fromEntries(Object.entries(d.st).map(([k, v]) => [k, clamp(v + condUp(d), 1, 99)])) : d.st, k: traitFx(d.tr), // k: 特技の効き目
          
           x: 0, z: 0, y: 0, vx: 0, vz: 0, h: 0, dx: 0, dz: 0, spd: 0, sprint: false,
-          state: 'run', t: 0, dur: 0, cd: 0, stun: 0, en: 0.6 + (d.fit ?? 100) * 0.004, enMax: 0.6 + (d.fit ?? 100) * 0.004, phase: this.rng.next() * 6, lean: 0, v1: 0, v2: 0,
+          state: 'run', t: 0, dur: 0, cd: 0, stun: 0, en: 1, enMax: 1, phase: this.rng.next() * 6, lean: 0, v1: 0, v2: 0,
           out: !!(o.missing && o.missing[t] && o.missing[t].includes(i)), yellow: 0, feint: 0, prot: 0, think: this.rng.next() * 0.3, tx: 0, tz: 0, spotT: 0, run: 0, tackleCd: 0, headCd: 0,
           s: { g: 0, a: 0, sh: 0, pa: 0, po: 0, tk: 0, sv: 0, r: 6 },
         });
@@ -114,7 +114,7 @@ export class Match {
   }
   // 土壇場: 終盤、勝っていないときに力が増す
   hot(p) { return p.k.clutch && this.late > 0.65 && this.score[p.team] <= this.score[1 - p.team]; }
-  vmax(p) { return (5.6 + p.st.spd * 0.021) * this.lv(p.team).speed * this.fx[p.team].run * p.k.run * (this.hot(p) ? 1.06 : 1) * (this.wet > 1 ? 0.95 : 1) * lerp(0.9, 1, invLerp(0.45, 0.8, p.enMax)); } // 体力の低いまま出た選手は、終盤ほど足が重い
+  vmax(p) { return (5.6 + p.st.spd * 0.021) * this.lv(p.team).speed * this.fx[p.team].run * p.k.run * (this.hot(p) ? 1.06 : 1) * (this.wet > 1 ? 0.95 : 1); }
   addGauge(t, v) {
     if (this.special || this.noGauge) return;
     if (this.user >= 0) v *= t === this.user ? 1 + this.aid * 0.5 : LEVELS[this.level].gauge; // やさしいほど必殺が早くたまる
