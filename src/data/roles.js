@@ -14,30 +14,35 @@ export const aptUp = (p, role) => APT_UP[apt(p, role)];
 export const LEARN_AT = [14, 9, 4]; // その位置で、あと何試合出ると本職になるか（×・△・○）。途中で△、○と上がっていく
 
 // プレースタイル: 能力は変えず、球を持たないときの動き方を変える。ro に合う位置で出たときだけ働く
-// run 裏へ走る回数 / in 攻撃で中へ絞る(1より小)・開く(1より大) / adv 攻撃の高さ / back 守備の高さ / sup 支える位置[前,内,外]の好み(負なら寄る)
-// box ゴール前へ入る好み(負なら入る) / lap 外を追い越す好み / prs 奪いに出る好み(m) / lane 走る通り道 / keep 前へ出ない / out キーパーの出足 / steer 持ったときの向き
+// 攻撃: run 裏へ走る人に選ばれやすさ / from 球よりこの距離(m)後ろからでも走り出す / in 中へ絞る(1より小)・開く(1より大) / adv 持ち場の高さ / sup 支える位置[前,内,外]の好み(負なら寄る)
+// box ゴール前へ入る好み(負なら入る) / lap 外を追い越す割合 / lane 走る通り道と、持ったときの向き / keep 前へ出ない / line 最終ラインの肩に立つ / goal ゴール前で待つ / post 前で受けて味方を走らせる / cen 支えるとき真ん中を好む / hole 相手の最終ラインからこの距離(m)手前の、間で待つ / hub 自動で動く味方がパスを集める
+// near 球へ寄る割合 / under 球よりこの距離(m)後ろにいる / eng 持ち場まで全力で走る / 守備: back 持ち場の高さ / prs 奪いに出る好み(m) / hunt この距離(m)なら2人目でも寄せる / out キーパーの出足
 export const PLAY = {
-  poach: { name: '裏抜け', note: '守備の裏へ何度も飛び出す', ro: ['CF', 'AT', 'WG'], k: { run: 2.4, adv: 0.03, sup: [2, 3, 3] } },
-  target: { name: 'くさび役', note: '前で受けて、味方が上がる時間を作る', ro: ['CF', 'AT'], k: { run: 0.35, in: 0.6, sup: [-5, 0, 2], adv: -0.02 } },
-  fin: { name: '仕留め屋', note: 'ゴール前から離れず、折り返しを待つ', ro: ['CF', 'AT'], k: { run: 0.9, in: 0.5, adv: 0.04, box: -6, sup: [1, 4, 4] } },
-  drop: { name: '引いて組み立て', note: '中盤へ下りて、パスをさばく', ro: ['CF', 'AT', 'OM'], k: { run: 0.45, adv: -0.1, sup: [0, -5, -1] } },
-  cut: { name: '切り込み', note: '外から中へ入り、ゴールをねらう', ro: ['WG', 'AT'], k: { run: 1.3, in: 0.66, box: -3, lane: 'in', steer: 'in' } },
-  wide: { name: '縦突破', note: 'ライン際に開き、縦へ抜けて折り返す', ro: ['WG', 'SB'], k: { run: 1.5, in: 1.14, lane: 'out', steer: 'out', sup: [0, 3, -3] } },
-  maker: { name: '配球役', note: '球の近くへ寄り、パスの中心になる', ro: ['OM', 'DM', 'AT'], k: { run: 0.5, sup: [0, -4, -3] } },
-  late: { name: '飛び出し', note: '2列目からゴール前へ走り込む', ro: ['OM', 'DM', 'AT'], k: { run: 1.9, adv: 0.03, box: -5 } },
-  anchor: { name: '守備の番人', note: '前へ出ず、守備の前に立ちつづける', ro: ['DM'], k: { run: 0, adv: -0.12, back: -0.02, in: 0.6, box: 30, lap: 30, keep: 1 } },
-  hunter: { name: '刈り取り', note: '球を持った相手へ、まっ先に寄せる', ro: ['DM', 'CB'], k: { prs: 2.2, back: 0.02, run: 0.7 } },
-  box2: { name: '往復型', note: '攻めも守りも、端から端まで走る', ro: ['DM', 'OM', 'WG'], k: { run: 1.4, adv: 0.05, back: -0.05, box: -2 } },
-  regista: { name: '底からの組み立て', note: '低い位置で受けて、攻めを始める', ro: ['DM', 'CB'], k: { run: 0.2, adv: -0.05, sup: [2, -5, -2] } },
-  lap: { name: '攻め上がり', note: '外を追い越して、攻めに加わる', ro: ['SB'], k: { adv: 0.1, lap: -8, in: 1.1, run: 0.6, sup: [0, 0, -4] } },
-  stay: { name: '守り優先', note: '上がらずに、裏の守りを固める', ro: ['SB', 'CB'], k: { adv: -0.07, back: -0.02, lap: 30, box: 30, keep: 1 } },
+  poach: { name: '裏抜け', note: '守備の裏へ何度も飛び出す', ro: ['CF', 'AT', 'WG'], k: { run: 4, line: 1, sup: [2, 3, 3] } },
+  target: { name: 'くさび役', note: '前で受けて、味方が上がる時間を作る', ro: ['CF', 'AT'], k: { run: 0.15, in: 0.5, post: 1, hub: 0.03, cen: 0.07, sup: [-6, 2, 4] } },
+  fin: { name: '仕留め屋', note: 'ゴール前から離れず、折り返しを待つ', ro: ['CF', 'AT'], k: { run: 0.9, in: 0.5, goal: 1, box: -8, eng: 1, sup: [3, 6, 6] } },
+  drop: { name: '引いて組み立て', note: '中盤へ下りて、パスをさばく', ro: ['CF', 'AT', 'OM'], k: { run: 0.3, adv: -0.13, hole: 0, hub: 0.03, cen: 0.08, sup: [1, -7, -2] } },
+  cut: { name: '切り込み', note: '外から中へ入り、ゴールをねらう', ro: ['WG', 'AT'], k: { run: 1.6, in: 0.5, box: -3, lane: 'in' } },
+  wide: { name: '縦突破', note: 'ライン際に開き、縦へ抜けて折り返す', ro: ['WG', 'SB'], k: { run: 1.8, in: 1.25, lap: 0.35, lane: 'out', box: 4, sup: [0, 4, -3] } },
+  maker: { name: '配球役', note: '球の近くへ寄り、パスの中心になる', ro: ['OM', 'DM', 'AT'], k: { run: 0.3, near: 0.45, hub: 0.05, sup: [-3, -7, -7] } },
+  late: { name: '飛び出し', note: '2列目からゴール前へ走り込む', ro: ['OM', 'DM', 'AT'], k: { run: 3.5, from: 14, hole: 9, box: -7, eng: 1, sup: [2, 1, 1] } },
+  anchor: { name: '守備の番人', note: '前へ出ず、守備の前に立ちつづける', ro: ['DM'], k: { run: 0, adv: -0.14, back: -0.02, box: 30, keep: 1, under: 7, cen: 0.08, sup: [8, 3, 3] } },
+  hunter: { name: '刈り取り', note: '球を持った相手へ、まっ先に寄せる', ro: ['DM', 'CB'], k: { prs: 3.5, back: 0.02, run: 0.7, hunt: 9 } },
+  box2: { name: '往復型', note: '攻めも守りも、端から端まで走る', ro: ['DM', 'OM', 'WG'], k: { run: 1.4, adv: 0.12, hole: 0, back: -0.055, box: -3, eng: 1, sup: [-2, 1, 1] } },
+  regista: { name: '底からの組み立て', note: '低い位置で受けて、攻めを始める', ro: ['DM', 'CB'], k: { run: 0.1, adv: -0.03, under: 4, hub: 0.05, cen: 0.05, sup: [5, -6, -3] } },
+  lap: { name: '攻め上がり', note: '外を追い越して、攻めに加わる', ro: ['SB'], k: { adv: 0.1, lap: 0.8, in: 1.15, eng: 1, sup: [0, 0, -4] } },
+  stay: { name: '守り優先', note: '上がらずに、裏の守りを固める', ro: ['SB', 'CB'], k: { adv: -0.09, lap: -1, box: 30, keep: 1, under: 6, sup: [6, 0, 0] } },
   step: { name: '迎え撃ち', note: '前へ出て、受ける相手から奪う', ro: ['CB', 'SB'], k: { prs: 1.6, back: 0.03 } },
   sweep: { name: '飛び出すキーパー', note: '高めに立ち、裏の球へ早く出る', ro: ['GK'], k: { out: 1.35 } },
   guard: { name: '残るキーパー', note: 'ゴール前に残り、シュートに備える', ro: ['GK'], k: { out: 0.75 } },
 };
-const NONE = { run: 1, in: 1, adv: 0, back: 0, sup: [0, 0, 0], box: 0, lap: 0, prs: 0, lane: '', keep: 0, out: 1, steer: '' };
-const fxs = Object.fromEntries(Object.entries(PLAY).map(([k, v]) => [k, { ...NONE, ...v.k }]));
-export const playFx = (p, role) => (p.ps && PLAY[p.ps].ro.includes(role) ? fxs[p.ps] : NONE);
+const NONE = { run: 1, from: 5, in: 1, adv: 0, back: 0, sup: [0, 0, 0], box: 0, lap: 0, prs: 0, lane: '', keep: 0, line: 0, goal: 0, post: 0, cen: 0, hole: 0, hub: 0, near: 0, under: 0, eng: 0, hunt: 0, out: 1 };
+// 細かいポジションごとの、もとの動き。プレースタイルはこの上に重ねる
+const BASE = { CB: { sup: [3, 0, 0] }, SB: { lap: 0.25, sup: [2, 0, 0] }, DM: { sup: [3, -1, 0], run: 0.6 }, OM: { sup: [-2, 4, 4], hole: 5.5 }, WG: { sup: [1, 2, -1] }, AT: { sup: [-2, 1, 1], hole: 3 } };
+const mixFx = (a, b = {}) => { const r = { ...a, ...b }; if (b.sup) r.sup = a.sup.map((v, i) => v + b.sup[i]); if (b.lap) r.lap = Math.max(0, a.lap + b.lap); return r; };
+const base = Object.fromEntries(Object.keys(ROLES).map((r) => [r, mixFx(NONE, BASE[r])])), fxs = {};
+for (const [k, v] of Object.entries(PLAY)) for (const r of v.ro) fxs[k + r] = mixFx(base[r], v.k);
+export const playFx = (p, role) => fxs[p.ps + role] || base[role] || NONE;
 
 // 利き足。逆足の精度 wf は 1〜4。a は体の向きから見た蹴る方向（正が左）
 // 左へは右足、右へは左足で蹴るのが自然。ただし正面から外へ30度までと、ほぼ真後ろは、体をひねって利き足で蹴れる
