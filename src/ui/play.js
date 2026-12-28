@@ -1,6 +1,7 @@
 // 1試合の進行役。エンジン・3D・音・操作をつなぐ
 import { Match, F } from '../sim/match.js';
 import { MatchView } from '../render/view.js';
+import { playFx } from '../data/roles.js';
 import { pickKits, mainColor, luma, FORMATIONS, STYLES } from '../data/teams.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
@@ -69,7 +70,7 @@ export class Play {
       this.view.handle(e); this.cfg.judge?.event(e, m); this.cfg.tutorial?.event(e, m); const mine = e.p && e.p.team === u;
       switch (e.type) {
         case 'kick': this.wasSave = false; audio.play('kick', Math.min(1, e.v / 24)); break;
-        case 'shot': audio.play('shot', e.power); if (e.D < 24) audio.play('ooh'); if (!mine) this.say(`${e.p.name}、撃ってきた！`); break;
+        case 'shot': audio.play('shot', e.power); if (e.D < 24) audio.play('ooh'); if (mine && e.weak) H.popup('逆足', 'bad'); if (!mine) this.say(`${e.p.name}、撃ってきた！`); break;
         case 'header': audio.play('head'); break;
         case 'bounce': audio.play('bounce', e.v * 0.02); break;
         case 'trap': audio.play('trap'); break;
@@ -123,7 +124,7 @@ export class Play {
   scoreline() { const m = this.m, nm = (t) => { const s = m.teams[t].short; return h('b', { style: { fontSize: s.length > 5 ? '12px' : s.length > 3 ? '14px' : '16px', whiteSpace: 'nowrap', letterSpacing: s.length > 3 ? '-.04em' : 0 } }, s); }; return h('div', { class: 'scl' }, shirt(this.kits[0], 42), nm(0), h('strong', null, `${m.score[0]} − ${m.score[1]}`), nm(1), shirt(this.kits[1], 42)); }
   tactics() {
     const m = this.m, seg = (opts, cur, fn) => { const w = h('div', { class: 'seg' }); opts.forEach(([v, l]) => w.append(btn(v === cur ? 'on' : '', l, (e) => { for (const c of w.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); fn(v); }))); return w; };
-    return h('div', { class: 'tac' }, h('label', null, '攻め方'), seg([[-1, '守備的'], [0, 'ふつう'], [1, '攻撃的']], m.mental[0], (v) => (m.mental[0] = v)), h('label', null, '陣形'), seg(Object.keys(FORMATIONS).map((f) => [f, f]), m.tm[0].form0, (f) => { m.tm[0].form = FORMATIONS[f]; m.tm[0].form0 = f; m.players.forEach((p) => { if (p.team === 0 && !p.gk) p.role = FORMATIONS[f][p.idx - 1][0]; }); }));
+    return h('div', { class: 'tac' }, h('label', null, '攻め方'), seg([[-1, '守備的'], [0, 'ふつう'], [1, '攻撃的']], m.mental[0], (v) => (m.mental[0] = v)), h('label', null, '陣形'), seg(Object.keys(FORMATIONS).map((f) => [f, f]), m.tm[0].form0, (f) => { m.tm[0].form = FORMATIONS[f]; m.tm[0].form0 = f; m.players.forEach((p) => { if (p.team === 0 && !p.gk) { [p.role, , , p.sr] = FORMATIONS[f][p.idx - 1]; p.y0 = playFx(p.d, p.sr); } }); }));
   }
   statRows() {
     const [a, b] = this.m.stats, ps = a.poss + b.poss || 1, pc = (x) => Math.round((x.passOk / Math.max(1, x.pass)) * 100), R = [['支配率', Math.round((a.poss / ps) * 100), 100 - Math.round((a.poss / ps) * 100), '%'], ['シュート', a.shots, b.shots], ['枠内', a.on, b.on], ['パス成功', pc(a), pc(b), '%'], ['奪取', a.tackle, b.tackle], ['セーブ', a.save, b.save]];

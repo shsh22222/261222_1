@@ -29,11 +29,11 @@ export function baseSpot(m, p, posTeam, bx, bz, out = {}) {
   const ab = clamp01((bz * s + F.HL) / (2 * F.HL)), mn = clamp(m.mental[p.team] + m.mood[p.team], -1.6, 1.6);
   let a, x;
   if (att) {
-    a = f[2] * 0.55 + ab * 0.52 + 0.02 + mn * 0.06;
-    a = clamp(a, { DF: 0.16, MF: 0.32, FW: 0.5 }[f[0]], { DF: 0.6 + mn * 0.06, MF: 0.84, FW: 0.93 }[f[0]]);
-    x = f[1] * F.HW * 0.88 + bx * 0.1;
+    a = f[2] * 0.55 + ab * 0.52 + 0.02 + mn * 0.06 + p.y0.adv;
+    a = clamp(a, { DF: 0.16, MF: 0.32, FW: 0.5 }[f[0]], { DF: 0.6 + mn * 0.06 + Math.max(0, p.y0.adv) * 1.4, MF: 0.84, FW: 0.93 }[f[0]]);
+    x = f[1] * F.HW * 0.88 * p.y0.in + bx * 0.1;
   } else {
-    a = f[2] * 0.5 + ab * 0.45 - 0.045 + mn * 0.075;
+    a = f[2] * 0.5 + ab * 0.45 - 0.045 + mn * 0.075 + p.y0.back;
     a = clamp(a, { DF: 0.1, MF: 0.17, FW: 0.34 }[f[0]], { DF: 0.5 + mn * 0.05, MF: 0.66, FW: 0.78 }[f[0]]);
     x = f[1] * F.HW * 0.6 + bx * 0.36;
   }
@@ -66,12 +66,14 @@ function support(m, p, o, ox, oz, s, field) {
 // 縦に走る先の候補から、守備のいない所を選ぶ
 function freeLane(m, p, s) {
   let best = p.x, bs = -99; const z = Math.min(F.HL - 6, p.z * s + 11) * s;
-  for (const k of [0, -5, 5, -9, 9]) { const x = clamp(p.x + k, -F.HW + 3, F.HW - 3), v = Math.min(7, m.nearestOpp(x, z, p.team, true).d) - Math.abs(k) * 0.12 + m.rng.range(0, 2.5); if (v > bs) { bs = v; best = x; } }
+  for (const k of [0, -5, 5, -9, 9]) { const x = clamp(p.x + k, -F.HW + 3, F.HW - 3), v = Math.min(7, m.nearestOpp(x, z, p.team, true).d) - Math.abs(k) * 0.12 + m.rng.range(0, 2.5) + (p.y0.lane === 'in' ? -Math.abs(x) * 0.22 : p.y0.lane === 'out' ? Math.abs(x) * 0.22 : 0); if (v > bs) { bs = v; best = x; } }
   return best;
 }
+// 裏へ走る選手を、プレースタイルの走りたがり具合で選ぶ
+function pickRun(m, c) { const w = c.reduce((a, p) => a + p.y0.run, 0); let u = m.rng.next() * w; for (const p of c) { u -= p.y0.run; if (u < 0) return p; } return null; }
 function lap(m, t, field, own, s) {
   const sd = Math.sign(own.x); let best = null, bd = 15;
-  for (const p of field) { if (p === own || p.run > 0 || p.en < 0.35 || (p.z - own.z) * s > 1) continue; const d = hyp(p.x - own.x, p.z - own.z) + (Math.sign(p.x) === sd ? 0 : 5); if (d < bd) { bd = d; best = p; } }
+  for (const p of field) { if (p === own || p.run > 0 || p.en < 0.35 || (p.z - own.z) * s > 1) continue; const d = hyp(p.x - own.x, p.z - own.z) + (Math.sign(p.x) === sd ? 0 : 5) + p.y0.lap; if (d < bd) { bd = d; best = p; } }
   if (best) { best.run = 2; best.sup = 0; best.runX = sd * (F.HW - 2.5); best.runZ = null; }
 }
 export function thinkTeam(m, t, dt) {
@@ -96,7 +98,7 @@ export function thinkTeam(m, t, dt) {
     tm.runT -= dt;
     if (own && own.team === t && tm.runT <= 0 && live && bz * s > -14) {
       const c = field.filter((p) => p !== own && p.role !== 'DF' && p.run <= 0 && p.en > 0.2 && (p.z - own.z) * s > -5);
-      const r = c.length ? m.rng.pick(c) : null;
+      const r = c.length ? pickRun(m, c) : null;
       if (r) { r.run = m.rng.range(1.3, 2.1); r.runX = freeLane(m, r, s); r.runZ = null; }
       // 外を追い越す: サイドで持ったら、後ろの味方が外側を駆け上がる
       else if (Math.abs(own.x) > 7) lap(m, t, field, own, s);
@@ -107,7 +109,7 @@ export function thinkTeam(m, t, dt) {
       const sd = Math.sign(own.x), c = field.filter((p) => p !== own && (p.role !== 'DF' || p.z * s > F.HL - 18) && p.box !== own);
       for (const [x, z] of [[sd * 1.8, 5], [-sd * 4.2, 6.5], [-sd * 0.5, 12.5]]) {
         if (field.some((p) => p.box === own && p.runX === x)) continue;
-        c.sort((a, b) => hyp(a.x - x, a.z - s * (F.HL - z)) - hyp(b.x - x, b.z - s * (F.HL - z)));
+        c.sort((a, b) => hyp(a.x - x, a.z - s * (F.HL - z)) + a.y0.box - hyp(b.x - x, b.z - s * (F.HL - z)) - b.y0.box);
         const p = c[0]; if (!p || hyp(p.x - x, p.z - s * (F.HL - z)) > 19) break;
         c.shift(); p.box = own; p.run = 2.2; p.runX = x; p.runZ = s * (F.HL - z); p.sup = 0;
       }
@@ -121,13 +123,13 @@ export function thinkTeam(m, t, dt) {
       const wide = Math.abs(ox) > F.HW - 9;
       for (const k of [1, 2, 3]) {
         const sx = ox + (k === 1 ? 0 : k === 2 ? -side * 7.5 : wide ? -side * 2 : side * 7.5), sz = oz + (k === 1 ? 8 : k === 3 && wide ? -8 : -1) * s; let best = null, bd = 1e9;
-        for (const p of c) { if (p.sup) continue; const d = hyp(p.x - sx, p.z - sz) - (old.get(p) === k ? 2 : 0) + (k === 1 && p.role === 'DF' ? 2 : 0); if (d < bd) { bd = d; best = p; } }
+        for (const p of c) { if (p.sup) continue; const d = hyp(p.x - sx, p.z - sz) - (old.get(p) === k ? 2 : 0) + (k === 1 && p.role === 'DF' ? 2 : 0) + p.y0.sup[k - 1]; if (d < bd) { bd = d; best = p; } }
         if (best && bd < 20) { best.sup = k; if (old.get(best) !== k) best.spotT = 0; }
       }
     }
     // 出したら動く: 短いパスを出した選手はその場に残らず、受け手から離れながら前へ抜ける（ワンツーの受け手になる）。疲れているときは走らない
     const pp = m.prevPass;
-    if (live && own && pp && pp !== own && pp !== tm.gone && pp.team === t && !pp.gk && pp.run <= 0 && pp.en > 0.55 && hyp(pp.x - own.x, pp.z - own.z) < 7) { tm.gone = pp; if (pp.role !== 'DF' || bz * s > -4) { pp.run = 1.2; pp.sup = 0; pp.runZ = null; pp.runX = clamp(pp.x + (Math.sign(pp.x - own.x) || 1) * 5, -F.HW + 3, F.HW - 3); } }
+    if (live && own && pp && pp !== own && pp !== tm.gone && pp.team === t && !pp.gk && pp.run <= 0 && pp.en > 0.55 && hyp(pp.x - own.x, pp.z - own.z) < 7) { tm.gone = pp; if (!pp.y0.keep && (pp.role !== 'DF' || bz * s > -4)) { pp.run = 1.2; pp.sup = 0; pp.runZ = null; pp.runX = clamp(pp.x + (Math.sign(pp.x - own.x) || 1) * 5, -F.HW + 3, F.HW - 3); } }
     if (!own) tm.gone = null;
     // 相手の最終ライン（キーパー除く）
     let line = -99;
@@ -180,7 +182,7 @@ export function thinkTeam(m, t, dt) {
     for (const p of field) {
       if (p.stun > 0.2) continue;
       const beaten = (own.z - p.z) * s < 0 ? 4 : 0;
-      const c = hyp(p.x - own.x, p.z - own.z) + beaten - (p.presser ? 1.2 : 0);
+      const c = hyp(p.x - own.x, p.z - own.z) + beaten - (p.presser ? 1.2 : 0) - p.y0.prs;
       if (c < pc) { pc = c; presser = p; }
     }
   } else presser = chaser;
@@ -322,7 +324,7 @@ export function carrierAI(m, p, dt) {
   p.dx = Math.sin(p.dirA ?? 0) * v; p.dz = Math.cos(p.dirA ?? 0) * v; p.sprint = v > m.vmax(p) * 1.05 && p.en > 0.15;
 }
 function steer(m, p, s) {
-  const tx = clamp(p.x * (p.z * s > F.HL - 16 ? 0.2 : 0.75), -14, 14), base = Math.atan2(tx - p.x, s * F.HL - p.z);
+  const st = p.y0.steer, tx = clamp(p.x * (st === 'in' ? (p.z * s > 4 ? 0.2 : 0.7) : st === 'out' ? (p.z * s > F.HL - 11 ? 0.3 : 1.05) : p.z * s > F.HL - 16 ? 0.2 : 0.75), -16, 16), base = Math.atan2(tx - p.x, s * F.HL - p.z);
   let best = 1e9, ba = base;
   for (let i = -6; i <= 6; i++) {
     const a = base + i * 0.3, sx = Math.sin(a), sz = Math.cos(a);

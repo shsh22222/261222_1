@@ -1,4 +1,5 @@
 // 世界の名手、特技、覚醒、スカウトの派遣
+import { PLAY, ROLES } from '../src/data/roles.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as C from '../src/modes/career.js'; import * as W from '../src/modes/world.js';
 import { STARS, starById } from '../src/data/stars.js'; import { TRAITS, GROW, traitFx } from '../src/data/traits.js';
@@ -8,7 +9,7 @@ const kit = teamById('sak').home, club = (seed = 5) => C.createClub({ name: 'テ
 test('名手: 40人の値がそろい、名前も異名も重ならない', () => {
   assert.equal(STARS.length, 40); for (const k of ['id', 'name', 'nick', 't']) assert.equal(new Set(STARS.map((s) => s[k])).size, 40, k);
   const used = new Set([...NATIONS, ...CLUBS].flatMap((t) => (t.players || []).map((p) => p.name)));
-  for (const s of STARS) { const p = W.starPlayer(s); assert.equal(overall(p), s.ov, s.name); assert.ok(s.pot >= s.ov && s.pot <= 98 && GROW[s.gt] && !used.has(s.name)); assert.ok(W.wishText(s).length > 5); for (const t of s.tr) assert.ok(TRAITS[t].pos.includes(s.pos), s.name + t); }
+  for (const s of STARS) { const p = W.starPlayer(s); assert.equal(overall(p), s.ov, s.name); assert.ok(s.pot >= s.ov && s.pot <= 98 && GROW[s.gt] && !used.has(s.name)); assert.ok(W.wishText(s).length > 5); for (const t of s.tr) assert.ok(TRAITS[t].pos.includes(s.pos), s.name + t); assert.ok(ROLES[s.ro].pos.includes(s.pos) && PLAY[s.ps].ro.includes(s.ro) && /^[RL]$/.test(s.ft) && s.wf >= 1 && s.wf <= 4 && s.r2.every((k) => ROLES[k] && k !== s.ro), s.name); }
 });
 test('名手: 望みがかなうまでは80で止まり、かなうと100まで進み、迎えると在籍する', () => {
   const c = club(); const s = STARS.find((x) => x.id === 'ped'); c.wd.st = { ped: { f: 1, h: 0 } }; c.money = 999999; c.fac.tr = 1; assert.ok(W.setAim(c, 'ped'));

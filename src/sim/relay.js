@@ -73,7 +73,7 @@ export function fireRelay(m, o) { const S = m.special; S.stage = 'run'; S.shot =
 
 function kick(m, S) {
   const L = S.plan.legs, i = ++S.leg, g = L[i], p = i ? L[i - 1].to : S.first, b = m.ball, last = i === L.length - 1, o = S.shot.end;
-  S.stage = 'fly'; S.shooter = p; S.ft = 0; S.T = g.T; S.wall = g.wall; m.setLast(p); m.setState(p, 'kick', 0.42); p.h = Math.atan2(g.q.b[0] - g.q.a[0], g.q.b[2] - g.q.a[2]);
+  S.stage = 'fly'; S.shooter = p; S.ft = 0; S.T = g.T; S.wall = g.wall; m.setLast(p); m.setState(p, 'kick', 0.42); p.foot = p.d.ft === 'L' ? -1 : 1; p.h = Math.atan2(g.q.b[0] - g.q.a[0], g.q.b[2] - g.q.a[2]);
   b.path = { ...g.q, t: 0, T: g.T }; b.fire = true; m.predTick = 0; m.ts = last ? 0.55 : 0.7; if (i) { m.prevPass = S.from; S.from.s.po++; m.stats[0].passOk++; m.ev('passok', { p, from: S.from }); } S.from = p;
   if (!last) { m.stats[0].pass++; S.gk = { ok: false, checked: true, done: true }; m.ev('relay', { p, to: g.to, n: i + 1 }); return; }
   const on = Math.abs(o.x) < F.GW && o.y < F.GH, ok = !m.rng.chance(S.plan.odds), k = S.plan.kx;

@@ -274,11 +274,12 @@ export class Character {
       a[O] = -0.135 + Math.sin(T * 7) * 0.015;
     }
     if (st === 'kick' || st === 'pass') {
-      const big = st === 'kick' ? 1 : 0.62, u = t / (s.w || 0.4), f = u < 0.45 ? 1 : 1 - smooth(0.45, 1, u);
-      set(B.thighR, -1.35 * big * f, 0, 0.12 * f); set(B.shinR, 0.12); set(B.footR, 0.5 * f);
-      set(B.thighL, 0.28 * big * f); set(B.shinL, 0.35);
-      set(B.armL, -0.9 * big * f, 0, 0.9 * big * f + 0.2); set(B.armR, 0.95 * big * f, 0, -0.65 * big * f - 0.2); set(B.foreL, -0.4); set(B.foreR, -0.5);
-      set(B.spine, -0.18 * big * f, 0.3 * big * f); set(B.chest, 0, 0.35 * big * f); set(B.head, 0.12, -0.35 * big * f);
+      // g: 蹴る足。左足で蹴るときは左右を入れ替える
+      const big = st === 'kick' ? 1 : 0.62, u = t / (s.w || 0.4), f = u < 0.45 ? 1 : 1 - smooth(0.45, 1, u), g = s.v === -1 ? -1 : 1, [kT, kS, kF, kA, kE, oT, oS, oA, oE] = g > 0 ? [B.thighR, B.shinR, B.footR, B.armR, B.foreR, B.thighL, B.shinL, B.armL, B.foreL] : [B.thighL, B.shinL, B.footL, B.armL, B.foreL, B.thighR, B.shinR, B.armR, B.foreR];
+      set(kT, -1.35 * big * f, 0, 0.12 * f * g); set(kS, 0.12); set(kF, 0.5 * f);
+      set(oT, 0.28 * big * f); set(oS, 0.35);
+      set(oA, -0.9 * big * f, 0, (0.9 * big * f + 0.2) * g); set(kA, 0.95 * big * f, 0, (-0.65 * big * f - 0.2) * g); set(oE, -0.4); set(kE, -0.5);
+      set(B.spine, -0.18 * big * f, 0.3 * big * f * g); set(B.chest, 0, 0.35 * big * f * g); set(B.head, 0.12, -0.35 * big * f * g);
       a[O] = 0.03 * f; rate = 34;
     } else if (st === 'trap') {
       set(B.thighR, -0.75, 0, -0.1); set(B.shinR, 0.6); set(B.armL, 0.1, 0, 0.75); set(B.armR, 0.1, 0, -0.75); set(B.spine, 0.12); rate = 26;

@@ -8,8 +8,9 @@ import { LV_RATE } from '../modes/records.js';
 import { LEVELS } from '../sim/match.js';
 import { starById } from '../data/stars.js';
 import * as W from '../modes/world.js';
+import { APT, PLAY, ROLES, apt, aptUp } from '../data/roles.js';
 import { COND } from '../data/traits.js';
-import { face, fullName, statBars, trText, traits, welcome, worldView, xpBar } from './player.js';
+import { about, face, fullName, statBars, tag, trText, traits, welcome, worldView, xpBar } from './player.js';
 import { seg, lvBtn, settle, resultPanel, titleOf, news } from './screens.js';
 
 const put = (e, ...k) => add(e, k), fg = (c) => (luma(c) > 0.55 ? '#17181c' : '#ffffff');
@@ -21,7 +22,7 @@ const venueOf = (c, f) => ['day', 'sunset', 'night', 'day', 'rain', 'sunset', 'n
 const h3 = (t, r) => h('div', { class: 'row sp ch3' }, h('h3', null, t), r || '');
 const mu = (t) => h('p', { class: 'mu sm' }, t);
 const FIT = (p) => h('i', { class: 'cnd c' + p.cond, role: 'img', 'aria-label': COND[p.cond].name, html: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4M4.500 11.500 12 4l7.500 7.500"/></svg>' });
-const row = (p, sub, fn, right) => { const kids = [h('span', { class: 'ov2' }, overall(p)), face(p, 40), h('span', null, h('b', null, h('span', { class: 'pos ' + p.pos }, p.pos), p.name), h('small', null, sub), p.tr?.length ? h('small', { class: 'tr1' }, trText(p)) : ''), right || '']; return fn ? h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); fn(); } }, kids) : h('div', { class: 'pl f5' }, kids); };
+const row = (p, sub, fn, right) => { const kids = [h('span', { class: 'ov2' }, overall(p)), face(p, 40), h('span', null, h('b', null, tag(p), p.name), h('small', null, sub), h('small', { class: 'tr1' }, h('i', null, PLAY[p.ps].name), trText(p))), right || '']; return fn ? h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); fn(); } }, kids) : h('div', { class: 'pl f5' }, kids); };
 const act = (list, ok = '閉じる', fn) => [...list, { label: ok, cls: 'sub', fn }];
 
 export function clubScreen(app, a = {}) {
@@ -60,12 +61,12 @@ function bracket(c) {
 
 // ---- 編成 ----
 function tabSquad({ app, c, body, redraw }) {
-  const F = [['GK', 0, 0.05], ...FORMATIONS[c.form]], byId = (id) => c.squad.find((p) => p.id === id), sel = app.sel;
+  const F = [['GK', 0, 0.05, 'GK'], ...FORMATIONS[c.form]], byId = (id) => c.squad.find((p) => p.id === id), sel = app.sel;
   const tapP = (id) => { if (app.sel == null) app.sel = id; else if (app.sel === id) app.sel = null; else { const i = c.order.indexOf(app.sel), j = c.order.indexOf(id); if (i >= 0) C.swap(c, i, id); else if (j >= 0) C.swap(c, j, app.sel); app.sel = null; app.save(); audio.play('ok'); } redraw(); };
-  put(body, seg(Object.keys(FORMATIONS).map((f) => [f, f]), c.form, (f) => { c.form = f; app.save(); redraw(); }), h('div', { class: 'row sp', style: 'margin:8px 0' }, h('span', { class: 'mu', style: 'font-size:14px' }, `${FORM_LABEL[c.form]}　戦力 ${C.strength(c)}`), btn('btn sm sub', 'おまかせ', () => { C.autoPick(c); app.sel = null; app.save(); const no = C.lacking(c); toast(no.length ? `${no.join('と')}が足りず、近い位置の選手で補った` : '全員を本職の位置に置いた'); redraw(); })),
+  put(body, seg(Object.keys(FORMATIONS).map((f) => [f, f]), c.form, (f) => { c.form = f; app.save(); redraw(); }), h('div', { class: 'row sp', style: 'margin:8px 0' }, h('span', { class: 'mu', style: 'font-size:14px' }, `${FORM_LABEL[c.form]}　戦力 ${Math.round(C.power(c))}`), btn('btn sm sub', 'おまかせ', () => { C.autoPick(c); app.sel = null; app.save(); const no = C.lacking(c); toast(no.length ? `${no.join('と')}をこなせる選手が足りない` : '全員を、力を出せる位置に置いた'); redraw(); })),
     h('label', { class: 'f' }, 'クラブの持ち味'), h('div', { class: 'chips lt' }, Object.entries(STYLES).map(([k, v]) => btn(k === (c.style || 'all') ? 'on' : '', v.name, () => { c.style = k; app.save(); redraw(); }))), h('p', { style: 'font-size:14px;margin:2px 0 10px' }, STYLES[c.style || 'all'].play),
-    h('div', { class: 'field' }, F.map(([pos, x, z], i) => { const p = byId(c.order[i]); return h('button', { type: 'button', class: sel === p.id ? 'on' : '', style: { left: 50 + x * 42 + '%', top: 91 - z * 100 + '%' }, onclick: () => { audio.play('tap'); tapP(p.id); } }, shirt(i ? c.kit : { pat: 'plain', c1: '#ffd23e', c2: '#17181c', num: '#17181c' }, 40, p.num), h('span', null, p.name), h('em', null, overall(p) + (p.pos === pos ? '' : ' ↓'), FIT(p))); })),
-    mu(sel == null ? '入れ替える2人を順番に選ぶ。↓は本職ではない位置。矢印は調子で、試合ごとに変わる。続けて出しても下がらない' : `${byId(sel)?.name}と入れ替える選手を選ぶ`),
+    h('div', { class: 'field' }, F.map(([, x, z, role], i) => { const p = byId(c.order[i]), who = sel == null ? p : byId(sel), a = apt(who, role), v = overall(who) + aptUp(who, role); return h('button', { type: 'button', class: sel === p.id ? 'on' : '', style: { left: 50 + x * 42 + '%', top: 91 - z * 100 + '%' }, onclick: () => { audio.play('tap'); tapP(p.id); } }, shirt(i ? c.kit : { pat: 'plain', c1: '#ffd23e', c2: '#17181c', num: '#17181c' }, 40, p.num), h('span', null, p.name), h('em', { class: 'a' + a }, tag(p, role), v, h('u', null, APT[a]), sel == null ? FIT(p) : '')); })),
+    mu(sel == null ? '入れ替える2人を順番に選ぶ。◎本職　○こなせる −2　△不慣れ −5　×初めて −10。矢印は調子' : `${byId(sel)?.name}（${ROLES[byId(sel)?.ro]?.name}）を置いたときの力を、各位置に出している。入れ替える相手を選ぶ`),
     c.squad.filter((p) => !c.order.includes(p.id)).sort((x, y) => overall(y) - overall(x)).map((p) => row(p, `${p.age}歳　背番号${p.num}`, () => tapP(p.id), h('span', { class: 'rt' }, h('span', { class: 'cnl' }, COND[p.cond].name, FIT(p)), h('small', { class: 'mu' }, sel === p.id ? '選択中' : '控え')))));
 }
 
@@ -76,19 +77,19 @@ function tabMarket({ app, c, body, a, redraw, go }) {
   if (view === 'world') return worldView({ app, c, body, redraw });
   if (view === 'scout') { put(body, c.scout.map((p, i) => (p ? row(p, `${p.age}歳　伸びしろ${C.room(p)}　年俸${n0(C.wage(p))}万`, () => scoutDialog(app, c, i, redraw), h('b', { class: 'pr' }, yen(C.price(p)))) : h('div', { class: 'pl f5 mu' }, h('span'), h('span'), '獲得した')))); return; }
   const pos = a.pos || '', div = a.div ?? c.div, L = C.market(c, { pos, div }).slice(0, 40), open = C.windowOpen(c);
-  put(body, seg([['', '全員'], ['GK', 'GK'], ['DF', 'DF'], ['MF', 'MF'], ['FW', 'FW']], pos, (v) => go('market', { pos: v })), h('div', { style: 'height:6px' }), seg([1, 2, 3, 4].map((d) => [d, C.DIV_NAME[d]]), div, (v) => go('market', { div: v })),
+  put(body, h('div', { class: 'chips lt rf' }, [['', '全員'], ...Object.keys(ROLES).map((k) => [k, k])].map(([k, l]) => btn(k === pos ? 'on' : '', l, () => go('market', { pos: k }), { aria: ROLES[k]?.name || '全員' }))), h('div', { style: 'height:6px' }), seg([1, 2, 3, 4].map((d) => [d, C.DIV_NAME[d]]), div, (v) => go('market', { div: v })),
     full ? h('p', { class: 'warn' }, '登録がいっぱい。育成の画面で選手を手放そう') : '',
     h('div', { style: 'margin-top:6px' }, L.map(({ p, club }) => { const x = c.nego[p.id], ok = C.willing(c, p, club); return row(p, `${teamById(club).short}　${p.age}歳　伸びしろ${C.room(p)}`, () => buyDialog(app, c, p, club, redraw), h('span', { class: 'rt' }, h('b', { class: 'pr' }, yen(C.price(p))), h('small', { class: 'mu' }, x === 'x' ? '交渉決裂' : x ? `${n0(x)}万で合意` : !ok ? '来てくれない' : open ? '' : '期間外'))); })));
 }
 function scoutDialog(app, c, i, done) {
   const p = c.scout[i], v = C.price(p);
-  dialog({ title: p.name, body: [h('p', { class: 'mu sm' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), traits(p, true), statBars(p)], actions: act([{ label: `${yen(v)}で獲得`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) { toast('登録がいっぱい'); return; } if (c.money < v) { audio.play('no'); toast(`あと${yen(v - c.money)}足りない`); return; } c.money -= v; const q = C.sign(c, i); C.say(c, `${q.name}が加入`); audio.play('coin'); welcome(app, q, { tab: 'market', view: 'scout' }); } }], 'やめる') });
+  dialog({ title: p.name, body: [h('p', { class: 'mu sm' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), about(p), traits(p, true), statBars(p)], actions: act([{ label: `${yen(v)}で獲得`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) { toast('登録がいっぱい'); return; } if (c.money < v) { audio.play('no'); toast(`あと${yen(v - c.money)}足りない`); return; } c.money -= v; const q = C.sign(c, i); C.say(c, `${q.name}が加入`); audio.play('coin'); welcome(app, q, { tab: 'market', view: 'scout' }); } }], 'やめる') });
 }
 function buyDialog(app, c, p, club, done) {
   const t = teamById(club), v = C.price(p), x = c.nego[p.id], can = C.windowOpen(c) && x !== 'x' && c.squad.length < C.SQUAD_MAX, fees = typeof x === 'number' ? [[x, '合意した額']] : [[v, '控えめ'], [Math.round(v * 0.125) * 10, '上乗せ'], [Math.ceil(v * 0.171) * 10, '満額で即決']];
   const bid = (fee) => { if (c.money < fee) { audio.play('no'); toast(`あと${yen(fee - c.money)}足りない`); return; } const o = C.offer(c, p.id, fee); app.save();
     if (o.k === 'ok') { news(app); welcome(app, o.p, { ...app.arg, tab: 'market', view: 'clubs' }); } else if (o.k === 'ask') { audio.play('up'); done(); buyDialog(app, c, p, club, done); toast(`${t.short}「${yen(o.ask)}なら手放す」`); } else { audio.play('no'); toast(o.k === 'will' ? `${p.name}「もっと上のクラブで戦いたい」` : `${t.short}「話にならない」`); done(); } };
-  dialog({ title: fullName(p), body: [h('p', { class: 'mu sm' }, `${t.name}（${C.DIV_NAME[c.w.div[club]]}）`), h('p', { style: 'margin:4px 0 8px;font-weight:700' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), traits(p, true), statBars(p),
+  dialog({ title: fullName(p), body: [h('p', { class: 'mu sm' }, `${t.name}（${C.DIV_NAME[c.w.div[club]]}）`), h('p', { style: 'margin:4px 0 8px;font-weight:700' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), about(p), traits(p, true), statBars(p),
     h('p', { class: 'mu sm', style: 'margin-top:10px' }, x === 'x' ? 'この節の交渉は終わった。次の節にまた話せる' : !C.windowOpen(c) ? C.windowText(c) : typeof x === 'number' ? 'この額を出せば、すぐに移籍が決まる' : C.willing(c, p, club) ? '控えめだと2回に1回は決裂し、この節はもう話せない。上乗せなら、ほぼ条件を出してくれる' : c.sold.includes(p.id) ? '送り出したばかりの選手は、今年は戻ってこない' : 'まだ来てくれそうにない。先発の戦力を上げるか、上の部へ行こう')],
     actions: act(can ? fees.map(([f, l], i) => ({ label: `${l}　${yen(f)}`, cls: i === fees.length - 1 ? '' : 'sub', fn: () => bid(f) })) : [], 'やめる') });
 }
@@ -135,7 +136,7 @@ function review(app, c, col) {
 
 // ---- 試合を始める ----
 const moneyList = (l) => h('ul', { class: 'lst', style: 'margin-top:8px' }, l.map(([n, v]) => h('li', null, h('span', null, n), h('b', { class: v < 0 ? 'neg' : '' }, (v > 0 ? '+' : '−') + yen(Math.abs(v))))), h('li', null, h('span', null, 'クラブの収支'), h('b', null, ((s) => (s < 0 ? '−' : '+') + yen(Math.abs(s)))(l.reduce((a, x) => a + x[1], 0)))));
-const upList = (ups) => (ups.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, ups.map((u) => h('li', null, h('b', null, `${u.p.name}　`, h('span', { class: u.to > u.from ? 'upn' : 'mu' }, u.to > u.from ? `${u.from} → ${u.to}` : u.to)), h('span', null, u.pick ? '新しい特技を選べる' : Object.entries(u.got).map(([k, v]) => `${STAT_LABEL[k]}+${v}`).join(' '))))) : '');
+const upList = (ups, roles = []) => (ups.length + roles.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, roles.map((x) => h('li', null, h('b', null, x.name), h('span', { class: 'upn' }, `${ROLES[x.role].name}を覚えた`))), ups.map((u) => h('li', null, h('b', null, `${u.p.name}　`, h('span', { class: u.to > u.from ? 'upn' : 'mu' }, u.to > u.from ? `${u.from} → ${u.to}` : u.to)), h('span', null, u.pick ? '新しい特技を選べる' : Object.entries(u.got).map(([k, v]) => `${STAT_LABEL[k]}+${v}`).join(' '))))) : '');
 function after(app, out) { const c = app.data.club; if (out.done) { const e = C.endSeason(c); if (e.champ) app.data.rec.title++; for (const id of c.rv.dream) app.data.coins += C.DREAMS.find((x) => x.id === id).coins; audio.play(e.move < 0 || e.champ ? 'win' : 'up'); } app.save(); news(app); const go = () => app.go(out.wd.rep && !out.done ? 'report' : 'club'); out.wake && c.squad.some((p) => p.id === out.wake.id) ? app.go('reveal', { id: out.wake.id, kind: 'wake', wake: out.wake, next: go }) : go(); }
 const aimLine = (o) => { const a = o.wd.aim; if (!a || a.to === a.from) return ''; const s = starById(a.id); return h('div', { class: 'aimm in' }, face(W.starPlayer(s), 40), h('span', null, h('small', { class: 'mu' }, a.to >= 100 ? '心は決まった' : '本命の気持ち'), h('b', null, s.name), h('i', { class: 'mtr hot' }, h('u', { style: { width: a.to + '%' } }))), h('strong', null, `+${a.to - a.from}`)); };
 const derbyLine = (c, o) => (o.derby ? h('p', { style: 'font-weight:700;margin-bottom:8px' }, `宿敵${nm(c, c.foe.id)}との通算　${o.derby.w}勝${o.derby.d}分${o.derby.l}敗`) : '');
@@ -145,13 +146,13 @@ export function startClub(app) {
   app.start({ teams: [me, op], level, venue: venueOf(c, f), label: C.fixtureName(f, c), knockout: f.cup, forfeit: () => after(app, C.finishMatch(c, { my: 0, op: 3, level })), onQuit: () => app.go('club'), onDone: (res, play) => {
     const G = (t) => res.goals.filter((g) => g.team === t).map((g) => ({ i: g.own ? -1 : g.p.idx, a: g.assist ? g.assist.idx : -1 }));
     out = C.finishMatch(c, { my: res.score[0], op: res.score[1], pens: res.pens, ratings: res.ratings, level, goals: { me: G(0), op: G(1) } }); const lines = settle(app, res, level); app.save();
-    resultPanel(app, play, { title: out.cup ? cupTitle(out) : titleOf(res), res, lines, extra: [derbyLine(c, out), aimLine(out), upList(out.ups), moneyList(out.money)], actions: [btn('btn', '次へ', () => after(app, out), { snd: 'ok' })] });
+    resultPanel(app, play, { title: out.cup ? cupTitle(out) : titleOf(res), res, lines, extra: [derbyLine(c, out), aimLine(out), upList(out.ups, out.roles), moneyList(out.money)], actions: [btn('btn', '次へ', () => after(app, out), { snd: 'ok' })] });
   } });
 }
 function skip(app) {
   const c = app.data.club, f = C.nextFixture(c), op = teamById(f.op);
   dialog({ title: '結果だけ見る', body: `${op.short}戦を、いまの戦力と調子で決めます。コインはもらえません。`, actions: [{ label: 'やめる', cls: 'sub' }, { label: '結果を見る', snd: 'ok', fn: () => {
     const o = C.simulate(c), [a, b] = o.score; app.save(); audio.play(a > b ? 'win' : 'ok');
-    dialog({ title: o.cup ? cupTitle(o) : titleOf({ diff: a - b }), body: [h('div', { class: 'scl' }, shirt(c.kit, 46), h('strong', { style: 'font-size:34px' }, `${a} − ${b}`), shirt(op.home, 46)), o.pens ? h('p', null, `PK戦　${o.pens[0]} − ${o.pens[1]}`) : '', derbyLine(c, o), aimLine(o), upList(o.ups), moneyList(o.money)], actions: [{ label: '次へ', snd: 'ok', fn: () => after(app, o) }] });
+    dialog({ title: o.cup ? cupTitle(o) : titleOf({ diff: a - b }), body: [h('div', { class: 'scl' }, shirt(c.kit, 46), h('strong', { style: 'font-size:34px' }, `${a} − ${b}`), shirt(op.home, 46)), o.pens ? h('p', null, `PK戦　${o.pens[0]} − ${o.pens[1]}`) : '', derbyLine(c, o), aimLine(o), upList(o.ups, o.roles), moneyList(o.money)], actions: [{ label: '次へ', snd: 'ok', fn: () => after(app, o) }] });
   } }] });
 }

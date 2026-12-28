@@ -1,3 +1,4 @@
+import { apt } from '../src/data/roles.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../src/modes/career.js';
@@ -98,7 +99,12 @@ test('クラブ経営: 全試合に続けて出しても調子は偏らず、体
 test('クラブ経営: おまかせは、総合に差があっても本職を優先する', () => {
   for (let seed = 1; seed < 12; seed++) for (const form in FORMATIONS) for (const star of ['DF', 'MF', 'FW']) {
     const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed }); c.form = form; for (const p of c.squad) if (p.pos === star) for (const k in p.st) p.st[k] = 99; C.autoPick(c); ok(c);
-    const want = ['GK', ...FORMATIONS[form].map(([q]) => q)], at = c.order.map((id) => c.squad.find((p) => p.id === id)), v = (p) => overall(p) + condUp(p);
-    for (const pos of ['GK', 'DF', 'MF', 'FW']) { const have = c.squad.filter((p) => p.pos === pos), n = want.filter((q) => q === pos).length, put = at.filter((p, i) => want[i] === pos && p.pos === pos); assert.equal(put.length, Math.min(n, have.length), `${form} ${pos}`); if (have.length < n) assert.ok(C.lacking(c).includes(pos)); else assert.ok(Math.min(...put.map(v)) >= Math.max(0, ...have.filter((p) => !at.includes(p)).map(v))); }
+    // 本職（◎か○）で埋められる枠の数は、置き方をすべて試したときの最大と同じになる
+    const want = C.slotsOf(c), at = c.order.map((id) => c.squad.find((p) => p.id === id)), owner = new Map();
+    const put = (i, seen) => c.squad.some((p) => { if (apt(p, want[i]) < 2 || seen.has(p)) return false; seen.add(p); if (!owner.has(p) || put(owner.get(p), seen)) { owner.set(p, i); return true; } return false; });
+    const most = want.filter((_, i) => put(i, new Set())).length, good = at.filter((p, i) => apt(p, want[i]) >= 2).length;
+    assert.equal(good, most, `${form} ${star} ${seed}`); assert.equal(at[0].pos, 'GK'); assert.equal(C.lacking(c).length === 0, good === 7);
+    // 同じ位置なら、控えに自分より強い選手は残っていない
+    const v = (p) => overall(p) + condUp(p); at.forEach((p, i) => { for (const q of c.squad) if (!at.includes(q) && apt(q, want[i]) >= apt(p, want[i])) assert.ok(v(q) <= v(p), `${form} ${q.name}>${p.name}`); });
   }
 });

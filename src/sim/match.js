@@ -7,6 +7,7 @@ import { thinkTeam, carrierAI, interceptOf, baseSpot } from './ai.js';
 import { keeperAI, keeperReact, keeperContact } from './keeper.js';
 import { styleFx } from './style.js';
 import { condUp, traitFx } from '../data/traits.js';
+import { aptUp, curlFit, footOf, playFx } from '../data/roles.js';
 import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 
@@ -79,10 +80,9 @@ export class Match {
     this.players = [];
     for (let t = 0; t < 2; t++) {
       this.teams[t].players.slice(0, 7).forEach((d, i) => {
-        const slot = i === 0 ? ['GK', 0, 0.03] : this.tm[t].form[i - 1];
+        const slot = i === 0 ? ['GK', 0, 0.03, 'GK'] : this.tm[t].form[i - 1], up = condUp(d) + (this.teams[t].apt ? aptUp(d, slot[3]) : 0); // 調子と、位置の慣れ
         this.players.push({
-          id: this.players.length, team: t, idx: i, d, name: d.name, num: d.num, gk: i === 0, role: slot[0], st: condUp(d) ? Object.fromEntries(Object.entries(d.st).map(([k, v]) => [k, clamp(v + condUp(d), 1, 99)])) : d.st, k: traitFx(d.tr), // k: 特技の効き目
-         
+          id: this.players.length, team: t, idx: i, d, name: d.name, num: d.num, gk: i === 0, role: slot[0], sr: slot[3], st: up ? Object.fromEntries(Object.entries(d.st).map(([k, v]) => [k, clamp(v + up, 1, 99)])) : d.st, k: traitFx(d.tr), y0: playFx(d, slot[3]), foot: 1, // k: 特技 / y0: プレースタイル / foot: いま蹴る足(1右 -1左)
           x: 0, z: 0, y: 0, vx: 0, vz: 0, h: 0, dx: 0, dz: 0, spd: 0, sprint: false,
           state: 'run', t: 0, dur: 0, cd: 0, stun: 0, en: 1, enMax: 1, phase: this.rng.next() * 6, lean: 0, v1: 0, v2: 0,
           out: !!(o.missing && o.missing[t] && o.missing[t].includes(i)), yellow: 0, feint: 0, prot: 0, think: this.rng.next() * 0.3, tx: 0, tz: 0, spotT: 0, run: 0, tackleCd: 0, headCd: 0,
@@ -708,7 +708,7 @@ export class Match {
     let ex = tx - b.x, ez = tz - b.z;
     const d = Math.max(1, hyp(ex, ez));
     const user = this.isUser(p) && this.user >= 0, facing = Math.abs(wrapAngle(Math.atan2(ex, ez) - p.h));
-    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * (user ? 0.7 - this.aid * 0.4 : lv.err) * this.fx[p.team].perr * p.k.perr; // 密着されたとき、体の向きと逆へ出すときは乱れる
+    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * this.kickFoot(p, ex, ez, 0.9) * (user ? 0.7 - this.aid * 0.4 : lv.err) * this.fx[p.team].perr * p.k.perr; // 密着されたとき、体の向きと逆へ出すときは乱れる
     const c = Math.cos(err), sn = Math.sin(err);
     [ex, ez] = [ex * c - ez * sn, ex * sn + ez * c];
     if (kind === 'lob') {
@@ -728,6 +728,8 @@ export class Match {
     if (this.isUser(p) && m) this.setCtrl(m);
   }
 
+  // どちらの足で蹴るかを体の向きから決め、ずれの倍率を返す。利き足なら少し正確、逆足なら wf に応じて乱れる
+  kickFoot(p, ex, ez, k) { const f = footOf(p.d, wrapAngle(Math.atan2(ex, ez) - p.h)); p.foot = f.foot; return f.weak ? 1 + f.off * k : 0.94; }
   // ---- シュート ----
   // power 0..1, (ax,az) は狙う方向（ユーザーのスティック）
   shotAim(p, ax, az) {
@@ -751,9 +753,10 @@ export class Match {
     if (user) power = Math.max(power, clamp(0.34 + D * 0.02, 0.3, 0.74) * Math.min(1, this.aid * 1.25) * (1 - clamp01((D - 20) / 6) * 0.35)); // 手助け: チョン押しでも、距離に見合った強さで打つ
     let ty = o.y ?? this.shotRise(power, D);
     const fx = this.fx[p.team], v = (15.5 + power * 13 + p.st.sht * 0.055) * (o.mul || 1) * fx.power * p.k.power;
+    const ft = o.mul ? 1 : this.kickFoot(p, tx - b.x, gz - b.z, 1), weak = !o.mul && ft > 1.02; // 頭で打つときは足は関係ない
     const over = clamp01((power - 0.88) / 0.12); // 力みすぎ。大きくぶれる
     const facing = Math.abs(wrapAngle(Math.atan2(tx - b.x, gz - b.z) - p.h));
-    const sig = fx.sig * p.k.sig * (this.hot(p) ? 0.7 : 1) * lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * (user ? 0.8 - this.aid * 0.65 : 0.8)) * (1 + Math.max(0, facing - 0.7) * (user ? 0.6 - this.aid * 0.4 : 0.6)) * (o.first ? 1.3 : 1) * (user ? 0.66 - this.aid * 0.2 : Math.max(lv.err, lv.err ** 1.4)); // 易しい相手ほど枠を外す
+    const sig = fx.sig * p.k.sig * ft * (this.hot(p) ? 0.7 : 1) * lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * (user ? 0.8 - this.aid * 0.65 : 0.8)) * (1 + Math.max(0, facing - 0.7) * (user ? 0.6 - this.aid * 0.4 : 0.6)) * (o.first ? 1.3 : 1) * (user ? 0.66 - this.aid * 0.2 : Math.max(lv.err, lv.err ** 1.4)); // 易しい相手ほど枠を外す
     tx += (this.rng.gauss() * sig) / Math.max(0.4, Math.abs(gz - b.z) / D); ty = Math.max(BR, ty + this.rng.gauss() * sig * 0.38);
     const T = flightTime(D, Math.max(v, D * 0.35)) * (o.arc || 1), curl = o.curl ?? clamp((tx - b.x) * -0.12, -1.6, 1.6) * (0.4 + p.st.sht / 160);
     // カーブで流れる分を先に引いておく
@@ -768,7 +771,7 @@ export class Match {
     this.shotBy = p; this.shotAt = this.time; this.shotD = D - fx.range - p.k.range;
     const on = Math.abs(tx) < F.GW && ty < F.GH;
     if (on) { this.stats[p.team].on++; this.addGauge(p.team, 0.07); }
-    this.ev('shot', { p, power, v, D, on });
+    this.ev('shot', { p, power, v, D, on, weak });
     keeperReact(this, this.gkOf(1 - p.team), { x: tx, y: ty, T, v });
     if (user) this.setCtrl(p);
   }
@@ -1266,7 +1269,7 @@ export class Match {
     b.fire = S.kind === 'zone';
     S.stage = 'fly'; S.ft = 0; S.T = T; S.cross = { x: tx, y: ty };
     this.setLast(p); p.cd = 0.8; this.predTick = 0; this.owner = null;
-    this.setState(p, 'kick', 0.5); p.h = Math.atan2(ux, uz);
+    this.setState(p, 'kick', 0.5); p.h = Math.atan2(ux, uz); p.foot = p.d.ft === 'L' ? -1 : 1;
     this.shotBy = p; this.shotAt = this.time;
     const on = Math.abs(tx) < F.GW && ty < F.GH;
     if (S.kind !== 'so') { this.stats[p.team].shots++; p.s.sh++; if (on) this.stats[p.team].on++; }
@@ -1286,7 +1289,7 @@ export class Match {
         ok = go === 0 ? mid || r.chance(0.12) : go === sd && !mid && r.chance(clamp(1.3 - q * 1.35, 0.05, 0.95));
         if (!ok) { ex = go === 0 ? 0 : go * r.range(1.7, 2.7); if (go === sd) ex = tx - sd * r.range(0.9, 1.3); ey = r.range(0.4, 1.5); }
       } else {
-        const z = -1.2 + q * 5.6 - clamp((D - 9) / 22, 0, 1.2) * 3.5 + bend * 0.7 - (gs - 0.78) * 4 + this.fx[p.team].line + p.k.line;
+        const z = -1.2 + q * 5.6 - clamp((D - 9) / 22, 0, 1.2) * 3.5 + bend * curlFit(p.d, o.bend) - (gs - 0.78) * 4 + this.fx[p.team].line + p.k.line;
         ok = !r.chance(1 / (1 + Math.exp(-z)));
         if (!ok) { ex = r.chance(0.25 + bend * 0.45) ? tx + bx * 0.9 - sd * r.range(0.8, 1.8) : tx - sd * r.range(1.1, 1.6); ey = ty + r.gauss() * 0.3; }
       }
@@ -1397,7 +1400,7 @@ export class Match {
     let k = 0;
     for (const p of this.players) {
       a[k] = p.x; a[k + 1] = p.y; a[k + 2] = p.z; a[k + 3] = p.h; a[k + 4] = p.spd; a[k + 5] = p.phase;
-      a[k + 6] = STATE_ID[p.state]; a[k + 7] = p.t; a[k + 8] = p.lean; a[k + 9] = p.state === 'dive' ? p.v3 : p.state === 'cele' || p.state === 'sad' ? p.v1 : p.feint; a[k + 10] = p.state === 'dive' ? p.v4 : p.dur; a[k + 11] = p.out ? 1 : 0;
+      a[k + 6] = STATE_ID[p.state]; a[k + 7] = p.t; a[k + 8] = p.lean; a[k + 9] = p.state === 'dive' ? p.v3 : p.state === 'cele' || p.state === 'sad' ? p.v1 : p.state === 'kick' || p.state === 'pass' ? p.foot : p.feint; a[k + 10] = p.state === 'dive' ? p.v4 : p.dur; a[k + 11] = p.out ? 1 : 0;
       k += SNAP_P;
     }
     const b = this.ball;

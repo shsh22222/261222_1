@@ -68,16 +68,16 @@ export function keeperAI(m, g, dt) {
     const it = interceptOf(m, g);
     if (inBox(it.x, it.z)) {
       let opp = 9; for (const q of m.players) if (q.team !== g.team && !q.out) opp = Math.min(opp, interceptOf(m, q).t);
-      if (it.t < opp - 0.08 || (it.d < 3 && it.t < opp + 0.1)) { go(m, g, it.x, it.z, 1.15); return; }
+      if (it.t < opp - 0.08 + (g.y0.out - 1) * 0.3 || (it.d < 3 && it.t < opp + 0.1)) { go(m, g, it.x, it.z, 1.15); return; }
     }
   }
   // 1対1で間合いを詰める
   const D = hyp(b.x, b.z - gz);
-  let out = clamp(D * 0.11, 0.7, 4.2);
+  let out = clamp(D * 0.11 * g.y0.out, 0.7, 4.2 * g.y0.out);
   if (own && own.team !== g.team && D < 15 && Math.abs(b.x) < 11) {
     let cover = false;
     for (const q of m.players) if (q.team === g.team && !q.gk && !q.out && hyp(q.x - b.x, q.z - b.z) < 2.4 && (q.z - b.z) * -s > -0.3) cover = true;
-    if (!cover) out = clamp(D * 0.42, 1, 5);
+    if (!cover) out = clamp(D * 0.42 * lerp(1, g.y0.out, 0.5), 1, 5);
     const d = hyp(g.x - b.x, g.z - b.z);
     if (d < 1.35 && own.prot <= 0 && own.feint <= 0 && m.rng.chance(dt * 5 * (0.5 + gs))) {
       own.stun = 0.6; own.cd = 0.8; own.pend = null; m.owner = g; m.setLast(g); g.holdT = 0; m.passTo = null; m.prevPass = null;

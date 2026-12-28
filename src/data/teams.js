@@ -1,4 +1,5 @@
 // チームと選手データ。クラブ名・選手名はすべて架空。
+import { detail } from './roles.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 
 // pat: plain | stripes | hoops | halves | sash | sleeves | pin | check | band
@@ -97,12 +98,12 @@ export const SKIN_TONES = ['#f7d3b5', '#efbf98', '#d9a072', '#b87d4f', '#8a5a38'
 export const HAIR_COLORS = ['#1d1713', '#2b1d15', '#4a2f1d', '#8a5a2b', '#d8a94a', '#b8452a', '#c9ccd2', '#2f5fb8', '#d1477a', '#3f9b6a'];
 
 export const FORMATIONS = {
-  // [役割, 横(-1..1), 縦(0=自ゴール 1=相手ゴール)]
-  '2-3-1': [['DF', -0.42, 0.22], ['DF', 0.42, 0.22], ['MF', -0.78, 0.5], ['MF', 0, 0.44], ['MF', 0.78, 0.5], ['FW', 0, 0.74]],
-  '2-2-2': [['DF', -0.42, 0.22], ['DF', 0.42, 0.22], ['MF', -0.5, 0.47], ['MF', 0.5, 0.47], ['FW', -0.4, 0.74], ['FW', 0.4, 0.74]],
-  '3-2-1': [['DF', -0.66, 0.25], ['DF', 0, 0.2], ['DF', 0.66, 0.25], ['MF', -0.45, 0.48], ['MF', 0.45, 0.48], ['FW', 0, 0.74]],
-  '2-1-3': [['DF', -0.42, 0.22], ['DF', 0.42, 0.22], ['MF', 0, 0.44], ['FW', -0.75, 0.68], ['FW', 0, 0.76], ['FW', 0.75, 0.68]],
-  '3-1-2': [['DF', -0.66, 0.25], ['DF', 0, 0.2], ['DF', 0.66, 0.25], ['MF', 0, 0.46], ['FW', -0.42, 0.73], ['FW', 0.42, 0.73]],
+  // [役割, 横(-1..1), 縦(0=自ゴール 1=相手ゴール), 細かいポジション]
+  '2-3-1': [['DF', -0.42, 0.22, 'CB'], ['DF', 0.42, 0.22, 'CB'], ['MF', -0.78, 0.5, 'WG'], ['MF', 0, 0.44, 'DM'], ['MF', 0.78, 0.5, 'WG'], ['FW', 0, 0.74, 'CF']],
+  '2-2-2': [['DF', -0.42, 0.22, 'CB'], ['DF', 0.42, 0.22, 'CB'], ['MF', -0.45, 0.44, 'DM'], ['MF', 0.45, 0.5, 'OM'], ['FW', -0.4, 0.72, 'AT'], ['FW', 0.4, 0.75, 'CF']],
+  '3-2-1': [['DF', -0.66, 0.25, 'SB'], ['DF', 0, 0.2, 'CB'], ['DF', 0.66, 0.25, 'SB'], ['MF', -0.45, 0.46, 'DM'], ['MF', 0.45, 0.5, 'OM'], ['FW', 0, 0.74, 'CF']],
+  '2-1-3': [['DF', -0.42, 0.22, 'CB'], ['DF', 0.42, 0.22, 'CB'], ['MF', 0, 0.44, 'DM'], ['FW', -0.75, 0.68, 'WG'], ['FW', 0, 0.76, 'CF'], ['FW', 0.75, 0.68, 'WG']],
+  '3-1-2': [['DF', -0.66, 0.25, 'SB'], ['DF', 0, 0.2, 'CB'], ['DF', 0.66, 0.25, 'SB'], ['MF', 0, 0.46, 'DM'], ['FW', -0.42, 0.72, 'AT'], ['FW', 0.42, 0.74, 'CF']],
 };
 export const FORM_LABEL = { '2-3-1': 'バランス', '2-2-2': '正攻法', '3-2-1': '堅守速攻', '2-1-3': '超攻撃', '3-1-2': '中央突破' };
 
@@ -133,12 +134,12 @@ export function squadOf(team) {
   const r = new RNG(hashStr('sq-' + team.id));
   const names = r.shuffle(NAMES[team.region] || NAMES.jp);
   const used = new Set();
-  const list = [['GK', 0, 0.03], ...FORMATIONS[team.form]].map(([pos], i) => {
+  const list = [['GK', 0, 0.03, 'GK'], ...FORMATIONS[team.form]].map(([pos, , , role], i) => {
     const num = [...NUMS[pos], 13, 14, 15, 16, 17, 18, 19].find((n) => !used.has(n));
     used.add(num);
     // エース番号は少し強い
     const ace = num === 10 || (pos === 'FW' && num === 9) ? 4 : 0;
-    return makePlayer(r, { pos, str: team.str + ace, region: team.region, name: names[i], num });
+    return detail(makePlayer(r, { pos, str: team.str + ace, region: team.region, name: names[i], num }), role);
   });
   cache.set(team.id, list);
   return list;

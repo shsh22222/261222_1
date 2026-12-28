@@ -47,6 +47,8 @@ export const STARS = [
   S('ap', 'rat', 'ソムチャイ・ラッタナクーン', '宙を舞うかかと', 'タイ', 'FW', 23, 64, 82, 'std', 'head trick', 'trust:55', [2, 6, 5, 0, 2, 0.96, 0, 0.97, '#5b2a8c'], '頭より高い球を、足で打つ。頭より高い球を、頭でも打つ'),
   S('ap', 'wol', 'ベン・ウォラウォンガ', '南十字星', 'オーストラリア', 'DF', 31, 68, 72, 'late', 'cap head', 'trust:55', [4, 7, 2, 1, 0, 1.04, 1, 1.07, '#d9a321'], '道に迷った若手を、星の話をしながら連れて帰ってくる'),
 ];
+// 細かいポジション、ほかにこなせる位置、利き足、逆足の精度、プレースタイル
+for (const l of 'ven CF AT R 3 poach|ped OM WG R 4 maker|cam OM DM L 3 maker|tal CB DM R 1 hunter|qui GK - R 2 guard|sol AT WG L 1 cut|inc WG OM R 2 box2|tro SB CB R 1 lap|mir AT CF R 3 late|bri WG AT L 2 wide|nor GK - R 1 guard|vin DM WG R 3 box2|cas DM OM R 3 regista|mar CF AT R 2 poach|eis CB - R 3 regista|kas CB SB R 2 stay|san CF - R 2 fin|val OM AT L 3 maker|mon GK - L 3 sweep|tho CF WG R 2 poach|haz SB DM R 3 stay|fli CB - L 2 step|vra DM CB R 2 hunter|hav OM - L 2 late|zwi DM OM R 4 anchor|adu WG CF R 3 cut|kan CB - R 1 stay|wah DM OM L 3 regista|oko WG CF R 1 wide|saf GK - R 3 sweep|kua CF - R 1 target|geb DM SB R 2 hunter|mah OM WG L 1 late|han CB SB R 2 step|sou DM OM R 2 box2|car CB - R 1 step|slv AT CF R 4 drop|brd GK - L 2 sweep|rat CF AT L 3 fin|wol CB DM R 2 stay'.split('|')) { const [id, ro, r2, ft, wf, ps] = l.split(' '); Object.assign(STARS.find((s) => s.id === id), { ro, r2: r2 === '-' ? [] : [r2], ft, wf: +wf, ps }); }
 export const starById = (id) => STARS.find((s) => s.id === id);
 // スカウトを送る地域。r: ふつうの選手の名前と国
 export const AREAS = {

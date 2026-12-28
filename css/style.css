@@ -285,3 +285,10 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .cb em{display:block;font:400 18px/1.3 var(--d)}
 @media (max-width:350px){.rpc .fr{gap:10px;padding:6px 12px}.rpc .fce{zoom:.75}.rpc .fr small{font-size:12px;line-height:1.35}.rpc strong{font-size:28px}.rpc .fr b{font-size:15.5px;line-height:1.2}.rpc em{font-size:12.5px}.rpl{gap:9px}.sdg{gap:12px}.sdg .fce{zoom:.8}.pl small{letter-spacing:-.03em}}
 .field em{display:flex;align-items:center;justify-content:center;gap:3px}.field em .cnd{width:15px;height:15px;margin:0}.field em svg{width:10px;height:10px}
+/* 細かいポジション・利き足・プレースタイル */
+.abt{display:flex;gap:12px;align-items:flex-start;margin:8px 0 10px;text-align:left}.abt dl{flex:1;min-width:0;margin:0;display:grid;gap:1px}.abt dt{font-size:12.5px;color:var(--sub)}.abt dd{margin:0 0 7px;line-height:1.4}.abt dd b{font-size:16px;margin-right:8px}.abt dd small{font-size:13px}
+.rmap{position:relative;flex:none;width:124px;height:172px;border-radius:9px;background:repeating-linear-gradient(0deg,#4fa33f 0 14.3%,#459538 14.3% 28.6%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.rmap::after{content:"";position:absolute;left:2px;right:2px;top:55%;height:1.5px;background:rgba(255,255,255,.5)}.rmap i{position:absolute;z-index:1;transform:translate(-50%,-50%);width:30px;border-radius:6px;font:400 11.5px/19px var(--d);text-align:center;background:rgba(10,40,16,.45);color:rgba(255,255,255,.75)}
+.rmap .a3{background:#ef4123;color:#fff;box-shadow:0 0 0 2px #fff}.rmap .a2{background:#ffd23e;color:#17181c}.rmap .a1{background:#fff;color:#17181c}
+.pl small.tr1 i{font-style:normal;color:var(--ink);font-weight:700;margin-right:7px}
+.field em .pos{width:25px;font-size:10px;line-height:15px;margin:0;border-radius:4px;text-shadow:none}.field em u{text-decoration:none;font-weight:900;font-size:12px}.field em.a3 u{color:#ffe37a}.field em.a1,.field em.a0{color:#ffb7a6}
