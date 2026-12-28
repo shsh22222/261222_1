@@ -142,7 +142,7 @@ function buyDialog(app, c, p, club, done) {
 // ---- 育成 ----
 function tabGrow({ app, c, body, redraw }) {
   put(body, h('label', { class: 'f', style: 'margin-top:0' }, '練習の重点'), seg(Object.entries(C.FOCUS), c.focus, (v) => { c.focus = v; app.save(); }), h('p', { class: 'mu sm', style: 'margin:8px 0 4px' }, '試合に出るほど早く育ち、成長を重ねると特技を覚える。選手を押すと、成長の記録と特訓へ'),
-    c.squad.slice().sort((x, y) => c.order.includes(y.id) - c.order.includes(x.id) || overall(y) - overall(x)).map((p) => row(p, `${p.age}歳　伸びしろ${C.room(p)}　契約${p.con <= 1 ? '今年まで' : `あと${p.con}年`}`, () => app.go('player', { id: p.id, back: { tab: 'grow' } }), h('span', { class: 'rt' }, p.pick ? h('b', { class: 'new' }, '特技を選ぶ') : h('b', { style: 'font-size:14px' }, `${p.s.g}点 ${p.s.a}助`), xpBar(p) || h('small', { class: 'mu' }, '伸びきった'), h('small', { class: 'mu' }, c.order.includes(p.id) ? '先発' : '控え')))));
+    c.squad.slice().sort((x, y) => c.order.includes(y.id) - c.order.includes(x.id) || overall(y) - overall(x)).map((p) => row(p, `${p.age}歳　伸びしろ${C.room(p)}　契約${p.con <= 1 ? '今年まで' : `あと${p.con}年`}`, () => app.go('player', { id: p.id, back: { tab: 'grow' } }), h('span', { class: 'rt' }, p.pick ? h('b', { class: 'pickb' }, '特技を選ぶ') : h('b', { style: 'font-size:14px' }, `${p.s.g}点 ${p.s.a}助`), xpBar(p) || h('small', { class: 'mu' }, '伸びきった'), h('small', { class: 'mu' }, c.order.includes(p.id) ? '先発' : '控え')))));
 }
 
 // ---- クラブ ----
