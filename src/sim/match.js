@@ -708,7 +708,7 @@ export class Match {
     let ex = tx - b.x, ez = tz - b.z;
     const d = Math.max(1, hyp(ex, ez));
     const user = this.isUser(p) && this.user >= 0, facing = Math.abs(wrapAngle(Math.atan2(ex, ez) - p.h));
-    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * this.kickFoot(p, ex, ez, 0.9) * (user ? 0.7 - this.aid * 0.4 : lv.err) * this.fx[p.team].perr * p.k.perr; // 密着されたとき、体の向きと逆へ出すときは乱れる
+    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * (0.94 + this.kickFoot(p, ex, ez) * 0.8) * (user ? 0.7 - this.aid * 0.4 : lv.err) * this.fx[p.team].perr * p.k.perr; // 密着されたとき、体の向きと逆へ出すときは乱れる
     const c = Math.cos(err), sn = Math.sin(err);
     [ex, ez] = [ex * c - ez * sn, ex * sn + ez * c];
     if (kind === 'lob') {
@@ -728,8 +728,9 @@ export class Match {
     if (this.isUser(p) && m) this.setCtrl(m);
   }
 
-  // どちらの足で蹴るかを体の向きから決め、ずれの倍率を返す。利き足なら少し正確、逆足なら wf に応じて乱れる
-  kickFoot(p, ex, ez, k) { const f = footOf(p.d, wrapAngle(Math.atan2(ex, ez) - p.h)); p.foot = f.foot; return f.weak ? 1 + f.off * k : 0.94; }
+  // どちらの足で蹴るかを、蹴る直前の体の向きから決める（体がボールの向きへ回る前に呼ぶ）。返すのは逆足の乱れで、利き足なら0。
+  // 止まった球とキーパーは、いつでも利き足で蹴れる
+  kickFoot(p, ex, ez) { const f = footOf(p.d, p.gk || this.time === this.setAt ? 0 : wrapAngle(Math.atan2(ex, ez) - p.h)); p.foot = f.foot; return f.off; }
   // ---- シュート ----
   // power 0..1, (ax,az) は狙う方向（ユーザーのスティック）
   shotAim(p, ax, az) {
@@ -752,11 +753,11 @@ export class Match {
     const D = Math.max(1.5, hyp(tx - b.x, gz - b.z));
     if (user) power = Math.max(power, clamp(0.34 + D * 0.02, 0.3, 0.74) * Math.min(1, this.aid * 1.25) * (1 - clamp01((D - 20) / 6) * 0.35)); // 手助け: チョン押しでも、距離に見合った強さで打つ
     let ty = o.y ?? this.shotRise(power, D);
-    const fx = this.fx[p.team], v = (15.5 + power * 13 + p.st.sht * 0.055) * (o.mul || 1) * fx.power * p.k.power;
-    const ft = o.mul ? 1 : this.kickFoot(p, tx - b.x, gz - b.z, 1), weak = !o.mul && ft > 1.02; // 頭で打つときは足は関係ない
+    const wk = o.mul ? 0 : this.kickFoot(p, tx - b.x, gz - b.z); // 逆足で打つと、ずれが大きく、球も少し遅い（頭で打つときは関係ない）
+    const fx = this.fx[p.team], v = (15.5 + power * 13 + p.st.sht * 0.055) * (o.mul || 1) * fx.power * p.k.power * (1 - wk * 0.12);
     const over = clamp01((power - 0.88) / 0.12); // 力みすぎ。大きくぶれる
     const facing = Math.abs(wrapAngle(Math.atan2(tx - b.x, gz - b.z) - p.h));
-    const sig = fx.sig * p.k.sig * ft * (this.hot(p) ? 0.7 : 1) * lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * (user ? 0.8 - this.aid * 0.65 : 0.8)) * (1 + Math.max(0, facing - 0.7) * (user ? 0.6 - this.aid * 0.4 : 0.6)) * (o.first ? 1.3 : 1) * (user ? 0.66 - this.aid * 0.2 : Math.max(lv.err, lv.err ** 1.4)); // 易しい相手ほど枠を外す
+    const sig = fx.sig * p.k.sig * (o.mul ? 1 : 0.94 + wk) * (this.hot(p) ? 0.7 : 1) * lerp(2.1, 0.55, p.st.sht / 100) * (0.4 + D * 0.018 + D * D * 0.0052) * (1 + over * 1.1) * (1 + this.pressure(p) * (user ? 0.8 - this.aid * 0.65 : 0.8)) * (1 + Math.max(0, facing - 0.7) * (user ? 0.6 - this.aid * 0.4 : 0.6)) * (o.first ? 1.3 : 1) * (user ? 0.66 - this.aid * 0.2 : Math.max(lv.err, lv.err ** 1.4)); // 易しい相手ほど枠を外す
     tx += (this.rng.gauss() * sig) / Math.max(0.4, Math.abs(gz - b.z) / D); ty = Math.max(BR, ty + this.rng.gauss() * sig * 0.38);
     const T = flightTime(D, Math.max(v, D * 0.35)) * (o.arc || 1), curl = o.curl ?? clamp((tx - b.x) * -0.12, -1.6, 1.6) * (0.4 + p.st.sht / 160);
     // カーブで流れる分を先に引いておく
@@ -771,7 +772,7 @@ export class Match {
     this.shotBy = p; this.shotAt = this.time; this.shotD = D - fx.range - p.k.range;
     const on = Math.abs(tx) < F.GW && ty < F.GH;
     if (on) { this.stats[p.team].on++; this.addGauge(p.team, 0.07); }
-    this.ev('shot', { p, power, v, D, on, weak });
+    this.ev('shot', { p, power, v, D, on, weak: wk > 0.2 }); // weak: 「逆足」と出すのは、苦手・ふつうの選手だけ
     keeperReact(this, this.gkOf(1 - p.team), { x: tx, y: ty, T, v });
     if (user) this.setCtrl(p);
   }
@@ -1023,7 +1024,7 @@ export class Match {
     const S = this.set;
     if (!S || !S.ready) return;
     const p = S.taker, s = this.dir(S.team), user = this.isUser(p);
-    this.set = null; this.phase = 'play'; this.pt = 0; p.face = null;
+    this.set = null; this.phase = 'play'; this.pt = 0; p.face = null; this.setAt = this.time;
     this.owner = p; this.setLast(p); p.state = 'run';
     const { x: dx, z: dz } = user ? this.aimDir(this.time - 0.1) : { x: 0, z: 0 };
     if (S.type === 'throw') {
@@ -1053,7 +1054,7 @@ export class Match {
       const tx = aim.x + this.rng.gauss() * e * 0.6, tz = aim.z + this.rng.gauss() * e * 0.5, d = hyp(tx - b.x, tz - b.z), T = 0.75 + d * 0.026;
       const v = loftVel(tx - b.x, tz - b.z, b.y, 1.85, T);
       this.release(p, v.vx, v.vy, v.vz, Math.sign(b.x) * s * 1.2);
-      this.setState(p, 'kick', 0.4); p.cd = 1;
+      this.setState(p, 'kick', 0.4); p.cd = 1; p.foot = p.d.ft === 'L' ? -1 : 1;
       const atk = this.players.filter((q) => q.team === p.team && !q.gk && !q.out && q !== p).sort((a, c) => hyp(a.x - tx, a.z - tz) - hyp(c.x - tx, c.z - tz));
       this.passTo = atk[0]; this.passFrom = p; this.passAt = this.time; this.passKind = 'cross';
       this.stats[p.team].pass++; p.s.pa++;
@@ -1289,7 +1290,7 @@ export class Match {
         ok = go === 0 ? mid || r.chance(0.12) : go === sd && !mid && r.chance(clamp(1.3 - q * 1.35, 0.05, 0.95));
         if (!ok) { ex = go === 0 ? 0 : go * r.range(1.7, 2.7); if (go === sd) ex = tx - sd * r.range(0.9, 1.3); ey = r.range(0.4, 1.5); }
       } else {
-        const z = -1.2 + q * 5.6 - clamp((D - 9) / 22, 0, 1.2) * 3.5 + bend * curlFit(p.d, o.bend) - (gs - 0.78) * 4 + this.fx[p.team].line + p.k.line;
+        const z = -1.2 + q * 5.6 - clamp((D - 9) / 22, 0, 1.2) * 3.5 + bend * (0.66 + curlFit(p.d, o.bend) * 0.26) - (gs - 0.78) * 4 + this.fx[p.team].line + p.k.line;
         ok = !r.chance(1 / (1 + Math.exp(-z)));
         if (!ok) { ex = r.chance(0.25 + bend * 0.45) ? tx + bx * 0.9 - sd * r.range(0.8, 1.8) : tx - sd * r.range(1.1, 1.6); ey = ty + r.gauss() * 0.3; }
       }
