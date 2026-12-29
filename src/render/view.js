@@ -180,7 +180,7 @@ export class MatchView {
   // 手前のスタンドがカメラを遮るときは消す
   nearSide() { const p = this.rig.cam.position, s = this.st.sides; const near = p.z > F.HL + 5.5 && p.y < 34, far = p.z < -F.HL - 5.5; s.near.visible = !near; s.far.visible = !far; s.right.visible = !(p.x > F.HW + 6 && p.y < 34); s.left.visible = !(p.x < -F.HW - 6 && p.y < 34); for (const q of this.st.nearBoards) q.visible = !(p.z > F.HL + 4 && p.y < 6); }
   keepCam(dt, b) { const s = this.m.goalInfo ? Math.sign(b.z) : -1; if (this.m.goalInfo.late != null || this.m.goalInfo.zone || this.m.goalInfo.kind === 'pk' || this.m.goalInfo.kind === 'fk') { this.rig.apply(dt, 1); } else this.playCam(dt, b, this.m); }
-  playCam(dt, b, m) { this.rig.zoom = damp(this.rig.zoom, Math.abs(b.z) > 20 ? 1.1 : 1, 1.4, dt); this.rig.play(dt, b, 0); }
+  playCam(dt, b, m) { this.rig.zoom = damp(this.rig.zoom, Math.abs(b.z) > 20 ? 1.1 : 1, 1.4, dt); this.rig.play(dt, m.boxLook ? { x: b.x > 0 ? 1.6 : -1.6, z: Math.sign(b.z) * (F.HL - 7) } : b, 0); } // コーナーは、球が届くまでゴール前を映す（どこが空いているかを見て選べる）
   marks(dt, m, b) {
     const k = this.k, c = m.ctrl; if (m.user < 0) return;
     if (c && !c.out && m.phase !== 'goal') {

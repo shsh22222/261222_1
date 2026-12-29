@@ -141,6 +141,7 @@ export class Match {
     if (was < 1 && this.gauge[t] >= 1) this.ev('gauge', { team: t });
   }
   // 試合の進み具合 0..1
+  get boxLook() { return (this.phase === 'set' && this.set?.type === 'corner') || (this.time < (this.boxT || 0) && !this.owner && this.phase === 'play'); } // 表示用: コーナーの間、ゴール前を映す
   get why() { return this.shotInfo?.t === this.shotAt ? this.shotInfo.why : null; } // 今のシュートが決まりにくかった理由
   get inHands() { return !!this.owner && this.owner.gk && !this.owner.foot; }
   get late() { return this.o.noClock ? 0 : clamp01(((Math.min(this.half, 2) - 1) * this.halfSec + this.clock) / (2 * this.halfSec)); }
@@ -1099,7 +1100,7 @@ export class Match {
       const b = this.ball, e = lerp(2.4, 0.6, p.st.pas / 100) * (user ? 0.7 : 1);
       const tx = aim.x + this.rng.gauss() * e * 0.6, tz = aim.z + this.rng.gauss() * e * 0.5, d = hyp(tx - b.x, tz - b.z), T = 0.66 + d * 0.0245;
       const v = loftVel(tx - b.x, tz - b.z, b.y, F.HL - tz * s > 10 ? 0.5 : 1.85, T); // 外で待つ味方へは、足もとに落とす
-      this.release(p, v.vx, v.vy, v.vz, Math.sign(b.x) * s * 1.2);
+      this.release(p, v.vx, v.vy, v.vz, Math.sign(b.x) * s * 1.2); this.boxT = this.time + T;
       for (const q of this.players) if (q.team !== p.team && !q.gk && hyp(q.x - tx, q.z - tz) > 2.3) q.wall = this.time + T * (q === S.off ? 0.6 : 0.35); // 自分の相手に付いているので、離れた所へはすぐに出られない
       this.setState(p, 'kick', 0.4); p.cd = 1; p.foot = p.d.ft === 'L' ? -1 : 1;
       const atk = this.players.filter((q) => q.team === p.team && !q.gk && !q.out && q !== p).sort((a, c) => hyp(a.x - tx, a.z - tz) - hyp(c.x - tx, c.z - tz));
