@@ -83,7 +83,7 @@ function freeLane(m, p, s) {
   return best;
 }
 // 裏へ走る選手を、プレースタイルの走りたがり具合で選ぶ
-function pickRun(m, c) { const w = c.reduce((a, p) => a + p.y0.run, 0); let u = m.rng.next() * w; for (const p of c) { u -= p.y0.run; if (u < 0) return p; } return null; }
+function pickRun(m, c, own) { const y = (p) => p.y0.run * (m.duo[p.team][`${own.idx}-${p.idx}`] ? 4 : 1), w = c.reduce((a, p) => a + y(p), 0); let u = m.rng.next() * w; for (const p of c) { u -= y(p); if (u < 0) return p; } return null; }
 // 外を追い越す。any なら誰でも、そうでなければサイドバックなど追い越す役の選手だけが、決まった割合で出ていく
 function lap(m, field, own, s, any) {
   const sd = Math.sign(own.x); let best = null, bd = any ? 15 : 18;
@@ -117,7 +117,7 @@ export function thinkTeam(m, t, dt) {
       const wide = Math.abs(own.x) > 7;
       if (!(wide && lap(m, field, own, s))) {
         const c = field.filter((p) => p !== own && p.role !== 'DF' && p.run <= 0 && p.en > 0.2 && (p.z - own.z) * s > -p.y0.from - own.y0.post * 6);
-        const r = c.length ? pickRun(m, c) : null;
+        const r = c.length ? pickRun(m, c, own) : null;
         if (r) { r.run = m.rng.range(1.3, 2.1) + (r.y0.from > 5 ? 0.6 : 0); r.runX = freeLane(m, r, s); r.runZ = null; } else if (wide) lap(m, field, own, s, true);
       }
       tm.runT = m.rng.range(1.0, 2.6) / (m.fx[t].runs + Math.max(0, m.mood[t]) * 0.6 + Math.max(0, m.mood[1 - t]) * 0.8); // 相手が前がかりなら、空いた裏へ何度も走る

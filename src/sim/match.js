@@ -8,6 +8,7 @@ import { keeperAI, keeperReact, keeperContact, keeperOut } from './keeper.js';
 import { styleFx } from './style.js';
 import { condUp } from '../data/traits.js';
 import { playerFx } from '../data/shape.js';
+import { duoMap } from '../data/duo.js';
 import { aptUp, curlFit, footOf, playFx } from '../data/roles.js';
 import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
@@ -99,6 +100,7 @@ export class Match {
         });
       });
     }
+    this.duo = this.teams.map((t) => duoMap(t.players.slice(0, 7))); // かみ合う2人（両チームとも）
     this.snapSize = 14 * SNAP_P + SNAP_B;
     this.prev = new Float32Array(this.snapSize);
     this.cur = new Float32Array(this.snapSize);
@@ -127,6 +129,7 @@ export class Match {
   // 先手必勝と尻上がり
   phaseUp(p) { return (p.k.first && this.late < 0.25) || (p.k.slow && this.late >= 0.5); }
   bondOf(a, b) { const l = this.teams[a.team].bond; return l && a.team === b.team ? l[a.idx < b.idx ? `${a.idx}-${b.idx}` : `${b.idx}-${a.idx}`] || 0 : 0; } // 絆の深さ 0〜3
+  linkOf(a, b) { return this.bondOf(a, b) + (a.team === b.team && this.duo[a.team][`${a.idx}-${b.idx}`] ? 2.5 : 0); } // 絆と、かみ合う2人を足した、息の合いかた
   // 土壇場: 終盤、勝っていないときに力が増す
   hot(p) { return p.k.clutch && this.late > 0.65 && this.score[p.team] <= this.score[1 - p.team]; }
   vmax(p) { return (5.6 + p.st.spd * 0.021) * this.lv(p.team).speed * this.fx[p.team].run * p.k.run * (this.hot(p) ? 1.06 : 1) * (this.phaseUp(p) ? 1.04 : 1) * (this.time < (p.zip || 0) ? 1.1 : 1) * (this.wet > 1 ? 0.95 : 1); }
@@ -731,7 +734,7 @@ export class Match {
     let ex = tx - b.x, ez = tz - b.z;
     const d = Math.max(1, hyp(ex, ez));
     const user = this.isUser(p) && this.user >= 0, facing = Math.abs(wrapAngle(Math.atan2(ex, ez) - p.h));
-    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (p.k.back ? 1 : (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1)) * (0.94 + this.kickFoot(p, ex, ez) * 0.8) * (user ? 0.7 - this.aid * 0.4 : lv.err) * this.fx[p.team].perr * p.k.perr * (kind === 'lob' && p.k.cross ? 0.55 : 1) * (pin ? 0.3 : 1) * (m ? 1 - this.bondOf(p, m) * 0.12 : 1); // 密着されたとき、体の向きと逆へ出すときは乱れる
+    const err = this.rng.gauss() * lerp(0.115, 0.02, p.st.pas / 100) * (1 + this.pressure(p) * 0.9) * (p.k.back ? 1 : (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1)) * (0.94 + this.kickFoot(p, ex, ez) * 0.8) * (user ? 0.7 - this.aid * 0.4 : lv.err) * this.fx[p.team].perr * p.k.perr * (kind === 'lob' && p.k.cross ? 0.55 : 1) * (pin ? 0.3 : 1) * (m ? 1 - this.linkOf(p, m) * 0.12 : 1); // 密着されたとき、体の向きと逆へ出すときは乱れる
     const c = Math.cos(err), sn = Math.sin(err);
     [ex, ez] = [ex * c - ez * sn, ex * sn + ez * c];
     if (kind === 'lob') {
@@ -746,7 +749,7 @@ export class Match {
     this.setState(p, 'pass', 0.3);
     p.h = Math.atan2(ex, ez);
     this.stats[p.team].pass++; p.s.pa++;
-    this.passFrom = p; this.passTo = m; this.passAt = this.time; this.passKind = kind; this.passSure = (pin ? 0.22 : 0) + (m ? this.bondOf(p, m) * 0.05 : 0); // ぴたりと合わせた球と、絆のある2人の球は切られにくい
+    this.passFrom = p; this.passTo = m; this.passAt = this.time; this.passKind = kind; this.passSure = (pin ? 0.22 : 0) + (m ? this.linkOf(p, m) * 0.05 : 0); // ぴたりと合わせた球と、絆のある2人の球は切られにくい
     this.ev('kick', { p, k: kind, v: hyp(this.ball.vx, this.ball.vz) });
     if (this.isUser(p) && m) this.setCtrl(m);
   }
