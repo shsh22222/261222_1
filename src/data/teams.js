@@ -1,5 +1,6 @@
 // チームと選手データ。クラブ名・選手名はすべて架空。
 import { detail } from './roles.js';
+import { carve } from './shape.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 
 // pat: plain | stripes | hoops | halves | sash | sleeves | pin | check | band
@@ -177,7 +178,7 @@ export const FORMATIONS = {
 export const FORM_LABEL = { '2-3-1': 'バランス', '2-2-2': '正攻法', '3-2-1': '堅守速攻', '2-1-3': '超攻撃', '3-1-2': '中央突破' };
 
 // 役割ごとの能力の偏り [速さ, 決定力, パス, ドリブル, 守備, GK]
-const BIAS = { GK: [-14, -30, -6, -22, -10, 6], DF: [0, -18, -3, -9, 9, -50], MF: [0, -3, 7, 5, -2, -50], FW: [6, 9, -3, 6, -18, -50] };
+export const BIAS = { GK: [-14, -30, -6, -22, -10, 6], DF: [0, -18, -3, -9, 9, -50], MF: [0, -3, 7, 5, -2, -50], FW: [6, 9, -3, 6, -18, -50] };
 export const STAT_KEYS = ['spd', 'sht', 'pas', 'dri', 'def', 'gk'];
 export const STAT_LABEL = { spd: '速さ', sht: '決定力', pas: 'パス', dri: 'ドリブル', def: '守備', gk: 'GK' };
 
@@ -199,7 +200,7 @@ export function makeLook(r, region = 'jp') {
 export function makePlayer(r, { pos, str, region = 'jp', name, num }) {
   const st = {};
   STAT_KEYS.forEach((k, i) => { st[k] = Math.round(clamp(str + BIAS[pos][i] + r.gauss() * 4, 12, 99)); });
-  return { name: name || r.pick(NAMES[region] || NAMES.jp), num, pos, st, look: makeLook(r, region) };
+  return carve({ name: name || r.pick(NAMES[region] || NAMES.jp), num, pos, st, look: makeLook(r, region) });
 }
 const NUMS = { GK: [1], DF: [2, 3, 4, 5], MF: [6, 8, 7, 10], FW: [9, 11, 10, 7] };
 const cache = new Map();

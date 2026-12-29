@@ -11,7 +11,7 @@ export function interceptOf(m, p) {
   if (m.owner) { r.x = b.x; r.z = b.z; r.d = hyp(p.x - b.x, p.z - b.z); r.t = r.d / m.vmax(p); return r; }
   const v = m.vmax(p) * 1.15, P = m.pred, n = P.length / 3;
   // 相手のパスには一瞬遅れて反応する
-  const lag = m.last && m.last.team !== p.team && m.passFrom ? Math.max(0, m.lv(p.team).lag - (m.time - m.passAt)) : 0;
+  const lag = m.last && m.last.team !== p.team && m.passFrom ? Math.max(0, m.lv(p.team).lag * (1 - (p.k.read || 0)) - (m.time - m.passAt)) : 0;
   const wait = Math.max(0, p.stun, p.cd, lag), head = m.passKind === 'cross' && m.passFrom && m.passTo && (m.passTo === p || (p.team !== m.passTo.team && ((m.passAt * 60 + p.idx * 7) | 0) % 5 < 3 && hyp(p.x - m.passTo.x, p.z - m.passTo.z) < 3.2)); // 受け手は頭の高さで合わせる
   for (let i = 0; i < n; i++) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], t = (i + 1) / 30;

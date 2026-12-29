@@ -3,35 +3,35 @@ const A = ['DF', 'MF', 'FW'];
 export const TRAITS = {
   gun: { name: '弾丸', note: 'シュートの球が速い', pos: A, k: { power: 1.1 } },
   curl: { name: '隅の名手', note: '狙った隅へ正確に蹴る', pos: ['MF', 'FW'], k: { sig: 0.66, edge: 0.05 } },
-  long: { name: '遠め自慢', note: '20m前後からも決める', pos: A, k: { range: 4, sig: 0.85 } },
+  long: { name: '遠め自慢', note: '20m前後からも決める', pos: A, k: { range: 7, sig: 0.8 } },
   head: { name: '空の王', note: '高い球の競り合いに強い', pos: A, k: { head: 0.2 } },
   dash: { name: '快足', note: '走るのが速い', pos: A, k: { run: 1.06, carry: 0.02 } },
-  iron: { name: '鉄人', note: 'ばてにくく、不調にもならない', pos: A, k: { tire: 0.5 } },
-  drib: { name: '吸いつく足', note: '体を寄せられても失わない', pos: A, k: { hold: 0.55, carry: 0.03 } },
+  iron: { name: '鉄人', note: 'ばてにくく、不調にもならない', pos: A, k: { tire: 0.35 } },
+  drib: { name: '吸いつく足', note: '体を寄せられても失わない', pos: A, k: { hold: 0.55, carry: 0.03, ride: 0.25 } },
   trick: { name: '魔術師', note: '「かわす」が決まりやすい', pos: A, k: { feint: 0.2, beatG: 1.8 } },
-  eye: { name: '司令塔', note: 'パスが正確で切られにくい', pos: ['GK', ...A], k: { perr: 0.5, slip: 0.14 } },
+  eye: { name: '司令塔', note: 'パスが正確で切られにくい', pos: ['GK', ...A], k: { perr: 0.5, slip: 0.18, zing: 1.05 } },
   hunt: { name: '狩人', note: 'ボールを奪う力が強い', pos: A, k: { steal: 1.45 } },
-  wall: { name: '壁', note: 'パスやシュートを体で止める', pos: ['DF', 'MF'], k: { cut: 0.16 } },
+  wall: { name: '壁', note: 'パスやシュートを体で止める', pos: ['DF', 'MF'], k: { cut: 0.16, read: 0.3 } },
   zone: { name: '一蹴の達人', note: '「一蹴」が決まりやすい', pos: ['MF', 'FW'], k: { line: 0.9, limit: 1.3 } },
   clutch: { name: '土壇場', note: '終盤、勝っていないと力が増す', pos: A, k: { clutch: 1 } },
   hand: { name: '神の手', note: '手の届く範囲が広い', pos: ['GK'], k: { gk: 7, hand: 1.1 } },
   pk: { name: 'PKの番人', note: 'PKで読みが当たりやすい', pos: ['GK'], k: { pk: 1 } },
-  snap: { name: '早撃ち', note: 'ダイレクトシュートがぶれない', pos: ['MF', 'FW'], k: { snap: 1 } },
+  snap: { name: '早撃ち', note: 'ダイレクトシュートがぶれない', pos: ['MF', 'FW'], k: { snap: 1, sig: 0.9 } },
   acro: { name: '曲芸師', note: 'ボレーやオーバーヘッドが得意', pos: A, k: { acro: 1 } },
   just: { name: '呼吸の達人', note: '「ぴたり」と合わせやすい', pos: A, k: { just: 0.08 } },
   cross: { name: '折り返し職人', note: '高い球を、思った所へ落とす', pos: A, k: { cross: 1 } },
   turn: { name: '切り替え', note: '奪ってしばらく、足が速くなる', pos: A, k: { turn: 1 } },
   first: { name: '先手必勝', note: '前半の半ばまで、力が増す', pos: A, k: { first: 1 } },
   slow: { name: '尻上がり', note: '後半になると、力が増す', pos: A, k: { slow: 1 } },
-  fk: { name: '止まった球の名人', note: 'フリーキックがよく決まる', pos: A, k: { fk: 1 } },
+  fk: { name: '止まった球の名人', note: 'フリーキックと、横へはじくシュートがよく曲がる', pos: A, k: { fk: 1, swerve: 1.35 } },
   rush: { name: '飛び出し名人', note: '近くからのシュートに強い', pos: ['GK'], k: { rush: 1 } },
   feed: { name: '遠投', note: '味方へ、速く正確に出す', pos: ['GK', 'DF'], k: { feed: 1, perr: 0.8 } },
   mood: { name: 'ムードメーカー', note: '先発すると、みんなが不調になりにくい', pos: ['GK', ...A], k: {} },
   idol: { name: '人気者', note: '先発すると、入場料が増える', pos: ['GK', ...A], k: {} },
   cap: { name: '兄貴分', note: '先発すると、22歳以下が早く育つ', pos: ['GK', ...A], k: {} },
 };
-const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0, snap: 0, acro: 0, just: 0, cross: 0, turn: 0, first: 0, slow: 0, fk: 0, rush: 0, feed: 0 };
-const MUL = new Set(['power', 'sig', 'run', 'tire', 'hold', 'beatG', 'perr', 'steal', 'limit', 'hand']);
+const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0, snap: 0, acro: 0, just: 0, cross: 0, turn: 0, first: 0, slow: 0, fk: 0, rush: 0, feed: 0, ride: 0, read: 0, zing: 1, swerve: 1 };
+const MUL = new Set(['power', 'sig', 'run', 'tire', 'hold', 'beatG', 'perr', 'steal', 'limit', 'hand', 'zing', 'swerve']);
 const cache = new Map();
 export function traitFx(list) {
   const key = list?.length ? list.join() : ''; if (cache.has(key)) return cache.get(key);
