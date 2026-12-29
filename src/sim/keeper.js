@@ -3,7 +3,7 @@ import { clamp, clamp01, lerp, hyp, segDist } from '../core/math.js';
 import { F, BR } from './ball.js';
 import { interceptOf } from './ai.js';
 import { finishSave } from './save.js';
-import { bite, leanOf, stance, tell } from './duel.js';
+import { bite, leanOf, stance, tell, wide, wingStance } from './duel.js';
 
 const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez); if (d < 0.08) { g.dx = g.dz = 0; return; } const v = Math.min(m.vmax(g) * k, d * 7); g.dx = (ex / d) * v; g.dz = (ez / d) * v; };
 
@@ -80,6 +80,8 @@ export function keeperAI(m, g, dt) {
       if (it.t < opp - 0.08 + (g.y0.out - 1) * 0.3 || (it.d < 3 && it.t < opp + 0.1)) { go(m, g, it.x, it.z, 1.15); return; }
     }
   }
+  if (m.passFrom && m.passFrom.team !== g.team && m.passAt !== g.sawPass) { g.sawPass = m.passAt; const f = m.passFrom, q = m.passTo; if (q && wide(f.x, f.z, -s) && Math.abs(q.x) < 7) tell(m, f.team, 'wing'); }
+  if (own && own.team !== g.team && wide(b.x, b.z, -s)) { const [x, d] = wingStance(m, g, own, gs); go(m, g, Math.sign(b.x) * x, gz + s * d, 0.8); return; } // ニアを消すか、折り返しを消すか
   // 1対1で間合いを詰める
   const D = hyp(b.x, b.z - gz);
   let out = clamp(D * 0.11 * g.y0.out, 0.7, 4.2 * g.y0.out);

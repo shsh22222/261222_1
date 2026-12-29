@@ -3,9 +3,9 @@
 import { clamp, clamp01, hyp, lerp } from '../core/math.js';
 import { F } from './ball.js';
 
-// 攻める側がこの試合で見せた手。新しいものほど重い。L,R=打った側(x) chip=浮かせた cut=キーパーを切り返した
-export const freshTell = () => ({ L: 0, R: 0, chip: 0, cut: 0 });
-export function tell(m, t, k) { const a = m.tell[t]; if (k === 'L' || k === 'R') { a.L *= 0.72; a.R *= 0.72; a.chip *= 0.8; a.cut *= 0.88; } a[k] += 1; }
+// 攻める側がこの試合で見せた手。新しいものほど重い。L,R=打った側(x) chip=浮かせた cut=キーパーを切り返した wing=サイドの深い所から折り返した
+export const freshTell = () => ({ L: 0, R: 0, chip: 0, cut: 0, wing: 0 });
+export function tell(m, t, k) { const a = m.tell[t]; if (k === 'L' || k === 'R') { a.L *= 0.72; a.R *= 0.72; a.chip *= 0.8; a.cut *= 0.88; a.wing *= 0.85; } a[k] += 1; }
 // 同じ側へ続けて打たれると、そちらへ寄って構える。-1..1（寄りは目に見える。逆の隅が空く）
 export const leanOf = (m, g) => { const a = m.tell[1 - g.team]; return clamp((a.R - a.L) / (a.R + a.L + 0.8), -1, 1) * clamp01((a.R + a.L - 0.9) / 1.2); };
 
@@ -29,9 +29,21 @@ export function bite(m, g, own, d) {
   const sd = Math.sign(own.vx) || (m.rng.chance(0.5) ? 1 : -1); m.dive(g, g.x - sd * 1.5, 0.35, 0.3); g.cd = 0.5; own.prot = Math.max(own.prot, 0.6);
   m.atk[own.team].beats++; m.addGauge(own.team, 0.05); m.ev('beat', { p: own }); return true;
 }
+// サイドの深い所で持たれたとき。ニアの柱に付く(post)か、折り返しを止めに中へ出る(mid)か。付けば中が空き、出ればニアが空く
+export const wide = (x, z, s) => Math.abs(x) > 5 && Math.abs(x) > (F.HL - z * s) * 0.9 && F.HL - z * s < 13;
+export function wingStance(m, g, own, gs) {
+  if (g.wing1 !== own || m.time - (g.wingT ?? -9) > 0.8) { const a = m.tell[1 - g.team]; g.wing1 = own; g.plan = m.rng.chance(clamp(0.35 + (a.wing * 0.2 - (a.L + a.R) * 0.1) * lerp(0.6, 1, gs), 0.12, 0.85)) ? 'mid' : 'post'; }
+  g.wingT = m.time; return g.plan === 'mid' ? [0.5, 4] : [2.55, 0.55];
+}
+// 打った瞬間、近くの味方2人が、はじかれそうな所（打った側と正面）へ詰める
+export function crash(m, p, tx) {
+  const s = m.dir(p.team), sd = Math.sign(tx) || 1, c = m.players.filter((q) => q.team === p.team && q !== p && !q.gk && !q.out && q.stun <= 0 && q.role !== 'DF' && q.en > 0.2 && F.HL - q.z * s < 20);
+  for (const [x, d] of [[sd * 4, 4.5], [-sd * 1, 7.5]]) { c.sort((a, b) => hyp(a.x - x, F.HL - a.z * s - d) - hyp(b.x - x, F.HL - b.z * s - d)); const q = c.shift(); if (!q) return; q.run = 1.5; q.runX = x; q.runZ = s * (F.HL - d); q.sup = 0; q.follow = m.time + 2; }
+}
 // 自動の打ち手も、キーパーの構えを見て手を選ぶ
 export function pickFinish(m, p, g) {
   const s = m.dir(p.team), D = hyp(p.x, s * F.HL - p.z), out = Math.abs(g.z - s * F.HL), k = clamp01((p.st.sht - 45) / 50);
   return out > 3 && D > 6.5 && D < 14 && D - out > 3 && m.rng.chance(0.2 + k * 0.35) ? { fl: 'chip' } : {};
 }
+export const nearOpen = (m, p, g) => g.plan === 'mid' && g.wing1 === p && m.time - g.wingT < 0.3 && Math.abs(g.z) < F.HL - 2.2 && Math.abs(p.x) < 11;
 export function dodgeKeeper(m, p, g) { const d = hyp(g.x - p.x, g.z - p.z); return g.plan === 'rush' && d < 3.6 && d > 1.3 && p.feint < -0.8 && g.state === 'run' && m.time - (g.duelT ?? -9) < 0.1 && m.rng.chance(0.15 + p.st.dri / 250); }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { F } from '../src/sim/match.js';
 import { hyp } from '../src/core/math.js';
-import { leanOf, tell } from '../src/sim/duel.js';
+import { leanOf, tell, wingStance } from '../src/sim/duel.js';
 import { newMatch } from './balance.mjs';
 const N = 60, clear = (m, ...k) => { for (const q of m.players) if (!q.gk && !k.includes(q)) { q.out = true; q.x = q.z = -99; } };
 const end = (m, max = 200) => { for (let k = 0; k < max; k++) { m.advance(1 / 60); for (const e of m.events.splice(0)) if (['goal', 'save', 'claim', 'miss', 'post', 'out'].includes(e.type)) return e.type; } return ''; };
@@ -23,4 +23,17 @@ test('1対1: キーパーは出る時と残る時があり、浮かせる球を�
 test('1対1: 出てきたキーパーは切り返しに釣られる。同じ手を重ねると釣られにくい', () => {
   const rate = (cuts) => { let r = 0; for (let i = 0; i < N; i++) { const m = newMatch({ level: 3, seed: i + 1 }), p = m.players[5], g = m.gkOf(1); clear(m, p); put(m, p, 0, 8); g.x = 0; g.z = -F.HL + 4.8; g.plan = 'rush'; g.duel1 = p; g.near1 = 1; g.duelT = m.time; for (let k = 0; k < cuts; k++) tell(m, 0, 'cut'); m.setStick(0.7, -0.7); m.press('feint'); for (let k = 0; k < 12; k++) m.advance(1 / 60); if (g.state === 'dive') r++; } return r / N; };
   const a = rate(0), b = rate(3); console.log('# 釣られる割合', a, '3回目のあと', b); assert.ok(a > 0.6 && b < a - 0.2);
+});
+test('サイドの深い所: ニアに付かれたら折り返し、中へ出られたらニア。読みが合うほど入る', () => {
+  const rate = (plan, act) => { let r = 0; for (let i = 0; i < N; i++) {
+    const m = newMatch({ level: 3, seed: i + 1 }), sg = i % 2 ? 1 : -1, a = m.players[4], p = m.players[5], g = m.gkOf(1); clear(m, a, p); put(m, a, sg * 8.5, 6); a.prot = 9; const hold = () => { p.x = -sg * 0.5; p.z = 8 - F.HL; }; hold(); g.wing1 = a; g.wingT = 1e9; g.plan = plan;
+    for (let k = 0; k < 40; k++) { m.setStick(0, 0); m.advance(1 / 60); hold(); a.x = sg * 8.5; } m.events.length = 0;
+    if (act === 'near') m.shoot(a, 0.5, 0, 0, { x: sg * 2.9 }); else { m.pass(a, 0, 0, 'ground', p); m.queue = { k: 'shoot', power: 0.4, t: m.time + 3, at: m.time, x: 0, z: -1 }; m.setCtrl(p); m.setStick(0, -1); } if (end(m) === 'goal') r++; } return r / N; };
+  const v = [rate('post', 'near'), rate('mid', 'near'), rate('post', 'cut'), rate('mid', 'cut')]; console.log('# ニアへ 付く/出る', v[0], v[1], '折り返し 付く/出る', v[2], v[3]); assert.ok(v[1] > v[0] + 0.3 && v[2] > v[3] + 0.15);
+});
+test('折り返しを続けると、キーパーが中へ出てくるようになる', () => {
+  const mid = (n) => { let r = 0; for (let i = 0; i < 100; i++) { const m = newMatch({ level: 3, seed: i + 1 }); for (let k = 0; k < n; k++) tell(m, 0, 'wing'); wingStance(m, m.gkOf(1), m.players[4], 0.7); if (m.gkOf(1).plan === 'mid') r++; } return r; }; assert.ok(mid(3) > mid(0) + 20);
+});
+test('こぼれ球: 打つと、近くの味方が詰めに走る。両チームとも', () => {
+  for (const t of [0, 1]) { const m = newMatch({ level: 3, more: { autoSave: true } }), a = m.players[t * 7 + 5], b = m.players[t * 7 + 4]; put(m, a, 0, 14); b.x = 6; b.z = m.dir(t) * (F.HL - 14); b.role = 'MF'; m.shoot(a, 0.5, 0, 0, { x: 2.5 }); const d0 = F.HL - b.z * m.dir(t); for (let i = 0; i < 36; i++) m.advance(1 / 60); assert.ok(F.HL - b.z * m.dir(t) < d0 - 1.5, `team${t} ${d0} ${F.HL - b.z * m.dir(t)}`); }
 });

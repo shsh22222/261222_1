@@ -12,7 +12,7 @@ import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 import { atkInfo, finishOf, freshAtk } from './finish.js';
 import { note } from './log.js';
-import { freshTell } from './duel.js';
+import { crash, freshTell } from './duel.js';
 
 export { F, BR };
 export const DT = 1 / 60;
@@ -800,6 +800,7 @@ export class Match {
     if (sweet) { this.addGauge(p.team, 0.05); this.jolt(0.09, 0.12); }
     this.ev('shot', { p, power, v, D, on, weak: wk > 0.2, sweet, fl: o.fl, air: o.air }); // weak: 「逆足」と出すのは、苦手・ふつうの選手だけ
     keeperReact(this, this.gkOf(1 - p.team), { x: tx, y: ty, T, v });
+    crash(this, p, tx);
     if (user) this.setCtrl(p);
   }
   firstTime(p, q) {
@@ -1355,8 +1356,7 @@ export class Match {
   dive(g, x, y, T, force) {
     const dx = x - g.x, gs = g.st.gk / 100, lean = clamp(Math.abs(dx) / 2.2, 0.12, 1);
     const need = Math.max(0, Math.abs(dx) - lean * 1.05) / Math.max(0.12, T); // 体を倒して届かない分は横へ跳ぶ
-    const vm = force ? 14 : lerp(4.6, 7.4, gs);
-    const sg = Math.sign(dx) || 1;
+    const sg = Math.sign(dx) || 1, vm = Math.max(1.5, (force ? 14 : lerp(4.6, 7.4, gs)) - (force ? 0 : Math.max(0, -sg * g.vx) * 0.6)); // 横へ動いている逆を突かれると、跳べない
     g.v1 = sg * Math.min(vm, need); g.v2 = 0;
     this.setState(g, 'dive', clamp(T + 0.1, 0.18, 0.6));
     g.v3 = lean * sg; g.v4 = y; // 見た目: 横倒し量と手の高さ

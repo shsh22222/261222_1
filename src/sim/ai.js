@@ -1,7 +1,7 @@
 // フィールドプレーヤーのAI。位置取り・マーク・プレス・保持時の判断。
 import { clamp, clamp01, lerp, hyp, invLerp, wrapAngle, segDist } from '../core/math.js';
 import { F } from './ball.js';
-import { dodgeKeeper, pickFinish } from './duel.js';
+import { dodgeKeeper, nearOpen, pickFinish } from './duel.js';
 
 // p がフリーのボールに追いつける最短地点
 export function interceptOf(m, p) {
@@ -222,6 +222,7 @@ export function thinkTeam(m, t, dt) {
   }
   for (const p of field) {
     if (p.wall > m.time) { p.dx = p.dz = 0; continue; }
+    if (p.follow > m.time && !own && live && m.time - (m.parryAt?.[t] ?? -9) < 1.3) { m.chase(p, 1); continue; } // シュートに詰めた選手は、こぼれ球へ走りきる
     if (p === presser) {
       if (!live) { guardSet(m, p, bx, bz, t); continue; }
       if (own) {
@@ -329,6 +330,8 @@ export function carrierAI(m, p, dt) {
       if (d > 16 && safe < 0.4 && open > 0.85) { const vl = 0.16 + open * 0.22 + adv * 0.42; if (vl > v) { v = vl; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'lob'; } continue; } }
       if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'ground'; }
     }
+    // サイドの深い所: キーパーが折り返しを消しに出ていれば、空いたニアへ打つ
+    if (nearOpen(m, p, m.gkOf(1 - p.team)) && r.chance(0.55)) { p.pend = { t: 0.08, fn: () => m.shoot(p, 0.45, 0, 0, { x: Math.sign(p.x) * (F.GW - r.range(0.5, 1)) }) }; return; }
     // サイド深くからのクロス
     if (Math.abs(p.x) > 9 && p.z * s > F.HL - 13) {
       const c = m.players.filter((q) => q.team === p.team && !q.gk && q !== p && !q.out && Math.abs(q.x) < 7 && q.z * s > F.HL - 14);
