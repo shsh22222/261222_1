@@ -16,4 +16,4 @@ const NOTE = {
   mood: (m, e) => ({ z: e.team, how: e.k }), pen: (m, e) => ({ z: e.team, i: e.p?.idx ?? -1, on: e.scored ? 1 : 0 }), halftime: () => ({ z: 0 }), fulltime: () => ({ z: 0 }),
 };
 export const LOG_MAX = 400;
-export function note(m, type, e) { const f = NOTE[type]; if (!f || m.log.length >= LOG_MAX) return; const o = f(m, e); if (o) m.log.push({ k: type, t: m.minute, h: m.half, ...o, sc: m.score.slice() }); }
+export function note(m, type, e) { const f = NOTE[type]; if (!f || m.log.length >= LOG_MAX) return; const o = f(m, e); if (o) for (const k in o) if (o[k] === 0) o[k] = 0; /* -0 は保存すると 0 に変わるので、そろえておく */ if (o) m.log.push({ k: type, t: m.minute, h: m.half, ...o, sc: m.score.slice() }); }
