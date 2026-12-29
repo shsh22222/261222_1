@@ -43,6 +43,7 @@ export class Match {
     this.user = o.user ?? 0; // 操作側チーム。-1 で自動対戦
     this.level = o.level ?? 1;
     this.fx = this.teams.map((t, i) => styleFx(t.style, (this.user < 0 ? 1 : i === this.user ? 1 : 0.7) * (t.deep || 1))); // 持ち味。deep は使いこんだぶんの深まり
+    this.teams.forEach((t, i) => { for (const k in t.way) this.fx[i][k] = Math.max(t.way[k] < 0 ? 0.25 : 0, this.fx[i][k] + t.way[k]); }); // クラブの色（way.js）
     this.foe = between(LEVELS[this.level], LEVELS[this.level + 1], o.edge || 0); // 相手の強さ。edge は、一段上の強さへどれだけ寄せるか（海外の舞台で使う）
     this.aid = this.user >= 0 ? LEVELS[this.level].aid : 0; // 手助けの強さ。おおざっぱな向きや短い押し方でも、つながり、枠の隅へ飛ぶ
     this.mine = this.user >= 0 ? LEVELS[this.level].mine : 0; // 低難度では味方キーパーが少し上手い

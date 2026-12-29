@@ -4,6 +4,7 @@ import { STAT_KEYS, makePlayer, overall } from '../data/teams.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import { detail } from '../data/roles.js';
 import { TRAITS } from '../data/traits.js';
+import { shape, wayWoo } from './way.js';
 import { DIV_NAME, FAC, FAN, GATE, SQUAD_MAX, fanRank, join, price, say, strength } from './career.js';
 
 const r10 = (v) => Math.round(v / 10) * 10;
@@ -44,8 +45,8 @@ export const reach = (c) => strength(c) + 14 + Math.min(6, c.honor.length);
 export const canAim = (c, s) => stateOf(c, s.id).f && !stateOf(c, s.id).had && !whereIs(c, s.id) && s.ov <= reach(c);
 export function setAim(c, id) { const s = starById(id); if (!s || !canAim(c, s)) return false; c.wd.aim = id; return true; }
 export const dineCost = (s) => Math.max(30, r10(starFee(s) * 0.05));
-const cap = (c, s) => (wishOk(c, s) ? 100 : 80);
-function warm(c, s, v) { const q = st(c, s.id), from = q.h; q.h = clamp(q.h + v * (wishOk(c, s) ? 1.6 : 1) * clamp(1.15 - Math.max(0, s.ov - strength(c)) * 0.04, 0.5, 1.1), 0, Math.max(from, cap(c, s))); q.h = Math.round(q.h); return { id: s.id, from, to: q.h }; }
+const cap = (c, s) => (wishOk(c, s) || shape(c, 'sc', 'a') ? 100 : 80);
+function warm(c, s, v) { const q = st(c, s.id), from = q.h; q.h = clamp(q.h + v * wayWoo(c) * (wishOk(c, s) ? 1.6 : 1) * clamp(1.15 - Math.max(0, s.ov - strength(c)) * 0.04, 0.5, 1.1), 0, Math.max(from, cap(c, s))); q.h = Math.round(q.h); return { id: s.id, from, to: q.h }; }
 // 食事に招く。1節に1回
 export function dine(c) { const s = starById(c.wd.aim), v = s && dineCost(s); if (!s || c.wd.dined || c.money < v) return null; c.money -= v; c.wd.dined = 1; return warm(c, s, 14); }
 export const ready = (c) => { const s = starById(c.wd.aim); return !!s && stateOf(c, s.id).h >= 100; };
@@ -64,12 +65,13 @@ function report(c, g) {
   for (let i = 0; i < 3; i++) {
     if (un.length && (i === 0 ? c.wd.n < 1 || r.chance(0.85) : i === 1 && r.chance(0.15 + 0.07 * (c.fac.sc - 1)))) { const s = un.shift(); st(c, s.id).f = 1; list.push({ star: s.id }); continue; }
     const [region, country] = r.pick(a.r), pos = r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW', 'FW']), p = makePlayer(r, { pos, str: clamp(s0 + c.fac.sc + r.gauss() * 4, 38, 86), region, num: r.int(12, 40) });
-    p.age = r.int(16, 21); p.pot = Math.min(95, overall(p) + r.int(10, 24) + (c.fac.sc > 5 ? 4 : 0)); p.c = country; p.gt = r.pick(['std', 'std', 'std', 'early', 'late', 'gen']);
+    p.age = r.int(16, 21); p.pot = Math.min(95, overall(p) + r.int(10, 24) + (c.fac.sc > 5 ? 4 : 0) + (shape(c, 'sc', 'b') ? 5 : 0)); p.c = country; p.gt = r.pick(['std', 'std', 'std', 'early', 'late', 'gen']);
     const can = a.tr.filter((t) => TRAITS[t].pos.includes(pos)), t = can.length ? r.pick(can) : 'hand'; p.tr = [t]; list.push({ p: detail(p) });
   }
   c.wd.n++; c.wd.rep = { g, open: 0, list: r.shuffle(list) }; say(c, `${a.name}からスカウトが帰ってきた`, 1);
 }
-export function signFound(c, i) { const x = c.wd.rep?.list[i]; if (!x?.p || c.squad.length >= SQUAD_MAX || c.money < price(x.p)) return null; c.money -= price(x.p); c.wd.rep.list[i] = { done: x.p.name }; say(c, `${x.p.c}から${x.p.name}が加入`); return join(c, x.p, 3); }
+export const foundFee = (c, p) => r10(price(p) * (shape(c, 'sc', 'b') ? 0.8 : 1));
+export function signFound(c, i) { const x = c.wd.rep?.list[i]; if (!x?.p || c.squad.length >= SQUAD_MAX || c.money < foundFee(c, x.p)) return null; c.money -= foundFee(c, x.p); c.wd.rep.list[i] = { done: x.p.name }; say(c, `${x.p.c}から${x.p.name}が加入`); return join(c, x.p, 3); }
 
 // 試合のあとに進める。口説きの進みと、スカウトの帰国を返す
 export function tickWorld(c, { win, draw, cup }) {

@@ -4,6 +4,7 @@ import { FORMATIONS, STYLES, makePlayer, overall } from '../data/teams.js';
 import { PLAY, ROLES, apt } from '../data/roles.js';
 import { canLearn, mindOf } from '../data/traits.js';
 import { GATE, price, say } from './career.js';
+import { fillWay, shape, wayFx, wayShop } from './way.js';
 
 const r10 = (v) => Math.round(v / 10) * 10, byId = (c, id) => c.squad.find((p) => p.id === id);
 export const starsIn = (c) => c.squad.filter((p) => p.star).length;
@@ -35,7 +36,7 @@ export const fanName = (c) => FAN[fanRank(c) - 1][1];
 export const fanGate = (c) => 1 + 0.03 * (fanRank(c) - 1);
 const fanGoal = (c) => CROWD[c.div] * (0.6 + c.trust / 125) * (1 + 0.05 * Math.min(6, starsIn(c))) * (1 + 0.06 * (c.fac.sh - 1)) * (1 + Math.min(0.6, c.honor.length * 0.02));
 // show: その試合で見せた決まり手の珍しさの合計
-function fanStep(c, win, show) { const was = fanRank(c), d = fanGoal(c) - c.fans, from = c.fans; c.fans = Math.round(c.fans + d * (d > 0 ? 0.045 : 0.01) + c.fans * ((win ? 0.006 : 0) + Math.min(12, show) * 0.0015)); if (fanRank(c) > was) say(c, `ファンが${c.fans.toLocaleString('ja-JP')}人に。「${fanName(c)}」と呼ばれるようになった`, 1); return c.fans - from; }
+function fanStep(c, win, show) { const was = fanRank(c), d = fanGoal(c) * (shape(c, 'st', 'b') ? 1.25 : 1) - c.fans, from = c.fans; c.fans = Math.round(c.fans + d * (d > 0 ? 0.045 : 0.01) + c.fans * ((win ? 0.006 : 0) + Math.min(12, show) * 0.0015)); if (fanRank(c) > was) say(c, `ファンが${c.fans.toLocaleString('ja-JP')}人に。「${fanName(c)}」と呼ばれるようになった`, 1); return c.fans - from; }
 
 // ---- スポンサー ----
 // base と per は、入場料の目安を1とした額。いつ払われるかは on
@@ -96,7 +97,7 @@ function masStep(c, win) { const v = (win ? 1.3 : 1) * (1 + 0.15 * (c.fac.an - 1
 // 「万能」には伸ばす効き目がないので、熟練はそのまま戦力になる
 export const styleUp = (c) => ((c.style || 'all') === 'all' ? 0.2 * styleLv(c) : 0);
 export const plus = (c) => (c.mas ? 0.3 * formLv(c) + styleUp(c) + facInfo(c.fac.an) + bondUp(c) : 0);
-export const kitOut = (c) => ({ plus: plus(c), deep: 1 + 0.05 * styleLv(c), bond: bondMap(c) });
+export const kitOut = (c) => ({ plus: plus(c), deep: 1 + 0.05 * styleLv(c), bond: bondMap(c), way: wayFx(c) });
 
 // ---- 特別特訓 ----
 export const PROJ = {
@@ -122,7 +123,7 @@ function projStep(c, r) {
 
 // ---- 流れに組みこむ ----
 export function fillDeep(c) {
-  for (const k in FAC) c.fac[k] ??= 1; c.fans ??= Math.round(CROWD[c.div] * (c.season > 1 ? 0.7 : 0.35)); c.coach ??= []; c.obs ??= []; c.cut ??= []; c.bond ??= {}; c.proj ??= []; c.mas ??= { f: {}, s: {} }; if (!c.spon) newSpon(c);
+  for (const k in FAC) c.fac[k] ??= 1; c.fans ??= Math.round(CROWD[c.div] * (c.season > 1 ? 0.7 : 0.35)); c.coach ??= []; c.obs ??= []; c.cut ??= []; c.bond ??= {}; c.proj ??= []; c.mas ??= { f: {}, s: {} }; if (!c.spon) newSpon(c); fillWay(c);
 }
 export function yearDeep(c) { newSpon(c); }
 // 試合のあと: 入場料のあとの収入、絆、熟練、特訓、ファン。m={my,op,win,cup,side,goals,show}
@@ -130,7 +131,7 @@ export function matchDeep(c, m, pay, r) {
   const o = { bond: [], mas: masStep(c, m.win), proj: [], fans: 0 }, note = (a, b, l) => { if (l) { o.bond.push([a.name, b.name, l]); say(c, `${a.name}と${b.name}が「${BOND[l]}」になった`, l > 1); } };
   if (!m.cup) {
     if (!c.spon.k) pickSpon(c, 'calm'); const s = SPON[c.spon.k], n = s.on ? s.on(m) : 0; if (n) { const v = sponPay(c, c.spon.k).per * n; pay(`${s.name}の広告料`, v); c.spon.got += v; }
-    if (c.fac.sh > 1) pay('クラブの店の売上', GATE[c.div] * shopRate(c.fac.sh) * (1 + 0.1 * Math.min(5, starsIn(c)))); if (c.coach.length) pay('コーチの年俸', -coachPay(c) / 7); o.proj = projStep(c, r);
+    if (c.fac.sh > 1) pay('クラブの店の売上', GATE[c.div] * shopRate(c.fac.sh) * wayShop(c, starsIn(c))); if (c.coach.length) pay('コーチの年俸', -coachPay(c) / 7); o.proj = projStep(c, r);
   }
   const l = m.side.filter(Boolean); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) note(l[i], l[j], addBond(c, l[i], l[j], m.win ? 1.2 : 0.9)); for (const g of m.goals) { const a = m.side[g.i], b = m.side[g.a]; if (a && b) note(b, a, addBond(c, a, b, 3)); }
   o.fans = fanStep(c, m.win, m.show || 0); return o;
