@@ -190,7 +190,8 @@ export function thinkTeam(m, t, dt) {
   }
 
   // ---- 守備 ----
-  tm.had = 1 - t;
+  if (tm.had === t) tm.lostAt = m.time; tm.had = 1 - t;
+  const late = m.time - (tm.lostAt ?? -9) < Math.min(0.5, lv.lag * 1.8); // 奪われた直後は、攻めの勢いのまま一瞬戻れない。奪った側の好機になる
   const mood = m.mood[t];
   const user = t === m.user;
   const goalX = 0, goalZ = -s * F.HL;
@@ -246,6 +247,7 @@ export function thinkTeam(m, t, dt) {
     }
     // 上級の相手は、受け手より先に触れると見たら、近い選手も迷わずパスを奪いに出る
     if (!own && live && lv.lag < 0.3 && m.passTo && m.passTo.team !== t && interceptOf(m, p).t < interceptOf(m, m.passTo).t) { m.chase(p, 1); continue; }
+    if (late && own && live && !m.isCtrl(p) && p !== cover && (own.z - p.z) * s < 12) { p.sprint = false; continue; }
     const mk = marks.find((x) => x[0] === p);
     let x = p.bx, z = p.bz, urgent = false;
     if (mk) {
