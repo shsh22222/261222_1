@@ -13,7 +13,7 @@ const NOTE = {
   beat: (m, e) => ({ z: e.p.team, ...at(m, e.p) }), dodge: (m, e) => ({ z: e.p.team, ...at(m, e.p) }), just: (m, e) => ({ z: e.p.team, i: e.p.idx, n: e.n }),
   foul: (m, e) => ({ z: e.p.team, i: e.p.idx, on: e.on.idx, card: e.card || '', pk: e.pk ? 1 : 0 }), off: (m, e) => ({ z: e.p.team, i: e.p.idx }),
   launch: (m, e) => ({ z: e.p.team, i: e.p.idx, how: e.k, on: e.on ? 1 : 0, bend: +(e.bend || 0).toFixed(1) }), // 一蹴・FK・PKで線を描いて蹴った
-  mood: (m, e) => ({ z: e.team, how: e.k }), pen: (m, e) => ({ z: e.team, i: e.p?.idx ?? -1, on: e.scored ? 1 : 0 }), halftime: () => ({ z: 0 }), fulltime: () => ({ z: 0 }),
+  mood: (m, e) => ({ z: e.team, how: e.k }), pen: (m, e) => ({ z: e.team, i: e.p?.idx ?? -1, on: e.scored ? 1 : 0 }), halftime: () => ({ z: 0 }), fulltime: (m) => ({ z: 0, ...(m.user >= 0 ? { me: m.players.filter((p) => p.team === m.user).map((p) => [p.s.po, Math.round(p.s.run || 0)]) } : {}) }), // me: 1人ずつの[通したパス, 全力で走った秒]
 };
 export const LOG_MAX = 400;
-export function note(m, type, e) { const f = NOTE[type]; if (!f || m.log.length >= LOG_MAX) return; const o = f(m, e); if (o) m.log.push({ k: type, t: m.minute, h: m.half, ...o, sc: m.score.slice() }); }
+export function note(m, type, e) { const f = NOTE[type]; if (!f || m.log.length >= LOG_MAX) return; const o = f(m, e); for (const q in o) if (o[q] === 0) o[q] = 0; if (o) m.log.push({ k: type, t: m.minute, h: m.half, ...o, sc: m.score.slice() }); }
