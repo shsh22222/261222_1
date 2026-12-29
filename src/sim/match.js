@@ -11,6 +11,7 @@ import { aptUp, curlFit, footOf, playFx } from '../data/roles.js';
 import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 import { atkInfo, finishOf, freshAtk } from './finish.js';
+import { note } from './log.js';
 
 export { F, BR };
 export const DT = 1 / 60;
@@ -78,6 +79,7 @@ export class Match {
     this.special = null; this.trick = [0, 0]; // trick: 「かわす」を続けて使った度合い
     this.set = null;
     this.stats = [0, 1].map(() => ({ shots: 0, on: 0, pass: 0, passOk: 0, tackle: 0, foul: 0, corner: 0, poss: 0, zone: 0, save: 0 }));
+    this.log = []; // 試合の記録（log.js）
     this.goals = []; this.worst = [0, 0]; // worst: いちばん負けていたときの点差
     this.atk = [freshAtk(), freshAtk()]; this.shotInfo = null; this.hs = 0; this.hk = 1; // hs: 一瞬だけ時間を遅くする残り秒
     this.added = 0;
@@ -110,7 +112,7 @@ export class Match {
   mates(p) { return this.players.filter((q) => q.team === p.team && q !== p && !q.out); }
   opps(t) { return this.players.filter((q) => q.team !== t && !q.out); }
   gkOf(t) { return this.players[t * 7]; }
-  ev(type, o = {}) { this.events.push({ type, ...o }); }
+  ev(type, o = {}) { this.events.push({ type, ...o }); note(this, type, o); }
   isUser(p) { return p && p.team === this.user; }
   nearestOpp(x, z, t, skipGk) {
     let best = null, bd = 99;

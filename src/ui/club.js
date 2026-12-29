@@ -214,7 +214,7 @@ export function startClub(app) {
   const c = app.data.club, f = C.nextFixture(c), level = app.data.set.level, me = app.team('me'), op = C.rival(c, f.op); let out = null;
   app.start({ teams: [me, op], level, venue: venueOf(c, f), label: C.fixtureName(f, c), knockout: f.cup, match: { edge: edgeOf(c, f) }, forfeit: () => after(app, C.finishMatch(c, { my: 0, op: 3, level })), onQuit: () => app.go('club'), onDone: (res, play) => {
     const G = (t) => res.goals.filter((g) => g.team === t).map((g) => ({ i: g.own ? -1 : g.p.idx, a: g.assist ? g.assist.idx : -1 }));
-    out = C.finishMatch(c, { my: res.score[0], op: res.score[1], pens: res.pens, ratings: res.ratings, level, goals: { me: G(0), op: G(1) }, show: res.goals.reduce((a, g) => a + (g.team || g.own ? 0 : Math.max(0, ...(g.how || []).map((k) => finishById(k)?.r || 0))), 0) }); const lines = settle(app, res, level); app.save();
+    out = C.finishMatch(c, { my: res.score[0], op: res.score[1], pens: res.pens, ratings: res.ratings, level, log: res.log, stats: res.stats, goals: { me: G(0), op: G(1) }, show: res.goals.reduce((a, g) => a + (g.team || g.own ? 0 : Math.max(0, ...(g.how || []).map((k) => finishById(k)?.r || 0))), 0) }); const lines = settle(app, res, level); app.save();
     resultPanel(app, play, { title: out.cup ? cupTitle(out) : titleOf(res), res, lines, extra: [finLine(c, out), derbyLine(c, out), aimLine(out), deepList(out.deep), upList(out.ups, out.roles), moneyList(out.money)], actions: [btn('btn', '次へ', () => after(app, out), { snd: 'ok' })] });
   } });
 }

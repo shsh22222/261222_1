@@ -162,7 +162,7 @@ export class Play {
     const hero = (win ? rs.find((p) => p.team === 0 && !p.out) : rs.find((p) => p.team === 0 && !p.out)) || m.players[1]; this.view.hero = hero; this.view.mode = 'end'; this.view.t = 0; this.view.cheer = win ? 0 : null; hero.x = 0; hero.z = -4; hero.vx = hero.vz = 0; m.setState(hero, win ? 'cele' : 'sad'); hero.v1 = win ? (hero.num % 2 ? 1 : 2) : 0; hero.h = hero.face = 0.35;
     for (const p of m.players) if (p !== hero && Math.hypot(p.x - hero.x, p.z - hero.z) < 5) p.x += p.x >= 0 ? 7 : -7; m.cut(); this.view.rig.cut();
     audio.play(win ? 'win' : 'lose'); if (win) audio.play('roar');
-    const res = { score: m.score.slice(), pens: this.pens, win, diff, goals: m.goals, stats: m.stats, ratings: m.players.filter((p) => p.team === 0).sort((a, b) => a.idx - b.idx).map((p) => p.s.r), mvp: rs[0], judge: j, extra: this.extra, my: m.players.filter((p) => p.team === 0) };
+    const res = { score: m.score.slice(), pens: this.pens, win, diff, goals: m.goals, log: m.log, stats: m.stats, ratings: m.players.filter((p) => p.team === 0).sort((a, b) => a.idx - b.idx).map((p) => p.s.r), mvp: rs[0], judge: j, extra: this.extra, my: m.players.filter((p) => p.team === 0) };
     setTimeout(() => { if (!this.dead) this.cfg.onDone(res, this); }, 1500);
   }
 }

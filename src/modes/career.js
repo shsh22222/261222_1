@@ -190,7 +190,8 @@ export const scorers = (c) => Object.entries(c.sc).map(([id, o]) => ({ id, ...o 
 // ---- 試合のあと ----
 // goals: { me:[{i,a}], op:[{i,a}] }（i, a は先発の並び順。a=-1 はアシストなし）
 // level: 自分の手で戦ったときの相手の強さ（0〜6）。結果だけ見たときは渡さない
-export function finishMatch(c, { my, op, pens, ratings, goals, level, show }) {
+// log: 自分で操作した試合の記録（src/sim/log.js の形）。「結果だけ見る」ではない
+export function finishMatch(c, { my, op, pens, ratings, goals, level, show, log, stats }) {
   const f = nextFixture(c), r = new RNG(c.seed + c.season * 1000 + c.day * 31 + (f.cup ? 500 + f.rd : 0)), money = [], pay = (n, v) => { v = Math.round(v); if (v) { money.push([n, v]); c.money += v; } };
   const side = squadIn(c, 'me'), foe = squadIn(c, f.op); goals ||= { me: invent(r, side, my), op: invent(r, foe, op) }; let out = null, fin = 0;
   for (const g of goals.me) { const p = side[g.i], a = side[g.a]; if (p) { p.s.g++; p.tot.g++; } if (a) { a.s.a++; a.tot.a++; } if (!f.cup) { tally(c, 'me', p, 'g'); tally(c, 'me', a, 'a'); } }
