@@ -12,7 +12,7 @@ import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 import { atkInfo, finishOf, freshAtk } from './finish.js';
 import { note } from './log.js';
-import { SPOTS, cornerAimed, cornerGap, crash, freshTell } from './duel.js';
+import { SPOTS, cornerAimed, cornerGap, crash, freshTell, whyNot } from './duel.js';
 
 export { F, BR };
 export const DT = 1 / 60;
@@ -141,6 +141,7 @@ export class Match {
     if (was < 1 && this.gauge[t] >= 1) this.ev('gauge', { team: t });
   }
   // 試合の進み具合 0..1
+  get why() { return this.shotInfo?.t === this.shotAt ? this.shotInfo.why : null; } // 今のシュートが決まりにくかった理由
   get inHands() { return !!this.owner && this.owner.gk && !this.owner.foot; }
   get late() { return this.o.noClock ? 0 : clamp01(((Math.min(this.half, 2) - 1) * this.halfSec + this.clock) / (2 * this.halfSec)); }
   get minute() { const f = clamp(this.clock / this.halfSec, 0, 1); return Math.floor((this.half <= 2 ? (this.half - 1) * 45 + f * 45 : 90 + (this.half - 3) * 15 + f * 15)); }
@@ -795,7 +796,7 @@ export class Match {
     this.passFrom = null; this.passTo = null;
     this.stats[p.team].shots++; p.s.sh++;
     this.shotBy = p; this.shotAt = this.time; this.shotD = D - fx.range - p.k.range; this.shotTrick = (sweet ? 0.04 : 0) + (bend ? 0.07 : 0) + (chip ? 0.05 : 0); // 読まれにくさ
-    this.shotInfo = { t: this.time, first: !!o.first, just: !!o.pin, sweet, weak: wk > 0.2, fl: o.fl, air: o.air || '', run: o.first ? 0 : hyp(p.x - (p.x0 ?? p.x), p.z - (p.z0 ?? p.z)) };
+    this.shotInfo = { t: this.time, first: !!o.first, just: !!o.pin, sweet, weak: wk > 0.2, fl: o.fl, air: o.air || '', run: o.first ? 0 : hyp(p.x - (p.x0 ?? p.x), p.z - (p.z0 ?? p.z)), why: user ? whyNot(this, p, { x: tx, D, chip, over, press: this.pressure(p), facing: o.mul ? 0 : facing }) : null };
     const on = Math.abs(tx) < F.GW && ty < F.GH;
     if (on) { this.stats[p.team].on++; this.addGauge(p.team, 0.07); }
     if (sweet) { this.addGauge(p.team, 0.05); this.jolt(0.09, 0.12); }

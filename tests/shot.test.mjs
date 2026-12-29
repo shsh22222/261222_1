@@ -44,3 +44,7 @@ test('コーナー: 手薄な所が見えていて、そこへ蹴るほど点に
   const v = [go(1, true), go(1, false), go(2, true), go(2, false)]; console.log('# ニア 手薄/ふつう', v[0].toFixed(2), v[1].toFixed(2), 'ファー', v[2].toFixed(2), v[3].toFixed(2)); assert.ok(v[0] + v[2] > v[1] + v[3] + 0.1);
   const near = (n) => { let r = 0; for (let i = 0; i < 100; i++) { const m = newMatch({ level: 3, seed: i + 1 }); m.tell[0].spot[1] = n; m.phase = 'play'; m.toOut('corner', 0, 21.7, -33.7, 0.1); while (m.phase !== 'set') m.advance(1 / 60); if (m.set.gap === 1) r++; } return r; }; assert.ok(near(2) < near(0) - 10);
 });
+test('決まらなかった理由: 体勢、角度、読みが、そのとおりに出る', () => {
+  const why = (f) => { const m = newMatch({ level: 3, seed: 5 }), p = m.players[5], g = m.gkOf(1); clear(m, p); put(m, p, 0, 12); g.x = 0; g.z = 5 - F.HL; const o = f(m, p, g) || {}; m.shoot(p, o.pw ?? 0.5, 0, 0, { x: o.x ?? 2.5, fl: o.fl }); return m.why; };
+  assert.equal(why(() => {}).save, ''); assert.equal(why((m, p) => { p.h = 0; }).miss, '体勢が悪い'); assert.equal(why((m, p) => put(m, p, 10, 5)).miss, '角度がない'); assert.equal(why((m, p, g) => { g.z = 1 - F.HL; return { fl: 'chip' }; }).save, '残られた'); assert.equal(why((m) => { for (let i = 0; i < 4; i++) tell(m, 0, 'R'); }).save, '同じ側を読まれた'); assert.equal(why(() => ({ pw: 1 })).miss, '力みすぎ');
+});

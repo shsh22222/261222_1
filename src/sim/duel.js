@@ -39,6 +39,13 @@ export function wingStance(m, g, own, gs) {
 export const SPOTS = [[-1.5, 6.2], [2.8, 4.6], [-4.6, 7.6], [0.6, 12]];
 export function cornerGap(m, t) { const w = m.tell[t].spot.map((v, i) => [0.4, 1, 1, 0.7][i] / (1 + v * 2.2)); let u = m.rng.next() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < 4; i++) { u -= w[i]; if (u < 0) return i; } return 0; }
 export function cornerAimed(m, t, x, z, sx) { const s = m.dir(t), n = SPOTS.map(([a, d], i) => [hyp(x - a * sx, F.HL - z * s - d), i]).sort((a, b) => a[0] - b[0])[0][1], a = m.tell[t].spot; for (let i = 0; i < 4; i++) a[i] *= 0.7; a[n] += 1; }
+// 決まらなかったときに、いちばん効いていた理由。save は止められたとき、miss は外れたとき。なければ空
+export function whyNot(m, p, o) {
+  const g = m.gkOf(1 - p.team), s = m.dir(p.team), body = o.over > 0.2 ? '力みすぎ' : o.press > 0.6 || o.facing > 1.4 ? '体勢が悪い' : '', zz = F.HL - p.z * s, gap = Math.abs(g.z - s * F.HL);
+  const read = o.chip ? (gap < 3 ? '残られた' : '') : g.plan === 'post' && g.wing1 === p && o.x * p.x > 0 ? 'ニアを消された' : Math.sign(o.x) * leanOf(m, g) > 0.4 ? '同じ側を読まれた' : '';
+  const far = o.D > 19 ? '遠い' : Math.abs(p.x) > 5 && Math.abs(p.x) > zz * 1.1 ? '角度がない' : '';
+  return { save: read || body || far, miss: body || far };
+}
 // 打った瞬間、近くの味方2人が、はじかれそうな所（打った側と正面）へ詰める
 export function crash(m, p, tx) {
   const s = m.dir(p.team), sd = Math.sign(tx) || 1, c = m.players.filter((q) => q.team === p.team && q !== p && !q.gk && !q.out && q.stun <= 0 && q.role !== 'DF' && q.en > 0.2 && F.HL - q.z * s < 20);
