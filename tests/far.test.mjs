@@ -45,7 +45,7 @@ test('海外: 負ければ決定戦には出られず、最下位なら下の舞
 });
 test('海外: リーグの中で選手を獲れる。上のリーグの選手は来ない', () => {
   const c = champ(9); C.closeSeason(c); c.money = 99999; strong(c, 88); while (c.squad.length > 14) assert.ok(C.release(c, c.squad.filter((p) => C.canRelease(c, p))[0].id)); const l = C.market(c, { div: 0 }); assert.ok(l.length > 40 && l.every((x) => !x.p.star)); const x = l.find((q) => C.willing(c, q.p, q.club)), before = farStr(c, x.club);
-  assert.equal(C.offer(c, x.p.id, C.askFor(c, x.p, x.club)).k, 'ok'); assert.ok(!farSquad(c, x.club).some((p) => p.id === x.p.id)); assert.equal(farSquad(c, x.club).length, 7); assert.ok(Math.abs(farStr(c, x.club) - before) <= 1, '抜けた分は、すぐ補強される'); assert.equal(C.offer(c, C.market(c, { div: -2 }).at(-1).p.id, 90000).k, 'will'); assert.equal(C.offer(c, 'f.zz.0.0.0', 90000).k, 'no'); ok(c); assert.deepEqual(JSON.parse(JSON.stringify(c)), c);
+  assert.equal(C.offer(c, x.p.id, C.askFor(c, x.p, x.club)).k, 'ok'); assert.ok(!farSquad(c, x.club).some((p) => p.id === x.p.id)); assert.equal(farSquad(c, x.club).length, 7); assert.ok(Math.abs(farStr(c, x.club) - before) <= 1, '抜けた分は、すぐ補強される'); c.money = 99999; assert.equal(C.offer(c, C.market(c, { div: -2 }).at(-1).p.id, 90000).k, 'will'); assert.equal(C.offer(c, 'f.zz.0.0.0', 90000).k, 'no'); ok(c); assert.deepEqual(JSON.parse(JSON.stringify(c)), c);
 });
 test('海外: 名手は出身の地域のクラブにいて、戦うと名鑑に載り、迎えるといなくなる', () => {
   const c = champ(10); C.closeSeason(c); const at = STARS.filter((s) => farHome(c, s.id)); assert.ok(at.length >= 14, '名手の数 ' + at.length); for (const s of at) { const id = farHome(c, s.id), l = farSquad(c, id); assert.ok(LEAGUES[teamById(id).div].g.includes(s.g)); assert.equal(l.filter((p) => p.star === s.id).length, 1); assert.ok(l.filter((p) => p.star).length <= 2); }

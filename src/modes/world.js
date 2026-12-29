@@ -4,7 +4,7 @@ import { STAT_KEYS, makePlayer, overall } from '../data/teams.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import { detail } from '../data/roles.js';
 import { TRAITS } from '../data/traits.js';
-import { shape, wayWoo } from './way.js';
+import { shape, shine, wayWoo } from './way.js';
 import { DIV_NAME, FAC, FAN, GATE, SQUAD_MAX, fanRank, join, price, say, strength } from './career.js';
 
 const r10 = (v) => Math.round(v / 10) * 10;
@@ -45,14 +45,14 @@ export const reach = (c) => strength(c) + 14 + Math.min(6, c.honor.length);
 export const canAim = (c, s) => stateOf(c, s.id).f && !stateOf(c, s.id).had && !whereIs(c, s.id) && s.ov <= reach(c);
 export function setAim(c, id) { const s = starById(id); if (!s || !canAim(c, s)) return false; c.wd.aim = id; return true; }
 export const dineCost = (s) => Math.max(30, r10(starFee(s) * 0.05));
-const cap = (c, s) => (wishOk(c, s) || shape(c, 'sc', 'a') ? 100 : 80);
-function warm(c, s, v) { const q = st(c, s.id), from = q.h; q.h = clamp(q.h + v * wayWoo(c) * (wishOk(c, s) ? 1.6 : 1) * clamp(1.15 - Math.max(0, s.ov - strength(c)) * 0.04, 0.5, 1.1), 0, Math.max(from, cap(c, s))); q.h = Math.round(q.h); return { id: s.id, from, to: q.h }; }
+export const capOf = (c, s) => (wishOk(c, s) || shape(c, 'sc', 'a') ? 100 : 80);
+function warm(c, s, v) { const q = st(c, s.id), from = q.h; q.h = clamp(q.h + v * wayWoo(c) * (wishOk(c, s) ? 1.6 : 1) * clamp(1.15 - Math.max(0, s.ov - strength(c)) * 0.04, 0.5, 1.1), 0, Math.max(from, capOf(c, s))); q.h = Math.round(q.h); return { id: s.id, from, to: q.h }; }
 // 食事に招く。1節に1回
 export function dine(c) { const s = starById(c.wd.aim), v = s && dineCost(s); if (!s || c.wd.dined || c.money < v) return null; c.money -= v; c.wd.dined = 1; return warm(c, s, 14); }
 export const ready = (c) => { const s = starById(c.wd.aim); return !!s && stateOf(c, s.id).h >= 100; };
 export function signStar(c) {
   const s = starById(c.wd.aim); if (!s || !ready(c) || c.squad.length >= SQUAD_MAX || c.money < starFee(s) || whereIs(c, s.id)) return null;
-  c.money -= starFee(s); const q = st(c, s.id); q.had = 1; q.h = 0; c.wd.aim = null; say(c, `「${s.nick}」${s.name}が入団した`, 1); return join(c, starPlayer(s), 3);
+  c.money -= starFee(s); const q = st(c, s.id); q.had = 1; q.h = 0; c.wd.aim = null; say(c, `「${s.nick}」${s.name}が入団した`, 1); return join(c, shine(c, starPlayer(s)), 3);
 }
 
 // ---- スカウトの派遣 ----

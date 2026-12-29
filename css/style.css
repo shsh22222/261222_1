@@ -379,8 +379,15 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .cwr small{grid-column:1/-1;font-size:12.5px;color:#565a54}.cwr b{font-size:15px}
 .cwr.on.w-grow,.cwf.w-grow{border-left-color:#3f9b6a}.cwr.on.w-star,.cwf.w-star{border-left-color:#d9a400}.cwr.on.w-town,.cwf.w-town{border-left-color:var(--red,#ef4123)}.cwr.on.w-deal,.cwf.w-deal{border-left-color:#2f6fd0}
 .cwf{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;margin-top:8px;padding:6px 10px;text-align:left;background:#f1efe6;color:var(--ink);border:0;border-left:6px solid #c9cbc4;border-radius:6px;font:inherit}
-.cwf b,.cwf small{display:block}.cwf small{font-size:12.5px;line-height:1.4}.cwf em{font-style:normal;font-weight:700;font-size:13px;white-space:nowrap}.cwf.new{background:var(--yel,#ffd23e)}
+.cwf span{min-width:0}.cwf em{flex:none}.cwf b,.cwf small{display:block}.cwf small{font-size:12.5px;line-height:1.4}.cwf em{font-style:normal;font-weight:700;font-size:13px;white-space:nowrap}.cwf.raw{background:var(--yel,#ffd23e)}
 .fac2 .cwn{grid-column:1/-1;font-size:12.5px;color:#565a54}
 .stylist .cwt{display:inline-block;margin-top:4px;font-weight:700;font-size:12.5px}
+.cwl,.cwp,.dlw{text-align:left}
 .cwl p{padding:8px 10px;margin-bottom:6px;background:#f1efe6;border-radius:6px}.cwl .nx{background:var(--yel,#ffd23e)}.cwl small,.cwl span{display:block}.cwl span{font-weight:700;font-size:14px}
 .cwp{list-style:none;margin:8px 0;padding:0}.cwp li{padding:7px 0 7px 26px;position:relative;font-size:14px;border-top:1px solid #0001;color:#6a6e67}.cwp li:before{content:'';position:absolute;left:4px;top:12px;width:11px;height:11px;border:2px solid #a9ada4;border-radius:50%}.cwp li.on{color:var(--ink);font-weight:700}.cwp li.on:before{background:#3f9b6a;border-color:#3f9b6a}
+
+/* 移籍の駆け引き */
+.rt .dlg1,.rt .dlg0{font-size:12.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:#d6ecd9;color:#1f5c38}.rt .dlg0{background:#f6d9d1;color:#8d2310}
+.dlw{list-style:none;padding:0;margin:0 0 10px}.dlw li{padding:7px 10px;margin-top:5px;border-left:6px solid var(--red);background:#f1efe6;border-radius:6px;font-size:13.5px;line-height:1.45}.dlw .g{border-left-color:#3f9b6a}.dlw b{display:block}
+.dlh{margin:8px 0 2px;padding:8px 12px;background:#fff6d6;border-radius:8px;font-size:13px;line-height:1.45}.dlh b{display:block;font-size:14.5px}
+.offr .dls{grid-column:1/-1;flex-basis:100%;order:9}

@@ -117,12 +117,12 @@ test('クラブ経営: 放出リストに載せると、移籍期間中にオフ
     const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 40 + i }), p = c.squad.find((q) => !c.order.includes(q.id) && q.pos !== 'GK');
     assert.deepEqual(C.offersFor(c, p), []); assert.ok(C.setSale(c, p, true));
     const l = C.offersFor(c, p); assert.ok(l.length >= 1 && l.length <= 3); n += l.length;
-    for (const o of l) { assert.ok(o.fee > C.sellPrice(p), 'すぐ手放すより高い'); assert.ok(o.fee <= C.price(p) * 1.13); assert.ok(c.w.sq[o.club]); }
+    for (const o of l) { assert.ok(C.worth(c, o) > C.sellPrice(p), 'すぐ手放すより高い'); assert.ok(C.worth(c, o) <= C.price(p) * 1.4); assert.ok(c.w.sq[o.club]); }
     C.setSale(c, p, false); C.setSale(c, p, true); assert.deepEqual(C.offersFor(c, p), l, '載せ直しても変わらない');
     C.refuse(c, l[0]); assert.equal(C.offersFor(c, p).length, l.length - 1); assert.equal(C.acceptOffer(c, l[0]), null, '断った話は戻らない');
     while (c.day < 2) C.finishMatch(c, { my: 1, op: 0 }); assert.equal(C.windowOpen(c), false); assert.deepEqual(C.offersFor(c, p), [], '期間外は来ない');
     while (c.day < 3) C.finishMatch(c, { my: 1, op: 0 }); const o = C.offersFor(c, p)[0], m = c.money, k = c.squad.length; assert.ok(o);
-    assert.equal(C.acceptOffer(c, o), p); assert.equal(c.money, m + o.fee); assert.equal(c.squad.length, k - 1); assert.ok(c.w.sq[o.club].some((q) => q.name === p.name));
+    assert.equal(C.acceptOffer(c, o), p); assert.equal(c.money, m + o.fee); assert.equal(c.squad.length, k - (o.q ? 0 : 1)); assert.ok(c.w.sq[o.club].some((q) => q.name === p.name));
   }
   assert.ok(n > 14, `${n}`);
 });
