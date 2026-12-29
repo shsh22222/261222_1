@@ -37,7 +37,7 @@ export function clubScreen(app, a = {}) {
   ({ match: tabMatch, squad: tabSquad, market: tabMarket, grow: tabGrow, office: tabOffice })[tab](X);
   return h('div', { class: 'scr flat club5', style: { '--bg': col, '--fg': fg(col) } },
     h('div', { class: 'head' }, btn('rnd', icon('back'), () => app.go('home'), { snd: 'back', aria: '戻る' }), h('h1', { class: 'lg' }, c.name), h('span', { class: 'pill yen' + (c.money < 0 ? ' red' : '') }, yen(c.money))),
-    h('div', { class: 'tabs' }, T.map(([k, l]) => btn(k === tab ? 'on' : '', [l, (k === 'match' && (c.bid || c.ev)) || (k === 'market' && ((c.wd.rep && !c.wd.rep.open) || W.ready(c))) || (k === 'grow' && c.squad.some((p) => p.pick)) || (k === 'squad' && C.lacking(c).length && !shortOf(c).length) ? h('i', { class: 'dot' }) : ''], () => { app.sel = null; X.go(k); }))), body);
+    h('div', { class: 'tabs' }, T.map(([k, l]) => btn(k === tab ? 'on' : '', [l, (k === 'match' && (c.bid || c.ev)) || (k === 'market' && ((c.wd.rep && !c.wd.rep.open) || W.ready(c) || C.offerCount(c))) || (k === 'grow' && c.squad.some((p) => p.pick)) || (k === 'squad' && C.lacking(c).length && !shortOf(c).length) ? h('i', { class: 'dot' }) : ''], () => { app.sel = null; X.go(k); }))), body);
 }
 
 // ---- 試合 ----
@@ -123,14 +123,25 @@ function pickStyle(app, c, done) {
 // ---- 移籍 ----
 function tabMarket({ app, c, body, a, redraw, go }) {
   const view = a.view || 'world', full = c.squad.length >= C.SQUAD_MAX;
-  put(body, seg([['world', '海外'], ['scout', '国内の候補'], ['clubs', 'ほかのクラブ']], view, (v) => go('market', { view: v })), view === 'world' ? '' : h('p', { class: 'mu sm', style: 'margin:8px 0' }, `登録 ${c.squad.length}/${C.SQUAD_MAX}人　${view === 'scout' ? '候補は1節ごとに入れ替わる。いつでも獲得できる' : C.windowText(c)}`));
+  put(body, seg([['world', '海外'], ['scout', '国内'], ['clubs', '他クラブ'], ['sale', ['放出', C.offerCount(c) ? h('i', { class: 'offn' }, C.offerCount(c)) : '']]], view, (v) => go('market', { view: v })), view === 'world' || view === 'sale' ? '' : h('p', { class: 'mu sm', style: 'margin:8px 0' }, `登録 ${c.squad.length}/${C.SQUAD_MAX}人　${view === 'scout' ? '候補は1節ごとに入れ替わる。いつでも獲得できる' : C.windowText(c)}`));
   if (view === 'world') return worldView({ app, c, body, redraw });
+  if (view === 'sale') return saleView({ app, c, body, redraw });
   const no = shortOf(c); if (no.length) put(body, h('p', { class: 'warn' }, `${no.map((k) => ROLES[k].name).join('と')}をこなせる選手が足りない`));
   if (view === 'scout') { put(body, c.scout.map((p, i) => (p ? row(p, `${p.age}歳　伸びしろ${C.room(p)}　年俸${n0(C.wage(p))}万`, () => scoutDialog(app, c, i, redraw), h('span', { class: 'rt' }, h('b', { class: 'pr' }, yen(C.price(p))), gainBadge(c, p))) : h('div', { class: 'pl f5 mu' }, h('span'), h('span'), '獲得した')))); return; }
   const pos = a.pos || '', div = a.div ?? c.div, up = pos === 'up', gn = (p) => bestSlot(c, p)?.d || 0, L = (up ? C.market(c, { div }).filter((x) => gn(x.p) > 0 && C.willing(c, x.p, x.club)).sort((x, y) => gn(y.p) - gn(x.p)) : C.market(c, { pos, div })).slice(0, 40), open = C.windowOpen(c);
   put(body, h('div', { class: 'chips lt rf' }, [['', '全員'], ['up', '補強になる'], ...Object.keys(ROLES).sort((x, y) => no.includes(y) - no.includes(x)).map((k) => [k, no.includes(k) ? [SHORT[k], h('i', { class: 'lackdot' }, '不足')] : SHORT[k]])].map(([k, l]) => btn(k === pos ? 'on' : '', l, () => go('market', { pos: k }), { aria: ROLES[k] ? ROLES[k].name + (no.includes(k) ? '（不足）' : '') : undefined }))), h('div', { style: 'height:6px' }), seg([...FAR.filter((d) => d >= c.div).reverse(), 1, 2, 3, 4].map((d) => [d, C.DIV_NAME[d].replace('リーグ', '')]), div, (v) => go('market', { div: v })),
-    full ? h('p', { class: 'warn' }, '登録がいっぱい。育成の画面で選手を手放そう') : '',
+    full ? h('p', { class: 'warn' }, '登録がいっぱい。「放出」で送り出す選手を選ぼう') : '',
     up && !L.length ? mu('ここには、いまの先発より強く、来てくれる選手がいない') : '', h('div', { style: 'margin-top:6px' }, L.map(({ p, club }) => { const x = c.nego[p.id], ok = C.willing(c, p, club); return row(p, `${teamById(club).short}　${p.age}歳　伸びしろ${C.room(p)}`, () => buyDialog(app, c, p, club, redraw), h('span', { class: 'rt' }, h('b', { class: 'pr' }, yen(C.price(p))), h('small', { class: 'mu' }, x === 'x' ? '交渉決裂' : x ? `${n0(x)}万で合意` : !ok ? '来てくれない' : open ? '' : '期間外'), ok ? gainBadge(c, p) : '')); })));
+}
+// 放出リスト。載せた選手に来たオファーを見比べて、売り先を決める
+function saleView({ app, c, body, redraw }) {
+  const L = C.saleList(c), open = C.windowOpen(c), rest = c.squad.filter((p) => !p.sale).sort((x, y) => c.order.includes(x.id) - c.order.includes(y.id) || overall(x) - overall(y));
+  put(body, h('p', { class: 'mu sm', style: 'margin:8px 0' }, `登録 ${c.squad.length}/${C.SQUAD_MAX}人　${C.windowText(c)}`), mu(open ? 'オファーは1節ごとに入れ替わる。待てば、もっと高い額が来ることもある' : '載せておくと、次の移籍期間にオファーが届く'));
+  put(body, h3('放出リスト', h('span', { class: 'mu sm' }, `${L.length}人`)), L.length ? L.map(({ p, offers }) => h('div', { class: 'sale' }, row(p, `${p.age}歳　相場${yen(C.price(p))}`, null, h('span', { class: 'rt' }, btn('btn sm sub', '外す', () => { C.setSale(c, p, false); app.save(); redraw(); }))),
+    offers.map((o) => h('div', { class: 'offr' }, shirt(teamById(o.club).home, 28), h('span', null, h('b', null, teamById(o.club).short), h('small', { class: 'mu' }, C.DIV_NAME[C.divOf(c, o.club)])), h('strong', { class: o.fee >= C.price(p) ? 'hi' : '' }, yen(o.fee)),
+      btn('btn sm sub', '断る', () => { C.refuse(c, o); app.save(); redraw(); }), btn('btn sm', '売る', () => dialog({ title: `${p.name}を${teamById(o.club).short}へ`, body: `${yen(o.fee)}で送り出します。${c.order.includes(p.id) ? '先発の選手なので、編成は組み直しになります。' : ''}${p.star ? '一度手放した名手は、もう口説けません。' : ''}今年は買い戻せません。`, actions: [{ label: 'やめる', cls: 'sub' }, { label: '売る', fn: () => { const q = C.acceptOffer(c, o); app.save(); audio.play(q ? 'coin' : 'no'); toast(q ? `${q.name}を送り出した` : '人数が足りず、出せなかった'); redraw(); } }] })))),
+    offers.length ? '' : h('p', { class: 'mu sm' }, !open ? '移籍期間になると届く' : !C.canList(c, p) ? '人数が足りないので、いまは出せない' : 'この節のオファーは、すべて断った。次の節にまた届く'))) : mu('まだいない。下から選手を選んで載せよう'),
+    h3('リストに載せる'), rest.map((p) => { const ok = C.canList(c, p); return row(p, `${c.order.includes(p.id) ? '先発' : '控え'}　${p.age}歳　相場${yen(C.price(p))}`, null, h('span', { class: 'rt' }, ok ? btn('btn sm sub', '載せる', () => { C.setSale(c, p, true); app.save(); const n = C.offersFor(c, p).length; audio.play(n ? 'up' : 'ok'); toast(n ? `${p.name}に${n}件のオファーが届いた` : `${p.name}を放出リストに載せた`); redraw(); }) : h('small', { class: 'mu' }, p.got === c.season ? '加入した年は出せない' : '人数が足りない'))); }));
 }
 function scoutDialog(app, c, i, done) {
   const p = c.scout[i], v = C.price(p);

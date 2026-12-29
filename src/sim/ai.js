@@ -196,7 +196,7 @@ export function thinkTeam(m, t, dt) {
   const goalX = 0, goalZ = -s * F.HL;
   // 一番近い選手がボールへ
   let presser = null, pc = 1e9;
-  if (own && !own.gk) {
+  if (own && (!own.gk || own.foot)) {
     for (const p of field) {
       if (p.stun > 0.2) continue;
       const beaten = (own.z - p.z) * s < 0 ? 4 : 0;

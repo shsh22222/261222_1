@@ -85,3 +85,26 @@ test('どの陣形でも走り切り、選手が場外へ消えない', () => {
 test('全対戦カードでユニフォームが見分けられる', () => {
   for (const a of ALL_TEAMS) for (const b of ALL_TEAMS) if (a !== b) { const [x, y] = pickKits(a, b); assert.ok(colorDist(mainColor(x), mainColor(y)) > 130, a.name + ' ' + b.name); }
 });
+
+// 味方のキーパーに球を持たせる。back: 味方が戻した球
+const give = (m, back) => {
+  run(m, 2); const g = m.gkOf(0), s = m.dir(0), d = m.players[2]; m.phase = 'play'; m.owner = null; m.passTo = null; g.state = 'run'; g.cd = 0;
+  for (const p of m.players) if (p.team === 1) { p.x = -18; p.z = s * 20; }
+  g.x = 0; g.z = -s * (F.HL - 3); m.ball.reset(0, g.z + s * 2); m.ball.vz = -s * 7; m.last = back ? d : m.players[9]; m.passFrom = back ? d : null; m.passTo = back ? g : null; m.passAt = m.time;
+  run(m, 2, null, () => m.owner === g); assert.equal(m.owner, g); return g;
+};
+test('キーパーが手で持つ間は時計が止まり、長く持たない', () => {
+  const m = make({ seed: 3 }), g = give(m, false), c = m.clock, t = m.time; assert.equal(m.inHands, true);
+  run(m, 5, null, () => m.owner !== g); assert.ok(m.time - t < 2, `${m.time - t}`); assert.ok(m.clock - c < 0.05);
+});
+test('キーパーが持ったら、ボタンですぐ出せる。取る前から押していたボタンでは出ない', () => {
+  for (const a of ['pass', 'through', 'shoot']) {
+    const m = make({ seed: 4 }); m.press(a); const g = give(m, false); m.releaseBtn(a); run(m, 0.2); assert.equal(m.owner, g);
+    const t = m.time; m.press(a); run(m, 0.05); m.releaseBtn(a); run(m, 1, null, () => m.owner !== g); assert.ok(m.time - t < 0.3, `${a} ${m.time - t}`);
+  }
+});
+test('味方が戻した球は手で取れず、時計も進み、寄せられたら蹴る', () => {
+  const m = make({ seed: 5 }), g = give(m, true), c = m.clock, t = m.time; assert.equal(g.foot, true); assert.equal(m.inHands, false);
+  const q = m.players[9]; q.x = g.x + 2; q.z = g.z + m.dir(0) * 2; run(m, 3, null, () => m.owner !== g);
+  assert.notEqual(m.owner?.team, 1); assert.ok(m.time - t < 0.6, `${m.time - t}`); assert.ok(m.clock - c > 0.1);
+});

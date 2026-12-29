@@ -83,6 +83,7 @@ export class Play {
         case 'feint': audio.play('feint'); break;
         case 'beat': if (mine) H.popup('かわした！'); break;
         case 'post': audio.play('post'); audio.play('ooh'); H.popup('枠に当たった！', 'bad'); buzz(30); break;
+        case 'back': if (mine) this.say('戻した球は、キーパーも手で取れない。早めに出そう'); break;
         case 'mood': H.popup(e.k === 'chase' ? '相手が総攻撃に出た！' : '相手が守りを固めた', e.k === 'chase' ? 'bad' : ''); break;
         case 'net': audio.play('net'); break;
         case 'save': audio.play('save'); audio.play(mine ? 'ooh' : 'sigh'); H.popup(mine ? 'ナイスセーブ！' : '止められた', mine ? '' : 'bad'); this.say(`${m.teams[e.p.team].short}の${e.p.name}、${e.k === 'catch' ? 'がっちりつかむ' : 'はじき出す'}`); buzz(35); if (mine && (m.special?.mode === 'save' || this.wasSave)) this.extra.save = (this.extra.save || 0) + 1; break;

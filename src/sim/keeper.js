@@ -22,14 +22,19 @@ export function keeperAI(m, g, dt) {
   const s = m.dir(g.team), gz = -s * F.HL, b = m.ball, gs = skill(m, g);
   g.face = null;
   if (m.owner === g) {
-    if (g.state === 'dive') return;
     if (m.phase !== 'play') return;
-    if (g.state !== 'hold') { m.setState(g, 'hold'); g.holdT = 0; }
-    g.holdT += dt; g.dx = g.dz = 0; g.face = Math.atan2(0, s);
-    const wait = m.isUser(g) ? 3.2 : g.holdMax || (g.holdMax = m.rng.range(0.9, 1.6));
-    if (g.holdT > wait) { g.holdMax = 0; distribute(m, g, s); }
+    g.holdT += dt; // 取った瞬間から数える。倒れて取ったときは、起き上がる時間も含む
+    if (g.state === 'dive') return;
+    g.dx = g.dz = 0; g.face = Math.atan2(0, s);
+    if (!g.foot && g.state !== 'hold') { m.setState(g, 'hold'); g.upAt = m.time; }
+    if (g.toss) { const f = g.toss; g.toss = null; f(); return; }
+    const user = m.isUser(g), H = m.held, wait = g.holdMax || (g.holdMax = user ? 1.6 : m.rng.range(0.7, 1.2));
+    if (g.foot) { // 足もとの球は、寄せられる前に蹴る。奪われての失点はない
+      const near = m.nearestOpp(g.x, g.z, g.team).d < 3.2; if (g.holdT > 0.15 && (near || g.holdT > wait)) distribute(m, g, s, near);
+    } else if (g.holdT > wait && m.time - g.upAt > 0.3 && !(user && g.holdT < 3 && ['pass', 'through', 'shoot'].some((k) => H[k] >= m.time - g.holdT))) distribute(m, g, s); // ボタンを押してねらっている間は待つ
     return;
   }
+  g.holdT = g.holdMax = g.upAt = 0; g.foot = false; g.toss = null;
   if (g.state === 'dive' || g.state === 'fall') return;
   if (g.state === 'hold') m.setState(g, 'run');
   g.dx = g.dz = 0;
@@ -80,7 +85,7 @@ export function keeperAI(m, g, dt) {
     if (!cover) out = clamp(D * 0.42 * lerp(1, g.y0.out, 0.5), 1, 5);
     const d = hyp(g.x - b.x, g.z - b.z);
     if (d < 1.35 && own.prot <= 0 && own.feint <= 0 && m.rng.chance(dt * 5 * (0.5 + gs))) {
-      own.stun = 0.6; own.cd = 0.8; own.pend = null; m.owner = g; m.setLast(g); g.holdT = 0; m.passTo = null; m.prevPass = null;
+      own.stun = 0.6; own.cd = 0.8; own.pend = null; take(m, g); m.setLast(g); m.passTo = null; m.prevPass = null;
       g.s.sv++; m.stats[g.team].save++; m.ev('save', { p: g, k: 'smother' });
       return;
     }
@@ -100,7 +105,21 @@ function crossing(m, z, s) {
   return null;
 }
 
-function distribute(m, g, s) {
+// 球を持つ。foot は味方が戻した球で、手では扱えない
+function take(m, g, foot = false) { m.owner = g; g.holdT = 0; g.holdMax = 0; g.toss = null; g.foot = foot; g.upAt = m.time; }
+// ボタンで出す。倒れているときは、起き上がったらすぐ出す
+export function keeperOut(m, g, a, hold, d) {
+  const s = m.dir(g.team), kind = a === 'shoot' || (a === 'pass' && hold > 0.32) ? 'lob' : a === 'through' ? a : 'ground'; let to = a === 'shoot' ? null : m.pickTarget(g, d.x, d.z, kind);
+  if (a === 'shoot') { let bv = -9; for (const q of m.mates(g)) { const e = hyp(q.x - g.x, q.z - g.z) || 1, v = Math.min(6, m.nearestOpp(q.x, q.z, g.team).d) * 0.1 + Math.min(34, (q.z - g.z) * s) * 0.03 + ((d.x * (q.x - g.x) + d.z * (q.z - g.z)) / e) * 0.8; if (v > bv) { bv = v; to = q; } } }
+  g.toss = () => send(m, g, d.x, d.z || s, kind, to);
+}
+function send(m, g, dx, dz, kind, to) {
+  const foot = g.foot; g.foot = false; g.holdMax = 0; g.toss = null; g.state = 'run'; if (!foot) m.ball.y = 0.4;
+  m.pass(g, dx, dz, kind, to);
+  if (!foot) m.setState(g, 'throw', 0.35);
+}
+
+function distribute(m, g, s, hurry = false) {
   let best = null, bv = 0.3;
   for (const q of m.players) {
     if (q.team !== g.team || q === g || q.out) continue;
@@ -108,9 +127,7 @@ function distribute(m, g, s) {
     const v = m.laneSafety(g.x, g.z, q.x, q.z, g.team) * clamp01(o / 5) + (q.z - g.z) * s * 0.006 - (d > 30 ? 0.5 : 0);
     if (v > bv) { bv = v; best = q; }
   }
-  g.state = 'run'; m.ball.y = 0.4;
-  m.pass(g, 0, s, best && m.rng.chance(0.72) ? 'ground' : 'lob', best);
-  m.setState(g, 'throw', 0.35);
+  send(m, g, 0, s, !hurry && best && m.rng.chance(0.72) ? 'ground' : 'lob', best);
 }
 
 // ボールとキーパーの接触。触ったら true
@@ -167,6 +184,12 @@ export function keeperContact(m, ox, oy, oz) {
       if (d < R && y < 2.35) { hit = true; off = d / R * 0.6 + (y > 1.9 ? 0.3 : 0); }
     }
     if (!hit) continue;
+    // 味方がねらって戻した球は、手で取れない。足で受けて、時計も止まらない
+    if (!S && m.passTo === g && m.last && m.last.team === t && m.last !== g) {
+      take(m, g, true); if (dive) m.setState(g, 'run');
+      m.setLast(g); m.passTo = null; m.passFrom = null; m.prevPass = null; m.ev('back', { p: g }); if (m.isUser(g)) m.setCtrl(g); if (m.isUser(g) && m.queue && m.queue.t > m.time) { const q = m.queue; m.queue = null; keeperOut(m, g, q.k, 0, q); } // 来る前に押しておくと、すぐ出す
+      return true;
+    }
     // 反応が間に合わない至近弾はすり抜けることもある
     if (!sure && sp > 14 && !dive && m.time - m.shotAt < 0.5 && m.rng.chance(clamp01((sp - 14) / 40) * (1.1 - gs))) { g.cd = 0.4; continue; }
     if (!sure && sp > 17 && m.last && m.last.team !== t && m.rng.chance((0.05 + (1 - gs) * 0.15) * clamp01((sp - 16) / 8) * (m.time - m.shotAt < 0.7 ? 1 : 0.3))) { g.cd = 0.4; b.vx *= 0.7; b.vz *= 0.7; m.predTick = 0; continue; } // 弾いたが入る
@@ -182,7 +205,7 @@ function save(m, g, caught, s, dx, sp) {
   const from = m.last;
   if (shot) { g.s.sv++; m.stats[g.team].save++; if (!S || S.kind !== 'so') m.addGauge(g.team, 0.06); }
   if (caught) {
-    b.vx = b.vy = b.vz = 0; m.owner = g; g.holdT = 0; g.holdMax = 0; m.setLast(g); m.passTo = null; m.passFrom = null; m.prevPass = null;
+    b.vx = b.vy = b.vz = 0; take(m, g); m.setLast(g); m.passTo = null; m.passFrom = null; m.prevPass = null;
     if (m.isUser(g) && !S) m.setCtrl(g);
   } else {
     // 弾くときはゴールから遠い外側へ。自分のゴールや正面の相手には返さない

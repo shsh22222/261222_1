@@ -4,7 +4,7 @@ import { RNG, clamp, clamp01, lerp, hyp, invLerp, turnTo, wrapAngle, segDist, da
 import { Ball, F, BR, G, groundSpeed, groundTime, loftVel, flightTime } from './ball.js';
 import { FORMATIONS } from '../data/teams.js';
 import { thinkTeam, carrierAI, interceptOf, baseSpot } from './ai.js';
-import { keeperAI, keeperReact, keeperContact } from './keeper.js';
+import { keeperAI, keeperReact, keeperContact, keeperOut } from './keeper.js';
 import { styleFx } from './style.js';
 import { condUp, traitFx } from '../data/traits.js';
 import { aptUp, curlFit, footOf, playFx } from '../data/roles.js';
@@ -128,6 +128,7 @@ export class Match {
     if (was < 1 && this.gauge[t] >= 1) this.ev('gauge', { team: t });
   }
   // 試合の進み具合 0..1
+  get inHands() { return !!this.owner && this.owner.gk && !this.owner.foot; }
   get late() { return this.o.noClock ? 0 : clamp01(((Math.min(this.half, 2) - 1) * this.halfSec + this.clock) / (2 * this.halfSec)); }
   get minute() { const f = clamp(this.clock / this.halfSec, 0, 1); return Math.floor((this.half <= 2 ? (this.half - 1) * 45 + f * 45 : 90 + (this.half - 3) * 15 + f * 15)); }
 
@@ -186,7 +187,7 @@ export class Match {
     const b = this.ball;
     if (this.phase === 'kickoff' && this.pt > 1.1) this.go();
     if (this.phase === 'play') {
-      this.clock += dt;
+      if (!this.inHands) this.clock += dt; // キーパーが手で持っている間は、ゴールキックと同じで時計を止める
       if (this.owner) this.stats[this.owner.team].poss += dt;
       else if (this.last) this.stats[this.last.team].poss += dt * 0.5;
     }
@@ -1384,6 +1385,8 @@ export class Match {
     const hold = this.time - t0;
     if (this.phase === 'set' && this.set && this.isUser(this.set.taker)) { if (a === 'pass') this.takeSet('ground'); else if (a === 'through' || a === 'shoot') this.takeSet('lob'); return; }
     if (this.phase !== 'play') return;
+    const o = this.owner;
+    if (o?.gk && this.isUser(o)) { if (a !== 'zone' && a !== 'feint' && t0 >= this.time - o.holdT) keeperOut(this, o, a, hold, this.aimDir(t0)); return; } // 取る前から押していたボタンでは出さない
     const p = this.ctrl;
     if (!p) return;
     const power = clamp(hold / 0.75, 0, 1);
