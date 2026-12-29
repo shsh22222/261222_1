@@ -248,20 +248,20 @@ export function thinkTeam(m, t, dt) {
       urgent = q.spd > 6 || hyp(x - p.x, z - p.z) > 5;
     }
     // 第2プレス（ユーザーが押している間は味方も寄せる）
-    if (user && m.held.press && own && live && !m.isCtrl(p) && p === nearestExcept(field, own, m.ctrl, p) && hyp(p.x - own.x, p.z - own.z) < 14) { m.chase(p, 0.7); continue; }
+    if (user && m.held.press && own && live && !m.isCtrl(p) && p === nearestExcept(field, own, m.ctrl) && hyp(p.x - own.x, p.z - own.z) < 14) { m.chase(p, 0.7); continue; }
     // 刈り取り役は、1人目でなくても近ければ寄せる
     if (p.y0.hunt && own && !own.gk && live && hyp(p.x - own.x, p.z - own.z) < p.y0.hunt) { m.chase(p, 0.5); continue; }
     // 負けている終盤は、2人目も奪いに来る
-    if (mood > 0.4 && own && !own.gk && live && p === nearestExcept(field, own, presser, p) && hyp(p.x - own.x, p.z - own.z) < 11) { m.chase(p, 0.5 * mood); continue; }
+    if (mood > 0.4 && own && !own.gk && live && p === nearestExcept(field, own, presser) && hyp(p.x - own.x, p.z - own.z) < 11) { m.chase(p, 0.5 * mood); continue; }
     // 抜かれたら全力で戻る
     if ((bz - p.z) * s < -2 && live) urgent = true;
     goTo(m, p, x, z, 1, urgent);
     if (!live) guardSet(m, p, bx, bz, t, true);
   }
 }
-function nearestExcept(field, o, ex) {
+function nearestExcept(field, o, ex, ex2) {
   let b = null, bd = 99;
-  for (const p of field) if (p !== ex) { const d = hyp(p.x - o.x, p.z - o.z); if (d < bd) { bd = d; b = p; } }
+  for (const p of field) if (p !== ex && p !== ex2) { const d = hyp(p.x - o.x, p.z - o.z); if (d < bd) { bd = d; b = p; } }
   return b;
 }
 // 相手のセットプレー中は近寄りすぎない
@@ -292,7 +292,10 @@ export function carrierAI(m, p, dt) {
   if (p.state !== 'run' && p.state !== 'trap') { p.dx = p.dz = 0; return; }
   if (p.pend) return;
   const no = m.nearestOpp(p.x, p.z, p.team, true), press = no.d;
+  // 前で構えて待たれると、はたく先を探しながら足元で持ち、ときどき大きく押し出して抜きにくる。突っこんでくる相手には、さっとはたく
+  const faced = no.p ? m.facedBy(no.p, p) : 0;
   if (p.think <= 0) {
+    if (faced > 0.4 && m.time > (p.pushT || 0) + 0.45) p.pushT = r.chance(0.4) ? m.time + r.range(0.45, 0.7) : p.pushT;
     p.think = lv.think * (1 - up * 0.25) * r.range(0.7, 1.3) + (press > 2.5 ? 0.12 : 0);
     p.holdT = (p.holdT || 0) + 1;
     const D = hyp(p.x, F.HL - p.z * s);
@@ -303,7 +306,7 @@ export function carrierAI(m, p, dt) {
     // 前が空いていれば運ぶ
     let ahead = 9;
     for (const q of m.players) if (q.team !== p.team && !q.out && !q.gk) { const dx = q.x - p.x, dz = (q.z - p.z) * s; if (dz > -0.5 && Math.abs(dx) < 2.2 + dz * 0.25) ahead = Math.min(ahead, hyp(dx, dz)); }
-    bestV += clamp01((ahead - 2) / 7) * 0.28 - fx.short - hold * 0.12;
+    bestV += faced * 0.3 + clamp01((ahead - 2) / 7) * 0.28 - fx.short - hold * 0.12;
     // 遠い・寄せられているときは無理に打たず、もう一歩運ぶか味方を使う。前が空いた決定力のある選手だけ、たまに遠くから狙う
     const wait = D < 9 ? -0.12 : (D - 12) * 0.025 + (press < 1.6 ? 0.1 : 0), far = D > 17 && press > 2.4 && sv > 0.05 && r.chance(0.06 * (fx.far + up * 4) * clamp01((p.st.sht - 55) / 30));
     if (far || (sv > 0.27 + r.range(0, 0.22) + wait && sv * 1.7 > bestV * 0.85)) {
@@ -337,10 +340,10 @@ export function carrierAI(m, p, dt) {
     if (p.z * s < -F.HL + 14 && press < 1.6 && act === 'drib') { act = 'pass'; kind = 'lob'; arg = null; }
     if (act === 'pass') { const q = arg; p.pend = { t: 0.05, fn: () => { if (kind === 'lob' && q && m.cross !== false && Math.abs(p.x) > 9 && p.z * s > F.HL - 13) m.cross = true; m.pass(p, q ? 0 : -Math.sign(p.x) * 0.3, q ? 0 : s, kind, q); } }; return; }
     // かわす
-    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.1 + p.st.dri / 350 + fx.feint)) { const a = Math.atan2(no.p.x - p.x, no.p.z - p.z) + (r.chance(0.5) ? 0.9 : -0.9); m.feint(p, Math.sin(a), Math.cos(a)); }
+    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.02 + p.st.dri / 350 + fx.feint + m.rash(no.p, p) * 0.3)) { const a = Math.atan2(no.p.x - p.x, no.p.z - p.z) + (r.chance(0.5) ? 0.9 : -0.9); m.feint(p, Math.sin(a), Math.cos(a)); }
     steer(m, p, s);
   }
-  const v = m.vmax(p) * (press < 3 || p.sprintT ? 1.15 : 1);
+  const v = m.vmax(p) * (faced > 0.4 && m.time > (p.pushT || 0) ? 0.72 : press < 3 || p.sprintT ? 1.15 : 1);
   p.dx = Math.sin(p.dirA ?? 0) * v; p.dz = Math.cos(p.dirA ?? 0) * v; p.sprint = v > m.vmax(p) * 1.05 && p.en > 0.15;
 }
 function steer(m, p, s) {
