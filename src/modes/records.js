@@ -1,6 +1,8 @@
 // 戦績・実績・報酬
+import { FINISH, finishById } from '../sim/finish.js';
 export const starTotal = (s) => Object.values(s).reduce((a, b) => a + b, 0);
-const stars = (d) => starTotal(d.stars);
+const stars = (d) => starTotal(d.stars), fins = (d) => Object.keys(d.fin || {}).length;
+export const FIN_PAY = [0, 50, 100, 200]; // 新しい決まり手のごほうび（珍しさ別）
 export const LV_RATE = [0.7, 1, 1.4, 1.9, 2.6, 3.4, 4.5];
 export const ACH = [
   ['win1', '初勝利', '試合に勝つ', 100, (d) => [d.rec.win, 1]],
@@ -13,6 +15,11 @@ export const ACH = [
   ['five', '五月雨ゴール', '1試合で5点取る', 200, (d) => [d.rec.best, 5]],
   ['streak5', '止まらない', '5連勝する', 300, (d) => [d.rec.maxStreak, 5]],
   ['up1', 'のぼり坂', 'クラブを3部に昇格させる', 300, (d) => [d.club && d.club.peak <= 3 ? 1 : 0, 1]],
+  ['just20', '息ぴったり', '「ぴたり」を20回出す', 200, (d) => [d.rec.just || 0, 20]],
+  ['dodge10', '見切りの達人', '「見切り」を10回決める', 200, (d) => [d.rec.dodge || 0, 10]],
+  ['fin10', '技の見本市', '決まり手を10種類そろえる', 300, (d) => [fins(d), 10]],
+  ['fin25', '技の百貨店', '決まり手を25種類そろえる', 800, (d) => [fins(d), 25]],
+  ['finall', '技の神様', '決まり手をすべてそろえる', 3000, (d) => [fins(d), FINISH.length]],
   ['zone25', '線の達人', '「一蹴」で25ゴール', 400, (d) => [d.rec.zone, 25]],
   ['star24', '名場面コレクター', 'チャレンジで星を24個集める', 400, (d) => [stars(d), 24]],
   ['cup1', '世界の頂', '世界カップで優勝する', 800, (d) => [d.rec.cup, 1]],
@@ -21,6 +28,7 @@ export const ACH = [
   ['title1', '日本一', 'クラブを1部で優勝させる', 1500, (d) => [d.rec.title, 1]],
   ['abroad', '海を渡る', 'クラブで海外リーグに挑戦する', 800, (d) => [d.club?.far?.go ? 1 : 0, 1]],
   ['world', '世界一', 'クラブで世界一決定戦を制する', 5000, (d) => [d.club?.far?.n || 0, 1]],
+  ['sky', '雲の上の王者', 'クラブで天空リーグを制する', 5000, (d) => [d.club?.honor?.some((h) => h.t === '天空リーグ 優勝') ? 1 : 0, 1]],
   ['ncup', '下剋上', 'クラブで全国杯を制する', 1000, (d) => [d.club?.honor?.some((h) => h.t === '全国杯 優勝') ? 1 : 0, 1]],
   ['topg', '得点王の育ての親', 'クラブの選手が得点王になる', 400, (d) => [d.club?.honor?.some((h) => h.t.startsWith('得点王')) ? 1 : 0, 1]],
   ['lv4', '伝説を倒す', '「伝説」の相手に勝つ', 1000, (d) => [d.rec.lv4 || 0, 1]],
@@ -38,8 +46,10 @@ export function book(d, res, level) {
   const pay = (n, v) => { v = Math.round((v * k) / 5) * 5; if (v > 0) { lines.push([n, v]); d.coins += v; } };
   r.match++; r.goal += a; r.against += b; r.zone += my.filter((g) => g.zone).length; r.head += my.filter((g) => g.kind === 'head').length; r.save += res.saves || 0; r.best = Math.max(r.best, a);
   if (res.diff > 0) { r.win++; r.streak++; r.maxStreak = Math.max(r.maxStreak, r.streak); for (let i = 3; i <= level; i++) r['lv' + i] = (r['lv' + i] || 0) + 1; if (b === 0) { r.clean++; } } else if (res.diff === 0) { r.draw++; } else { r.lose++; r.streak = 0; }
-  if (res.pens && res.diff > 0) r.pk++;
+  if (res.pens && res.diff > 0) r.pk++; r.just = (r.just || 0) + (res.extra?.just || 0); r.dodge = (r.dodge || 0) + (res.extra?.dodge || 0);
+  d.fin ||= {}; const nw = []; for (const g of my) for (const id of g.how || []) { if (!d.fin[id]) nw.push(id); d.fin[id] = (d.fin[id] || 0) + 1; }
   pay(res.diff > 0 ? '勝利' : res.diff === 0 ? '引き分け' : '健闘', res.diff > 0 ? 180 : res.diff === 0 ? 90 : 50);
   pay('ゴール', Math.min(a, 8) * 25); if (b === 0) pay('無失点', 50); const z = my.filter((g) => g.zone).length; if (z) pay('一蹴ゴール', Math.min(z, 5) * 20);
+  if (nw.length) { const v = nw.reduce((x, id) => x + FIN_PAY[finishById(id).r], 0); lines.push([`新しい決まり手 ${nw.length}つ`, v]); d.coins += v; }
   return lines;
 }

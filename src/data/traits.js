@@ -16,9 +16,21 @@ export const TRAITS = {
   clutch: { name: '土壇場', note: '終盤、勝っていないと力が増す', pos: A, k: { clutch: 1 } },
   hand: { name: '神の手', note: '手の届く範囲が広い', pos: ['GK'], k: { gk: 7, hand: 1.1 } },
   pk: { name: 'PKの番人', note: 'PKで読みが当たりやすい', pos: ['GK'], k: { pk: 1 } },
+  snap: { name: '早撃ち', note: 'ダイレクトシュートがぶれない', pos: ['MF', 'FW'], k: { snap: 1 } },
+  acro: { name: '曲芸師', note: 'ボレーやオーバーヘッドが得意', pos: A, k: { acro: 1 } },
+  just: { name: '呼吸の達人', note: '「ぴたり」と合わせやすい', pos: A, k: { just: 0.08 } },
+  cross: { name: '折り返し職人', note: '高い球を、思った所へ落とす', pos: A, k: { cross: 1 } },
+  turn: { name: '切り替え', note: '奪ってしばらく、足が速くなる', pos: A, k: { turn: 1 } },
+  first: { name: '先手必勝', note: '前半の半ばまで、力が増す', pos: A, k: { first: 1 } },
+  slow: { name: '尻上がり', note: '後半になると、力が増す', pos: A, k: { slow: 1 } },
+  fk: { name: '止まった球の名人', note: 'フリーキックがよく決まる', pos: A, k: { fk: 1 } },
+  rush: { name: '飛び出し名人', note: '近くからのシュートに強い', pos: ['GK'], k: { rush: 1 } },
+  feed: { name: '遠投', note: '味方へ、速く正確に出す', pos: ['GK', 'DF'], k: { feed: 1, perr: 0.8 } },
+  mood: { name: 'ムードメーカー', note: '先発すると、みんなが不調になりにくい', pos: ['GK', ...A], k: {} },
+  idol: { name: '人気者', note: '先発すると、入場料が増える', pos: ['GK', ...A], k: {} },
   cap: { name: '兄貴分', note: '先発すると、22歳以下が早く育つ', pos: ['GK', ...A], k: {} },
 };
-const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0 };
+const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0, snap: 0, acro: 0, just: 0, cross: 0, turn: 0, first: 0, slow: 0, fk: 0, rush: 0, feed: 0 };
 const MUL = new Set(['power', 'sig', 'run', 'tire', 'hold', 'beatG', 'perr', 'steal', 'limit', 'hand']);
 const cache = new Map();
 export function traitFx(list) {
@@ -37,3 +49,16 @@ export const GROW = {
   late: { name: '晩成', note: '23歳から伸び、衰えるのも遅い' },
   gen: { name: '天才', note: 'いつでも早く育つ' },
 };
+// 性格: 名前と背番号のもとから決まり、ずっと変わらない。試合の外（育ち方、調子、絆）に効く
+export const MIND = {
+  hot: { name: '熱血', note: '宿敵や格上との試合で、調子が上がる' },
+  cool: { name: '冷静', note: '調子の波が小さく、不調になりにくい' },
+  hard: { name: '努力家', note: '控えにいても、しっかり育つ' },
+  fickle: { name: '気分屋', note: '調子の波が大きい。絶好調になりやすい' },
+  proud: { name: '自信家', note: '点を取るほど、早く育つ' },
+  lone: { name: '一匹狼', note: '絆は育ちにくいが、ひとりで1割早く育つ' },
+  clown: { name: 'お調子者', note: 'だれとでも、早く絆が育つ' },
+  craft: { name: '職人', note: '特訓の期間が1節短い' },
+};
+const MK = Object.keys(MIND);
+export const mindOf = (p) => { let h = 7; for (const ch of (p.name || '') + p.pos) h = (h * 31 + ch.codePointAt(0)) >>> 0; return MK[(h >>> 4) % MK.length]; };

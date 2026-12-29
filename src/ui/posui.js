@@ -21,7 +21,7 @@ const fitRow = (p, a) => { const l = Object.keys(ROLES).filter((k) => apt(p, k) 
 
 // ---- プレースタイルの図 ----
 // 上が攻める向き。me=本人 mv=走る道[始点,曲がり,終点] ps=パスの線 op=相手 mt=味方 gd=守る範囲
-const ART = {
+export const ART = {
   poach: { me: [22, 30], mv: [[22, 30, 26, 18, 25, 7]], op: [[13, 17], [36, 17]] }, target: { me: [24, 13], op: [[24, 6]], ps: [[10, 38, 24, 13], [24, 13, 39, 27]], mt: [[10, 38], [39, 27]] },
   fin: { me: [24, 10], ps: [[5, 18, 24, 10], [43, 18, 24, 10]], mt: [[5, 18], [43, 18]] }, drop: { me: [24, 12], mv: [[24, 12, 24, 22, 24, 33]], op: [[14, 9], [34, 9]] },
   cut: { me: [42, 31], mv: [[42, 31, 41, 13, 26, 11]], op: [[33, 25]] }, wide: { me: [42, 40], mv: [[42, 40, 42, 24, 42, 10]], ps: [[42, 8, 25, 11]], op: [[33, 26]] },
@@ -29,10 +29,12 @@ const ART = {
   anchor: { me: [24, 31], gd: [24, 31, 15], mt: [[14, 41], [34, 41]] }, hunter: { me: [12, 36], mv: [[12, 36, 20, 32, 29, 23]], op: [[34, 18]] }, box2: { me: [24, 24], mv: [[24, 20, 24, 14, 24, 5], [24, 28, 24, 34, 24, 43]] },
   regista: { me: [24, 38], ps: [[24, 38, 7, 20], [24, 38, 24, 10], [24, 38, 41, 20]], mt: [[7, 20], [24, 10], [41, 20]] }, lap: { me: [37, 42], mv: [[37, 42, 48, 28, 40, 9]], mt: [[32, 23]] }, stay: { me: [24, 38], gd: [24, 38, 15], op: [[24, 12]] },
   step: { me: [24, 38], mv: [[24, 38, 24, 32, 24, 24]], op: [[24, 16]] }, sweep: { me: [24, 43], mv: [[24, 43, 24, 34, 24, 23]], op: [[33, 14]] }, guard: { me: [24, 42], gd: [24, 42, 12], ps: [[24, 12, 24, 28]], op: [[24, 12]] },
+  dog: { me: [24, 25], mv: [[21, 24, 14, 20, 11, 11], [27, 24, 34, 20, 37, 11]], op: [[10, 7], [38, 7]] }, decoy: { me: [22, 26], mv: [[22, 26, 14, 20, 8, 9]], op: [[13, 17], [34, 14]], ps: [[30, 40, 27, 14]], mt: [[30, 40]] },
+  inv: { me: [41, 38], mv: [[41, 38, 38, 28, 27, 26]], ps: [[25, 24, 14, 11]], mt: [[14, 11], [9, 34]] }, long: { me: [24, 43], ps: [[24, 43, 10, 9], [24, 43, 38, 9]], mt: [[10, 9], [38, 9]] },
 };
 const head = ([, , cx, cy, x, y]) => { const a = Math.atan2(y - cy, x - cx), f = (d) => `${(x + Math.cos(a + d) * 7.5).toFixed(1)} ${(y + Math.sin(a + d) * 7.5).toFixed(1)}`; return `M${f(2.5)}L${x} ${y}L${f(-2.5)}`; };
 export function styleArt(k, s = 48) {
-  const a = ART[k], dot = (c, r) => ([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+  const a = ART[k] || { me: [24, 24] }, dot = (c, r) => ([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
   return h('span', { class: 'styleart', 'aria-hidden': 'true', html: `<svg width="${s}" height="${s}" viewBox="0 0 48 48"><rect width="48" height="48" rx="9" fill="#1f6b3a"/><path d="M0 24H48M13 0V9H35V0M13 48V39H35V48" stroke="#fff" stroke-opacity=".28" stroke-width="1.3" fill="none"/>${a.gd ? `<path d="M${a.gd[0] - a.gd[2]} ${a.gd[1]}A${a.gd[2]} ${a.gd[2]} 0 0 1 ${a.gd[0] + a.gd[2]} ${a.gd[1]}" fill="#ffd23e" fill-opacity=".34" stroke="#ffd23e" stroke-width="2"/>` : ''}${(a.ps || []).map((p) => `<path d="M${p[0]} ${p[1]}L${p[2]} ${p[3]}" stroke="#fff" stroke-width="1.8" stroke-dasharray="3 2.6"/>`).join('')}${(a.op || []).map(dot('#8fa39a', 3.2)).join('')}${(a.mt || []).map(dot('#fff', 3)).join('')}${(a.mv || []).map((m) => `<path d="M${m[0]} ${m[1]}Q${m[2]} ${m[3]} ${m[4]} ${m[5]}${head(m)}" stroke="#ffd23e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}<circle cx="${a.me[0]}" cy="${a.me[1]}" r="4.600" fill="#ef4123" stroke="#fff" stroke-width="1.800"/></svg>` });
 }
 

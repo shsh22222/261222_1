@@ -12,6 +12,13 @@ import { h, btn, shirt, icon, clear, buzz, star, coin } from './dom.js';
 import { clamp, clamp01 } from '../core/math.js';
 
 const SET_TXT = { corner: 'コーナーキック', goalkick: 'ゴールキック', throw: 'スローイン', free: '反則　続けてパス', fk: 'フリーキック' };
+// 開始前に出す、技のコツ。使いこなした技は出さず、全部できたら何も出さない
+const KNACK = [
+  ['芯', 'シュートは、力の輪が白い帯に入った所で離す', (d) => (d.fin.core || 0) > 2], ['ぴたり', '味方のパスが届く寸前に、次のパスかシュートを押す', (d) => (d.rec.just || 0) > 7],
+  ['見切り', '相手が足を出した瞬間に「かわす」', (d) => (d.rec.dodge || 0) > 2], ['花びら', 'シュートを押したまま上へはじくと、キーパーを越す', (d) => d.fin.petal], ['柳', 'シュートを押したまま横へはじくと、大きく曲がる', (d) => d.fin.willow], ['つばめ返し', '浮いた球を、ゴールに背を向けて待ち、シュートを押す', (d) => d.fin.swallow],
+];
+const knack = (d) => { if (!d.tut) return ''; const l = KNACK.filter((x) => !x[2]({ ...d, fin: d.fin || {} })), x = l[d.rec.match % l.length]; return x ? h('p', { class: 'vsk' }, h('b', null, x[0]), x[1]) : ''; };
+
 export class Play {
   // cfg: {teams, level, half, venue, mode, knockout, judge, tutorial, countdown, match:{...}, onDone, onQuit, onRetry}
   constructor(app, cfg) {
@@ -29,7 +36,7 @@ export class Play {
 
   vs() {
     const T = this.cfg.teams, side = (i) => { const k = this.kits[i], c = mainColor(k); return h('div', { class: 'vs' + i, style: { background: c, color: luma(c) > 0.55 ? '#17181c' : '#ffffff' } }, h('div', null, shirt(k, 118, T[i].players[6].num), h('h2', null, T[i].name), h('p', null, `${STYLES[T[i].style]?.name || ''}　戦力 ${T[i].str}`))); };
-    this.vsEl = h('div', { class: 'vs' }, side(1), side(0), h('div', { class: 'vsm' }, h('small', null, this.cfg.label || ''), h('b', null, '対')), h('p', { class: 'vst' }, 'タップで開始')); this.hud.el.append(this.vsEl);
+    this.vsEl = h('div', { class: 'vs' }, side(1), side(0), h('div', { class: 'vsm' }, h('small', null, this.cfg.label || ''), h('b', null, '対')), knack(this.app.data), h('p', { class: 'vst' }, 'タップで開始')); this.hud.el.append(this.vsEl);
   }
   begin() { if (this.state !== 'intro') return; this.state = 'play'; this.busy = false; const e = this.vsEl; if (e) { e.classList.add('out'); setTimeout(() => e.remove(), 500); this.hud.wipe(0); } this.view.mode = 'play'; this.view.rig.cut(); this.m.start(); this.cfg.judge && this.say(this.cfg.judge.c.desc); this.cfg.tutorial?.init(this); }
   say(t) { this.hud.say(t); }
@@ -72,14 +79,16 @@ export class Play {
       this.view.handle(e); this.cfg.judge?.event(e, m); this.cfg.tutorial?.event(e, m); const mine = e.p && e.p.team === u;
       switch (e.type) {
         case 'kick': this.wasSave = false; audio.play('kick', Math.min(1, e.v / 24)); break;
-        case 'shot': audio.play('shot', e.power); if (e.D < 24) audio.play('ooh'); if (mine && e.weak) H.popup('逆足', 'bad'); if (!mine) this.say(`${e.p.name}、撃ってきた！`); break;
+        case 'shot': audio.play('shot', e.power); if (mine) { const t = { over: 'オーバーヘッド！', divehead: '飛びこんだ！', volley: 'ボレー！' }[e.air] || (e.sweet ? '芯！' : e.fl === 'chip' ? 'ふわり！' : e.fl === 'curve' ? '曲げた！' : ''); if (e.sweet) { audio.play('sweet'); buzz(45); } if (t) H.popup(t, 'hot'); } if (e.D < 24) audio.play('ooh'); if (mine && e.weak && !e.sweet && !e.air && !e.fl) H.popup('逆足', 'bad'); if (!mine) this.say(`${e.p.name}、撃ってきた！`); break;
         case 'header': audio.play('head'); break;
+        case 'just': if (mine) { audio.play('just', e.n); H.popup(e.n > 1 ? `ぴたり ×${e.n}` : 'ぴたり！', 'hot'); buzz(18); this.extra.just = (this.extra.just || 0) + 1; } break;
+        case 'dodge': if (mine) { audio.play('dodge'); H.popup('見切り！', 'hot'); buzz(50); this.extra.dodge = (this.extra.dodge || 0) + 1; } break;
         case 'bounce': audio.play('bounce', e.v * 0.02); break;
         case 'trap': audio.play('trap'); break;
         case 'slide': audio.play('slide'); break;
         case 'tackle': case 'steal': audio.play('tackle'); if (mine) { H.popup('奪った！'); buzz(25); this.chain = 0; } else this.chain = 0; break;
         case 'intercept': if (mine) this.say(`${e.p.name}が読んでいた`); this.chain = 0; break;
-        case 'passok': if (mine) { this.chain++; if (this.chain === 5 || this.chain === 10 || this.chain === 15) H.popup(`${this.chain}本つながった！`); } break;
+        case 'passok': if (mine) { this.chain++; audio.play('link', this.chain); if (this.chain === 5 || this.chain === 10 || this.chain === 15) H.popup(`${this.chain}本つながった！`); } break;
         case 'feint': audio.play('feint'); break;
         case 'beat': if (mine) H.popup('かわした！'); break;
         case 'post': audio.play('post'); audio.play('ooh'); H.popup('枠に当たった！', 'bad'); buzz(30); break;
@@ -108,7 +117,7 @@ export class Play {
         case 'pen': H.pens(m.pens, 1 - e.team); H.popup(e.scored ? '決まった！' : '外れた！', e.scored === (e.team === u) ? '' : 'bad'); audio.play(e.scored ? 'net' : 'sigh'); if (e.scored) audio.play('roar'); this.extra.pk = (this.extra.pk || 0) + (e.team === u && e.scored ? 1 : 0); break;
         case 'shootout': H.popup('PK戦'); break;
         case 'soend': H.pens(null); this.pens = m.pens.map((x) => x.reduce((a, b) => a + b, 0)); if (this.cfg.judge) { const j = this.cfg.judge; j.so = this.pens; j.soMiss = m.pens[u].filter((x) => !x).length; j.finish(e.w === u, m); } this.finish(); break;
-        case 'goal': this.state = 'goal'; this.t = 0; H.goal(e, m); audio.play('roar'); audio.play('net'); this.chain = 0; if (e.team === u || u < 0) { this.say(e.way ? `${e.way.join('、')}と渡って決めた！` : `${e.p.name}、決めた！`); buzz(90); } else this.say('立て直そう'); break;
+        case 'goal': this.state = 'goal'; this.t = 0; H.goal(e, m); audio.play('roar'); audio.play('net'); this.chain = 0; if (this.fresh?.length && e.team === u) setTimeout(() => audio.play('found'), 700); if (e.team === u || u < 0) { this.say(e.way ? `${e.way.join('、')}と渡って決めた！` : `${e.p.name}、決めた！`); buzz(90); } else this.say('立て直そう'); break;
         case 'halftime': setTimeout(() => this.halftime(), 1300); break;
         case 'fulltime': this.cfg.judge ? (this.cfg.judge.timeUp(m), this.finish()) : setTimeout(() => this.fulltime(), 1300); break;
       }

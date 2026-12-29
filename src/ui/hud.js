@@ -1,7 +1,8 @@
 // 試合中の表示
 import { starById } from '../data/stars.js';
+import { finishById } from '../sim/finish.js';
 import { h, clear, icon, shirt, btn } from './dom.js';
-import { F } from '../sim/match.js';
+import { F, SWEET } from '../sim/match.js';
 import { mainColor, luma } from '../data/teams.js';
 import { clamp, clamp01, hyp } from '../core/math.js';
 
@@ -12,6 +13,7 @@ export class Hud {
     this.col = kits.map(mainColor); this.fg = this.col.map((c) => (luma(c) > 0.55 ? '#17181c' : '#ffffff'));
     const B = (k) => h('button', { class: 'pb pb-' + k, type: 'button' }, h('span', null, ''));
     this.btn = { pass: B('pass'), shoot: B('shoot'), through: B('through'), feint: B('feint'), zone: h('button', { class: 'zb', type: 'button', 'aria-label': '必殺シュート 一蹴' }, h('i'), h('b', null, '一蹴')) };
+    this.btn.shoot.append(h('i')); const w = m.sweetW(); this.btn.shoot.style.setProperty('--sa', SWEET - w); this.btn.shoot.style.setProperty('--sb', SWEET + w); // 芯の範囲を、力の輪の上に示す
     this.layer = h('div', { class: 'touch' }); this.knob = h('i'); this.base = h('div', { class: 'stick' }, this.knob); this.cv = h('canvas', { class: 'pen' });
     this.sc = [0, 1].map(() => h('b', null, '0')); this.clk = h('span', { class: 'clk' }, "0'"); this.radar = h('canvas', { class: 'radar', width: 92, height: 142 });
     const tm = (i) => h('div', { class: 'st', style: { background: this.col[i], color: this.fg[i] } }, h('span', null, m.teams[i].short));
@@ -34,7 +36,8 @@ export class Hud {
   wipe(t = 0) { clearTimeout(this.wt); this.wt = setTimeout(() => { this.wip.classList.remove('on'); void this.wip.offsetWidth; this.wip.classList.add('on'); }, Math.max(0, t) * 1000); }
   goal(g, m) {
     const mine = g.team === m.user || m.user < 0, how = g.own ? 'オウンゴール' : g.way ? '一筆書きゴール' : { zone: '一蹴シュート', head: 'ヘディング', fk: '直接フリーキック', pk: 'PK' }[g.kind] || (g.D > 20 ? `${Math.round(g.D)}m弾` : ''), near = !mine && g.late != null && g.late < 1 ? `あと${Math.max(0.1, g.late).toFixed(1)}mで届いた` : ''; clear(this.big); this.big.className = 'big on goal ' + (mine ? 'mine' : 'their'); this.big.style.setProperty('--c', this.col[g.team]); this.big.style.setProperty('--cf', this.fg[g.team]);
-    this.big.append(h('div', { class: 'gw' }, h('strong', null, mine ? 'ゴール' : '失点')), h('div', { class: 'gn' }, h('span', { class: 'gnum' }, g.p.num), h('span', null, h('b', null, g.p.name), h('small', null, [`${g.min}分`, how, near || (g.assist ? `アシスト ${g.assist.name}` : '')].filter(Boolean).join('　')))));
+    this.big.append(h('div', { class: 'gw' }, h('strong', null, mine ? 'ゴール' : '失点')), h('div', { class: 'gn' }, h('span', { class: 'gnum' }, g.p.num), h('span', null, h('b', null, g.p.name), h('small', null, [`${g.min}分`, how, near || (g.assist ? `${g.pair ? '絆の' : ''}アシスト ${g.assist.name}` : '')].filter(Boolean).join('　')))));
+    if (mine && g.how?.length && !this.p.cfg.tutorial) { const F = g.how.map(finishById), d = this.p.app.data.fin, seen = (this.p.seen ||= new Set()); this.p.fresh = F.filter((f) => !d[f.id] && !seen.has(f.id)); F.forEach((f) => seen.add(f.id)); this.big.append(h('div', { class: 'kmr r' + F[0].r }, h('small', null, '決まり手'), h('strong', null, F[0].name), F.length > 1 ? h('span', null, F.slice(1, 4).map((f) => f.name).join('・')) : '', this.p.fresh.length ? h('em', null, `新しい決まり手${this.p.fresh.length > 1 ? ` ${this.p.fresh.length}つ` : ''}`) : '')); }
   }
   cutin(p, mine, label = '一蹴') { clear(this.big); this.big.className = 'big on cut ' + (mine ? 'mine' : 'their'); this.big.style.setProperty('--c', this.col[p.team]); this.big.style.setProperty('--cf', this.fg[p.team]); this.big.append(h('div', { class: 'cb' }, h('strong', null, label), p.d?.star ? h('em', null, starById(p.d.star).nick) : '', h('span', null, `${p.num}　${p.name}`))); }
   clearBig() { this.big.className = 'big'; clear(this.big); }
@@ -50,7 +53,7 @@ export class Hud {
     this.set('mode', sm, (x) => { for (const k of ['pass', 'shoot', 'through', 'feint']) { const t = LBL[x][k]; b[k].firstChild.textContent = t; b[k].classList.toggle('none', !t); b[k].setAttribute('aria-label', t); } this.pad.dataset.m = x; });
     this.set('show', show, (x) => this.el.classList.toggle('noctl', !x)); this.set('sp', S ? S.mode : '', (x) => (this.el.dataset.sp = x));
     const o = m.owner, inr = !!o && o === m.ctrl && !o.gk && m.phase === 'play' && hyp(o.x * 1.25, F.HL - o.z * m.dir(o.team)) < 17; this.set('inr', inr, (x) => b.shoot.classList.toggle('near', x)); // ねらえる距離に入ったらシュートを光らせる
-    const ch = m.charge(); this.set('ch', Math.round(ch * 50), () => { b.shoot.style.setProperty('--p', ch); b.shoot.classList.toggle('over', ch > 0.88); });
+    const ch = m.charge(); this.set('ch', Math.round(ch * 50), () => { b.shoot.style.setProperty('--p', ch); b.shoot.classList.toggle('over', ch > 0.88); b.shoot.classList.toggle('chg', ch > 0); b.shoot.classList.toggle('core', Math.abs(ch - SWEET) < m.sweetW()); });
     if (m.user >= 0) { const g = m.gauge[m.user]; this.set('g', Math.round(g * 40), () => b.zone.style.setProperty('--g', g)); this.set('zr', g >= 1 ? (m.canZone() ? 2 : 1) : 0, (x) => { b.zone.classList.toggle('full', x > 0); b.zone.classList.toggle('go', x === 2); }); }
     // 名札とスタミナ
     const c = m.ctrl, on = show && c && !c.out; if (on) { const q = v.headOf(c); this.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-135%)`; this.set('tag', c.id, () => (this.tag2.textContent = c.name)); this.set('en', Math.round(c.en * 30), () => { this.en.style.width = c.en * 100 + '%'; this.en.style.background = c.en < 0.25 ? '#ff5a3c' : '#ffffff'; }); } this.set('tagon', on, (x) => this.tag.classList.toggle('on', x));

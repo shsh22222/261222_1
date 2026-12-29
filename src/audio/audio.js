@@ -65,6 +65,11 @@ class AudioEngine {
       case 'post': for (const [f, g, d] of [[412, 0.4, 0.9], [1043, 0.24, 0.7], [1786, 0.16, 0.5], [2710, 0.1, 0.3]]) this.osc('sine', f, f * 0.995, d, g); this.hiss(2500, 0.6, 0.04, 0.4); break;
       case 'net': this.hiss(3000, 0.5, 0.36, 0.3, { f1: 1200, a: 0.01 }); this.hiss(700, 0.7, 0.16, 0.3); break;
       case 'save': this.hiss(1300, 0.7, 0.07, 0.65); this.osc('sine', 210, 80, 0.13, 0.55); break;
+      case 'link': { const n = [72, 74, 77, 79, 81, 84, 86, 89, 91, 93][Math.min(9, v)]; this.osc('triangle', N(n), N(n), 0.16, 0.05 + Math.min(6, v) * 0.008); break; } // パスがつながるほど音が上がる
+      case 'just': { const n = [76, 79, 81, 84, 88][Math.min(4, v - 1)]; this.clack(0.5, 0, 2300); this.osc('triangle', N(n), N(n), 0.32, 0.2, { at: 0.01 }); this.osc('sine', N(n + 12), N(n + 12), 0.24, 0.08, { at: 0.03 }); break; }
+      case 'sweet': this.taiko(1, 0, 82); this.osc('sine', 120, 38, 0.42, 0.8); this.hiss(500, 0.6, 0.5, 0.35, { f1: 3600, a: 0.02 }); break;
+      case 'dodge': this.hiss(900, 0.9, 0.42, 0.35, { f1: 5600, a: 0.12 }); this.osc('sine', 320, 90, 0.4, 0.22, { a: 0.02 }); this.clack(0.5, 0.02, 2600); break;
+      case 'found': [[0, 74], [0.09, 81], [0.18, 86], [0.3, 93]].forEach(([t, n]) => this.osc('triangle', N(n), N(n), 0.5, 0.16, { at: t })); this.taiko(0.7, 0, 96); break;
       case 'feint': this.hiss(1800, 1, 0.16, 0.16, { f1: 4200, a: 0.03 }); break;
       case 'zone': this.taiko(1, 0, 74); this.hiss(300, 0.8, 0.9, 0.35, { f1: 5200, a: 0.5 }); this.osc('sawtooth', 58, 116, 0.95, 0.12, { a: 0.3 }); this.clack(0.5, 0.02, 2300); break;
       case 'beat': this.osc('sine', 74, 46, 0.2, 0.7); this.osc('sine', 66, 42, 0.2, 0.45, { at: 0.19 }); break;

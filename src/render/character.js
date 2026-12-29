@@ -1,7 +1,7 @@
 // 選手の3Dモデル。外部素材を使わず、形・服・顔・動きをすべてコードで作る。
 import { BufferGeometry, Float32BufferAttribute, Uint16BufferAttribute, SkinnedMesh, Bone, Skeleton, MeshLambertMaterial, CanvasTexture, SRGBColorSpace, Color, LinearMipmapLinearFilter } from '../../vendor/three.js';
 import { clamp, clamp01, lerp, smooth } from '../core/math.js';
-import { SKIN_TONES, HAIR_COLORS, mix, luma } from '../data/teams.js';
+import { ACC, SKIN_TONES, HAIR_COLORS, mix, luma } from '../data/teams.js';
 import { STATES } from '../sim/match.js';
 
 const TAU = Math.PI * 2;
@@ -76,8 +76,8 @@ class Builder {
 
 const geoCache = new Map();
 // far: 遠くの選手用の、面の少ない形
-export function bodyGeometry(hair, gk, far) {
-  const key = hair + (gk ? 'g' : '') + (far ? 'f' : '');
+export function bodyGeometry(hair, gk, far, ac = 0) {
+  const key = `${hair}${gk ? 'g' : ''}${far ? 'f' : ''}.${ac}`;
   if (geoCache.has(key)) return geoCache.get(key);
   const b = new Builder(far ? 0.56 : 1);
   // 胴（ユニフォーム）
@@ -95,12 +95,13 @@ export function bodyGeometry(hair, gk, far) {
       { x: X(0.255), y: 1.12, rx: 0.079, rz: 0.082, w: [[ua, 0.85], [fa, 0.15]] }, { x: X(0.25), y: 1.2, rx: 0.081, rz: 0.084, w: [[ua, 1]] }, { x: X(0.236), y: 1.3, rx: 0.084, rz: 0.088, w: [[ua, 0.9], [B.chest, 0.1]] },
       { x: X(0.205), y: 1.372, rx: 0.068, rz: 0.078, w: [[ua, 0.6], [B.chest, 0.4]] },
     ], 10, R.sleeve, { capTop: 0.018 });
-    const skin = gk ? R.sleeve : R.skin;
+    const skin = gk ? R.sleeve : ac === 4 ? R.glove : R.skin;
     b.tube([
       { x: X(0.272), y: 0.86, rx: 0.042, rz: 0.044, w: [[fa, 1]] }, { x: X(0.268), y: 0.98, rx: 0.053, rz: 0.055, w: [[fa, 1]] }, { x: X(0.263), y: 1.07, rx: 0.054, rz: 0.056, w: [[fa, 0.65], [ua, 0.35]] },
       { x: X(0.258), y: 1.18, rx: 0.056, rz: 0.058, w: [[ua, 1]] },
     ], 8, skin);
     b.ball(X(0.274), 0.8, 0.012, gk ? 0.074 : 0.05, gk ? 0.085 : 0.066, gk ? 0.066 : 0.053, 8, 6, gk ? R.glove : R.skin, [[fa, 1]], { flat: true });
+    if (ac === 3) b.tube([{ x: X(0.271), y: 0.89, rx: 0.058, rz: 0.06, w: [[fa, 1]] }, { x: X(0.269), y: 0.95, rx: 0.06, rz: 0.062, w: [[fa, 1]] }], 8, R.glove);
   }
   // 脚
   for (const [sg, th, sh, ft] of [[1, B.thighL, B.shinL, B.footL], [-1, B.thighR, B.shinR, B.footR]]) {
@@ -115,6 +116,7 @@ export function bodyGeometry(hair, gk, far) {
     b.tube([
       { x: X(0.115), y: 0.075, rx: 0.052, rz: 0.057, w: [[ft, 0.6], [sh, 0.4]] }, { x: X(0.115), y: 0.17, rx: 0.056, rz: 0.061, w: [[sh, 1]] }, { x: X(0.113), y: 0.3, rx: 0.078, rz: 0.086, z: -0.012, w: [[sh, 1]] }, { x: X(0.112), y: 0.4, rx: 0.076, rz: 0.08, w: [[sh, 0.9], [th, 0.1]] }, { x: X(0.112), y: 0.425, rx: 0.074, rz: 0.078, w: [[sh, 0.8], [th, 0.2]] },
     ], 10, R.sock);
+    if (ac === 6) b.tube([{ x: X(0.112), y: 0.42, rx: 0.081, rz: 0.086, w: [[sh, 0.8], [th, 0.2]] }, { x: X(0.112), y: 0.47, rx: 0.086, rz: 0.093, w: [[sh, 0.5], [th, 0.5]] }, { x: X(0.112), y: 0.525, rx: 0.088, rz: 0.093, w: [[th, 1]] }], 10, R.glove);
     // スパイク
     b.ball(X(0.118), 0.06, 0.05, 0.066, 0.066, 0.15, 10, 7, R.boot, [[ft, 1]], { flat: true, fn: (t) => (t > 2.0 ? 0.92 : 1) });
     b.ball(X(0.118), 0.022, 0.05, 0.068, 0.026, 0.152, 10, 4, R.sole, [[ft, 1]], { flat: true });
@@ -125,6 +127,8 @@ export function bodyGeometry(hair, gk, far) {
   b.ball(0, hy - 0.022, 0.206, 0.024, 0.026, 0.026, 8, 5, R.skin, hw, { flat: true }); // 鼻
   for (const sg of [1, -1]) b.ball(sg * 0.187, hy - 0.012, 0.0, 0.024, 0.045, 0.036, 8, 5, R.skin, hw, { flat: true }); // 耳
   hairGeo(b, hair, hy, hw);
+  const ring = (y0, y1, r) => b.tube([{ y: hy + y0, rx: r, rz: r + 0.007, z: 0.004, w: hw }, { y: hy + y1, rx: r - 0.006, rz: r + 0.001, z: 0.004, w: hw }], 18, R.glove);
+  if (ac === 1) ring(0.07, 0.115, 0.212); else if (ac === 2) ring(0.0, 0.028, 0.207); else if (ac === 5) b.ball(0, hy - 0.018, 0.2, 0.052, 0.042, 0.036, 8, 5, R.glove, hw, { flat: true });
   const g = b.build();
   geoCache.set(key, g);
   return g;
@@ -144,6 +148,13 @@ function hairGeo(b, k, hy, w) {
   else if (k === 8) { cap(0.95, 1.4, 2.0, 0.016); for (let i = 0; i < 17; i++) { const a = 0.95 + (i / 16) * (TAU - 1.9), r = 0.2; for (let j = 0; j < 3; j++) b.ball(Math.sin(a) * (r + j * 0.006), hy + 0.07 - j * 0.085, Math.cos(a) * (r + j * 0.004), 0.027, 0.058, 0.027, 5, 4, R.hair, w, { flat: true }); } } // 編みこみ
   else if (k === 9) { cap(0.9, 1.5, 2.2, 0.014); b.ball(0, hy + 0.06, -0.225, 0.05, 0.05, 0.05, 8, 6, R.hair, w, { flat: true }); b.ball(0, hy - 0.075, -0.275, 0.05, 0.135, 0.05, 8, 7, R.hair, w, { flat: true }); } // 後ろで結ぶ
   else if (k === 10) { /* そり上げ */ }
+  else if (k === 11) { cap(0.95, 1.45, 2.1, 0.012); for (let i = 0; i < 26; i++) { const a = i * 2.4, th = 0.12 + 1.5 * Math.sqrt(i / 26), q = Math.sin(th) * 0.205, z = Math.cos(a) * q - 0.012; if (z < 0.15) b.ball(Math.sin(a) * q, hy + Math.cos(th) * 0.225 + 0.01, z, 0.055, 0.05, 0.055, 6, 4, R.hair, w, { flat: true }); } } // くせ毛
+  else if (k === 12) { cap(0.95, 1.4, 2.0, 0.018); for (let i = 0; i < 15; i++) { const a = 0.9 + (i / 14) * (TAU - 1.8); for (let j = 0; j < 4; j++) b.ball(Math.sin(a) * (0.205 + j * 0.008), hy + 0.05 - j * 0.09, Math.cos(a) * (0.205 + j * 0.006), 0.031, 0.062, 0.031, 5, 4, R.hair, w, { flat: true }); } } // 長い編みこみ
+  else if (k === 13) { cap(1.05, 1.62, 2.5, 0.024, (t, p) => saw(p, 9, 0.09 * smooth(1.2, 2.4, t))); for (let i = 0; i < 7; i++) { const a = Math.PI - 0.9 + i * 0.3; b.ball(Math.sin(a) * 0.17, hy - 0.2, Math.cos(a) * 0.185, 0.035, 0.085, 0.03, 6, 5, R.hair, w, { flat: true }); } } // えり足の長い髪
+  else if (k === 14) cap(0.74, 1.42, 2.2, 0.024, (t, p) => 1 + 0.03 * Math.sin(p * 14) * Math.sin(Math.min(t * 1.5, 3.1))); // なでつけ
+  else if (k === 15) { cap(0.9, 1.42, 2.15, 0.018); b.ball(0, hy + 0.165, 0.115, 0.135, 0.085, 0.13, 12, 8, R.hair, w, { flat: true }); b.ball(0, hy + 0.215, 0.02, 0.12, 0.06, 0.15, 10, 6, R.hair, w, { flat: true }); } // リーゼント
+  else if (k === 16) { cap(0.86, 1.38, 2.05, 0.008); b.tube([{ y: hy + 0.075, rx: 0.186, rz: 0.19, z: -0.01, w, sq: 0.25 }, { y: hy + 0.17, rx: 0.176, rz: 0.18, z: -0.01, w, sq: 0.3 }, { y: hy + 0.262, rx: 0.168, rz: 0.172, z: -0.01, w, sq: 0.3 }], 14, R.hair, { capTop: 0.008 }); } // 角刈り
+  else if (k === 17) cap(1.3, 1.62, 2.05, 0.04, (t) => 1 + 0.05 * Math.sin(Math.min(t * 1.7, 3.1))); // 丸い前髪
   else { cap(1.02, 1.75, 2.62, 0.026, (t) => 1 + smooth(1.6, 2.6, t) * 0.12); } // 長め
 }
 
@@ -188,12 +199,12 @@ export function kitTexture(kit, o) {
   [x, y, w, h] = R.shorts; c.fillStyle = kit.shorts; c.fillRect(x, y, w, h); c.fillStyle = kit.shorts === kit.c1 ? kit.c2 : kit.c1; c.fillRect(x + w * 0.2, y, w * 0.09, h); c.fillRect(x + w * 0.71, y, w * 0.09, h);
   [x, y, w, h] = R.sock; c.fillStyle = kit.socks; c.fillRect(x, y, w, h); c.fillStyle = kit.socks === kit.c1 ? kit.c2 : kit.c1; c.fillRect(x, y + 5, w, 7);
   const flat = (r, col) => { c.fillStyle = col; c.fillRect(r[0] - 6, r[1] - 6, r[2] + 12, r[3] + 12); };
-  flat(R.skin, skin); flat(R.boot, o.boot || '#17181c'); flat(R.hair, HAIR_COLORS[look.hc]); flat(R.glove, o.glove || '#f2f2ee'); flat(R.sole, '#e9e6dc');
+  flat(R.skin, skin); flat(R.boot, o.boot || '#17181c'); flat(R.hair, HAIR_COLORS[look.hc]); flat(R.glove, o.gk || !look.ac ? o.glove || '#f2f2ee' : ACC[look.acc || 0]); flat(R.sole, '#e9e6dc');
   // 顔: 正面は中央
   [x, y, w, h] = R.head;
   c.fillStyle = skin; c.fillRect(x, y, w, h);
   const cx = x + w / 2, ey = y + h * 0.515, hair = HAIR_COLORS[look.hc];
-  if (look.hair === 3 || look.hair === 6) { c.fillStyle = mix(skin, hair, 0.72); c.fillRect(x, y, w, h * 0.27); c.fillRect(x, y, w * 0.24, h * 0.6); c.fillRect(x + w * 0.76, y, w * 0.24, h * 0.6); }
+  if (look.hair === 3 || look.hair === 6 || look.hair === 16) { c.fillStyle = mix(skin, hair, 0.72); c.fillRect(x, y, w, h * 0.27); c.fillRect(x, y, w * 0.24, h * 0.6); c.fillRect(x + w * 0.76, y, w * 0.24, h * 0.6); }
   // ほお・影
   c.fillStyle = 'rgba(214,84,60,.13)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(cx + s * 36, ey + 25, 13, 9, 0, 0, TAU); c.fill(); }
   if (look.beard === 2) { c.strokeStyle = mix(skin, hair, 0.8); c.lineCap = 'round'; c.lineWidth = 7; c.beginPath(); c.moveTo(cx - 17, ey + 31); c.quadraticCurveTo(cx, ey + 23, cx + 17, ey + 31); c.stroke(); } else if (look.beard) { c.fillStyle = mix(skin, hair, 0.5); c.beginPath(); c.moveTo(cx - 52, ey + 12); c.quadraticCurveTo(cx - 44, ey + 72, cx, ey + 76); c.quadraticCurveTo(cx + 44, ey + 72, cx + 52, ey + 12); c.quadraticCurveTo(cx + 34, ey + 34, cx, ey + 32); c.quadraticCurveTo(cx - 34, ey + 34, cx - 52, ey + 12); c.fill(); }
@@ -206,6 +217,8 @@ export function kitTexture(kit, o) {
     c.strokeStyle = mix(hair, '#1a120e', 0.45); c.lineCap = 'round'; c.lineWidth = [6, 7.5, 5, 8][br];
     c.beginPath(); c.moveTo(px - s * 11, ey - 13 + [2, 4, 0, 3][br]); c.lineTo(px + s * 12, ey - 16 + [-1, -4, 1, -1][br]); c.stroke();
   }
+  if (look.ac === 2) { c.strokeStyle = ACC[look.acc || 0]; c.lineWidth = 5; for (const s of [-1, 1]) { c.fillStyle = 'rgba(150,205,235,.28)'; c.beginPath(); c.ellipse(cx + s * 24, ey, 18, 15, 0, 0, TAU); c.fill(); c.stroke(); } c.beginPath(); c.moveTo(cx - 6, ey - 2); c.lineTo(cx + 6, ey - 2); c.moveTo(cx - 42, ey - 2); c.lineTo(cx - 90, ey - 2); c.moveTo(cx + 42, ey - 2); c.lineTo(cx + 90, ey - 2); c.stroke(); }
+  if (look.ac === 5) { c.strokeStyle = ACC[look.acc || 0]; c.lineWidth = 6; c.beginPath(); c.moveTo(cx - 88, ey + 2); c.lineTo(cx - 10, ey + 12); c.lineTo(cx + 10, ey + 12); c.lineTo(cx + 88, ey + 2); c.stroke(); }
   c.strokeStyle = mix(dark, '#3a1510', 0.5); c.lineWidth = 4; c.beginPath();
   if (look.mouth === 0) { c.moveTo(cx - 11, ey + 37); c.quadraticCurveTo(cx, ey + 43, cx + 11, ey + 37); c.stroke(); } else if (look.mouth === 1) { c.moveTo(cx - 10, ey + 39); c.lineTo(cx + 11, ey + 38); c.stroke(); } else { c.fillStyle = '#ffffff'; c.moveTo(cx - 12, ey + 35); c.quadraticCurveTo(cx, ey + 49, cx + 12, ey + 35); c.closePath(); c.fill(); c.stroke(); }
   const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 2; t.minFilter = LinearMipmapLinearFilter;
@@ -223,7 +236,7 @@ export class Character {
     this.tex = kitTexture(o.kit, o);
     this.mat = new MeshLambertMaterial({ map: this.tex });
     rim(this.mat);
-    this.mesh = new SkinnedMesh(bodyGeometry(o.look.hair, o.gk), this.mat);
+    this.mesh = new SkinnedMesh(bodyGeometry(o.look.hair, o.gk, false, o.look.ac), this.mat);
     bones[B.head].scale.setScalar(1.13);
     this.mesh.add(bones[0]);
     this.mesh.updateMatrixWorld(true);
@@ -236,7 +249,7 @@ export class Character {
     this.pose(this.tgt, { st: 'run', t: 0, spd: 0, ph: 0, lean: 0, v: 0, w: 0 }); this.cur.set(this.tgt);
   }
   // 画面に小さく映るときは軽い形に替える
-  detail(far) { if (far !== this.far) { this.far = far; this.mesh.geometry = bodyGeometry(this.o.look.hair, this.o.gk, far); } }
+  detail(far) { if (far !== this.far) { this.far = far; this.mesh.geometry = bodyGeometry(this.o.look.hair, this.o.gk, far, this.o.look.ac); } }
   dispose() { this.tex.dispose(); this.mat.dispose(); this.mesh.skeleton.dispose(); }
   // s: {x,y,z,h,spd,ph,st(状態名),t,lean,v,w,ready}
   apply(s, dt) {
@@ -288,6 +301,16 @@ export class Character {
       a[O] = up * 0.52; set(B.thighL, -0.35, 0, 0.1); set(B.thighR, 0.35, 0, -0.1); set(B.shinL, 0.9 * up); set(B.shinR, 1.2 * up);
       set(B.armL, -0.7, 0, 1.1); set(B.armR, -0.7, 0, -1.1); set(B.foreL, -0.8); set(B.foreR, -0.8);
       const n = u < 0.35 ? -0.3 : 0.55; set(B.spine, n * 0.7); set(B.head, n); rate = 28;
+    } else if (st === 'volley') { // 体を横に倒し、足を高く振りぬく
+      const u = t / (s.w || 0.45), f = u < 0.5 ? 1 : 1 - smooth(0.5, 1, u), g = s.v === -1 ? -1 : 1, R = g > 0, kT = R ? B.thighR : B.thighL, kS = R ? B.shinR : B.shinL, kF = R ? B.footR : B.footL, oT = R ? B.thighL : B.thighR, oS = R ? B.shinL : B.shinR;
+      set(kT, -1.75 * f, 0, -0.75 * f * g); set(kS, 0.1); set(kF, 0.55 * f); set(oT, 0.12 * f); set(oS, 0.3); set(R ? B.armL : B.armR, -0.7 * f, 0, (1.5 * f + 0.2) * g); set(R ? B.armR : B.armL, 0.9 * f, 0, (-1.1 * f - 0.2) * g); set(B.foreL, -0.3); set(B.foreR, -0.3);
+      set(B.spine, -0.3 * f, 0.4 * f * g, 0.25 * f * g); set(B.head, 0.2 * f, -0.3 * f * g); a[O + 2] = 0.42 * f * g; a[O] = 0.1 * f; rate = 36;
+    } else if (st === 'over') { // 背を向けて跳び、頭の上の球を蹴る
+      const d = s.w || 0.85, u = clamp01(t / d), up = Math.sin(clamp01(u / 0.62) * Math.PI), dn = smooth(0.78, 1, u), b = smooth(0, 0.16, u) * (1 - dn), g = s.v === -1 ? -1 : 1, R = g > 0, kT = R ? B.thighR : B.thighL, kS = R ? B.shinR : B.shinL, oT = R ? B.thighL : B.thighR, oS = R ? B.shinL : B.shinR, f = u < 0.42 ? 1 : 1 - smooth(0.42, 0.7, u);
+      a[O] = up * 0.78 - 0.84 * smooth(0.55, 0.72, u) * (1 - dn); a[O + 1] = -1.62 * b; set(kT, -2.1 * f); set(kS, 0.12); set(oT, -0.75 * b + 0.5 * f); set(oS, 1.5 * f + 0.4 * b); set(B.armL, 0.3 * b, 0, 1.5 * b + 0.2); set(B.armR, 0.3 * b, 0, -1.5 * b - 0.2); set(B.foreL, -0.4); set(B.foreR, -0.4); set(B.spine, 0.25 * b); set(B.head, 0.35 * b); rate = 40;
+    } else if (st === 'divehead') { // 体ごと前へ飛びこむ
+      const d = s.w || 0.95, u = clamp01(t / d), g = smooth(0.72, 1, u), l = 1 - g, fl = Math.sin(clamp01(u / 0.45) * Math.PI);
+      a[O] = (-0.62 + fl * 0.62) * l; a[O + 1] = 1.34 * l * smooth(0, 0.12, u); set(B.armL, -2.3 * l, 0, 0.7 * l + 0.1); set(B.armR, -2.3 * l, 0, -0.7 * l - 0.1); set(B.foreL, -0.5); set(B.foreR, -0.5); set(B.thighL, 0.25 * l); set(B.thighR, 0.05); set(B.shinL, 0.25); set(B.shinR, 0.85 * l); set(B.head, -0.75 * l); set(B.spine, -0.12 * l); rate = 34;
     } else if (st === 'slide') {
       const g = smooth(0.62, 0.95, t);
       a[O] = lerp(-0.66, -0.05, g); a[O + 1] = lerp(-1.02, 0, g); a[O + 2] = lerp(0.25, 0, g);
@@ -338,6 +361,16 @@ export class Character {
       a[O] = bob * 0.26; set(B.armL, -2.6, 0, 0.4 + bob * 0.2); set(B.armR, -2.6, 0, -0.4 - bob * 0.2); set(B.foreL, -0.3); set(B.foreR, -0.3); set(B.shinL, 0.8 * bob); set(B.shinR, 0.8 * bob); set(B.head, -0.2);
     } else if (v === 3) { // 宙返り
       const u = (t % 1.9) / 0.75; if (u < 1) { a[O] = Math.sin(u * Math.PI) * 1.05; a[O + 1] = -u * TAU; set(B.thighL, -1.7); set(B.thighR, -1.7); set(B.shinL, 1.9); set(B.shinR, 1.9); set(B.armL, -1.2, 0, 0.3); set(B.armR, -1.2, 0, -0.3); this.cur[O + 1] = a[O + 1]; } else { this.cur[O + 1] = 0; set(B.armL, 0, 0, 2.5); set(B.armR, 0, 0, -2.5); set(B.head, -0.2); }
+    } else if (v === 5) { // 四股をふむ
+      const u = (t % 1.7) / 1.7, sd = Math.floor(t / 1.7) % 2 ? 1 : -1, k = Math.sin(clamp01(u / 0.62) * Math.PI), up = sd > 0 ? B.thighL : B.thighR, us = sd > 0 ? B.shinL : B.shinR;
+      set(B.thighL, -0.95, 0, 0.75); set(B.thighR, -0.95, 0, -0.75); set(B.shinL, 1.35); set(B.shinR, 1.35); set(B.armL, -0.7, 0, 0.3); set(B.armR, -0.7, 0, -0.3); set(B.foreL, -0.3); set(B.foreR, -0.3); set(B.spine, 0.3); set(B.head, -0.25); a[O] = -0.26 + k * 0.2;
+      set(up, -0.95 + 0.75 * k, 0, sd * (0.75 + 0.75 * k)); set(us, 1.35 - 1.2 * k); a[O + 2] = -sd * 0.42 * k;
+    } else if (v === 6) { // 弓を引く
+      const u = (t % 1.8) / 1.8, k = u < 0.6 ? smooth(0, 0.6, u) : 1 - smooth(0.6, 0.68, u); set(B.armL, -1.5, 0.35, 0.5); set(B.foreL, -0.05); set(B.armR, -1.45, 0, -0.55 - k * 0.75); set(B.foreR, -0.5 - k * 1.7); set(B.chest, 0, -0.5); set(B.head, -0.12, 0.45); set(B.thighL, -0.35, 0, 0.3); set(B.thighR, 0.3, 0, -0.25); set(B.shinL, 0.35); set(B.shinR, 0.2); a[O] = -0.06;
+    } else if (v === 7) { // 太鼓を打つ
+      const q = t * 7.4, l = Math.max(0, Math.sin(q)), r = Math.max(0, -Math.sin(q)); set(B.armL, -1.2 - l * 1.4, 0, 0.35); set(B.armR, -1.2 - r * 1.4, 0, -0.35); set(B.foreL, -0.6); set(B.foreR, -0.6); set(B.thighL, -0.45, 0, 0.42); set(B.thighR, -0.45, 0, -0.42); set(B.shinL, 0.75); set(B.shinR, 0.75); set(B.spine, 0.22); set(B.head, -0.2, 0, Math.sin(q) * 0.12); a[O] = -0.1 + Math.abs(Math.sin(q)) * 0.03;
+    } else if (v === 8) { // 空に一筆書き
+      const q = t * 3.1; set(B.armR, -2.1 + Math.sin(q) * 0.7, 0, -0.35 + Math.cos(q * 0.5) * 0.9); set(B.foreR, -0.15); set(B.armL, 0.15, 0, 0.62); set(B.foreL, -0.4, 0, -1.55); set(B.head, -0.35 + Math.sin(q) * 0.12, Math.cos(q * 0.5) * -0.4); set(B.thighL, 0, 0, 0.16); set(B.thighR, 0, 0, -0.16); a[O + 3] = Math.cos(q * 0.5) * -0.25;
     } else { // 仁王立ちで腕組み
       set(B.armL, -0.75, 0.2, -0.35); set(B.armR, -0.75, -0.2, 0.35); set(B.foreL, -1.7, 0, -0.4); set(B.foreR, -1.7, 0, 0.4); set(B.thighL, 0, 0, 0.24); set(B.thighR, 0, 0, -0.24); set(B.shinL, 0); set(B.shinR, 0); set(B.head, -0.18, Math.sin(T * 1.3) * 0.3); a[O] = -0.02;
     }

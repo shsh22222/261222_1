@@ -91,7 +91,9 @@ export class MatchView {
     const b = this.b, rig = this.rig, green = VENUES[this.o.venue]?.weather === 'snow' ? '#f4f8fa' : VENUES[this.o.venue || 'day'].g1;
     switch (e.type) {
       case 'kick': this.p.grass(b.x, b.z, 3, green); break;
-      case 'shot': this.p.grass(b.x, b.z, 10, green); rig.kick(0.25 + e.power * 0.35); break;
+      case 'shot': this.p.grass(b.x, b.z, 10, green); rig.kick(0.25 + e.power * 0.35 + (e.sweet ? 0.35 : 0)); if (e.sweet) this.p.burst(b.x, b.y + 0.2, b.z, ['#ffffff', ...this.trailDef.c], 22, 7); break;
+      case 'just': this.p.burst(b.x, b.y + 0.2, b.z, ['#ffffff', '#ffe95a'], 12 + Math.min(3, e.n) * 5, 5 + e.n); rig.kick(0.16); break;
+      case 'dodge': { const s = this.s[e.p.id]; this.p.grass(s.x, s.z, 14, green); this.p.burst(s.x, 1, s.z, ['#ffffff', '#8fe3ff'], 16, 6); rig.kick(0.3); break; }
       case 'launch': this.p.burst(b.x, b.y, b.z, e.k === 'zone' ? this.trailDef.c : ['#ffffff'], e.k === 'zone' ? 34 : 10, 8); rig.kick(e.k === 'zone' ? 1.1 : 0.4); break;
       case 'slide': this.sl = { p: e.p, t: 0.45 }; break;
       case 'tackle': case 'steal': this.p.grass(b.x, b.z, 8, green); rig.kick(0.18); break;
@@ -111,7 +113,7 @@ export class MatchView {
 
   update(dt) {
     const m = this.m, rig = this.rig, k = this.k; this.time += dt;
-    const sdt = dt * m.ts;
+    const sdt = dt * m.pace;
     k.hideAll();
     if (this.mode === 'replay') return this.replay(dt);
     this.sample(m.prev, m.cur, clamp01(m.alpha ?? 1), sdt || dt, false);

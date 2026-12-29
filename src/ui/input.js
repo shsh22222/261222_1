@@ -17,14 +17,14 @@ export class Input {
     on(window, 'pointerdown', (e) => { this.at[e.pointerId] = [e.clientX, e.clientY]; }, true);
     on(L, 'pointerdown', (e) => this.down(e)); on(window, 'pointermove', (e) => this.move(e)); on(window, 'pointerup', (e) => this.up(e)); on(window, 'pointercancel', (e) => this.up(e));
     for (const e of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) on(L, e, (ev) => ev.cancelable && ev.preventDefault(), { passive: false });
-    for (const [k, el] of Object.entries(this.hud.btn)) { on(el, 'pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audio.unlock(); this.act[e.pointerId] = k; el.classList.add('hit'); this.press(k); }); }
+    for (const [k, el] of Object.entries(this.hud.btn)) { on(el, 'pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audio.unlock(); this.act[e.pointerId] = { k, x: e.clientX, y: e.clientY }; el.classList.add('hit'); this.press(k); }); }
     on(window, 'keydown', (e) => this.key(e, true)); on(window, 'keyup', (e) => this.key(e, false)); on(window, 'blur', () => this.releaseAll());
   }
   dispose() { for (const f of this.off) f(); }
   get m() { return this.p.m; }
   map(k) { return this.m.attacking || this.m.phase === 'set' ? k : DEF[k]; }
   press(k) { const a = this.map(k); this.held = this.held || {}; this.held[k] = a; if (this.p.paused || this.p.busy) return; this.m.press(a); buzz(a === 'zone' ? 40 : 8); }
-  release(k) { const a = this.held?.[k]; if (!a) return; delete this.held[k]; if (!this.p.paused && !this.p.busy) this.m.releaseBtn(a); else this.m.held[a] = 0; this.hud.btn[k]?.classList.remove('hit'); }
+  release(k, fl = null) { const a = this.held?.[k]; if (!a) return; delete this.held[k]; if (!this.p.paused && !this.p.busy) this.m.releaseBtn(a, fl); else this.m.held[a] = 0; this.hud.btn[k]?.classList.remove('hit'); }
   releaseAll() { for (const k of Object.keys(this.held || {})) this.release(k); this.keys.clear(); this.stickId = null; this.sx = this.sy = 0; this.hud.stick(null); }
 
   down(e) {
@@ -47,7 +47,7 @@ export class Input {
   }
   up(e) {
     delete this.at[e.pointerId];
-    if (this.act[e.pointerId]) { const k = this.act[e.pointerId]; delete this.act[e.pointerId]; this.release(k); return; }
+    if (this.act[e.pointerId]) { const { k, x, y } = this.act[e.pointerId], dx = e.clientX - x, dy = e.clientY - y, d = hyp(dx, dy); delete this.act[e.pointerId]; this.release(k, d > 30 && e.type === 'pointerup' ? { x: dx / d, y: dy / d } : null); return; } // ボタンの上で指をはじくと、蹴り方が変わる
     if (this.stroke && e.pointerId === this.stroke.id) { this.shootStroke(); return; }
     delete this.gp[e.pointerId];
     if (e.pointerId === this.stickId) { this.stickId = null; this.sx = this.sy = 0; this.hud.stick(null); }
@@ -57,12 +57,12 @@ export class Input {
     const c = e.code; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(c)) e.preventDefault();
     if (d && !e.repeat) { if (c === 'Escape' || c === 'KeyP') { this.p.pause(); return; } if ((c === 'Enter' || c === 'Space' || c === 'KeyK') && this.p.tap()) return; }
     if (d) this.keys.add(c); else this.keys.delete(c);
-    const k = KEYS[c]; if (!k || e.repeat) return; if (d) { this.press(k); this.hud.btn[k].classList.add('hit'); } else this.release(k);
+    const k = KEYS[c]; if (!k || e.repeat) return; if (d) { this.press(k); this.hud.btn[k].classList.add('hit'); } else this.release(k, e.shiftKey ? { x: 0, y: -1 } : null); // Shiftを押しながら離すと、上へはじいたのと同じ
   }
   gamepad() {
     const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return null;
     const b = { 0: 'pass', 1: 'shoot', 2: 'feint', 3: 'through', 5: 'zone', 7: 'zone' };
-    for (const i in b) { const on = g.buttons[i]?.pressed; if (on && !this.pad[i]) { if (!this.p.tap()) this.press(b[i]); } else if (!on && this.pad[i]) this.release(b[i]); this.pad[i] = on; }
+    for (const i in b) { const on = g.buttons[i]?.pressed; if (on && !this.pad[i]) { if (!this.p.tap()) this.press(b[i]); } else if (!on && this.pad[i]) this.release(b[i], g.buttons[4]?.pressed ? { x: 0, y: -1 } : null); this.pad[i] = on; }
     if (g.buttons[9]?.pressed && !this.pad.st) this.p.pause(); this.pad.st = g.buttons[9]?.pressed;
     const x = g.axes[0] || 0, y = g.axes[1] || 0; return hyp(x, y) > 0.18 ? [x, y] : null;
   }

@@ -16,7 +16,7 @@ const ok = (c) => {
   for (const p of c.squad) assert.ok(p.gt && p.tr && p.cond >= -1 && p.cond <= 2, `${p.name}の特技・成長・調子`);
   assert.equal(new Set(c.order).size, 7); assert.ok(c.squad.length <= C.SQUAD_MAX && c.squad.length >= 8, '人数 ' + c.squad.length); assert.ok(c.order.every((id) => c.squad.some((p) => p.id === id)), '先発が登録にいる');
   assert.equal(new Set(c.squad.map((p) => p.num)).size, c.squad.length, '背番号が重ならない'); assert.ok(c.squad.some((p) => p.pos === 'GK')); assert.ok(Number.isFinite(c.money));
-  for (const d of [1, 2, 3, 4]) assert.equal(Object.values(c.w.div).filter((x) => x === d).length + (c.div === d ? 1 : 0), 8, d + '部は8クラブ');
+  for (const d of [1, 2, 3, 4, 5]) assert.equal(Object.values(c.w.div).filter((x) => x === d).length + (c.div === d ? 1 : 0), 8, d + '部は8クラブ');
   for (const id in c.w.sq) assert.equal(c.w.sq[id].length, 7);
 };
 test('クラブ経営: 24年続けても壊れず、昇格でき、世界の強さも崩れない', () => {
@@ -25,7 +25,7 @@ test('クラブ経営: 24年続けても壊れず、昇格でき、世界の強�
     let games = 0, cups = 0;
     for (let f; (f = C.nextFixture(c)); ) {
       C.autoPick(c); ok(c);
-      if (C.windowOpen(c)) for (const { p, club } of C.market(c).filter((x) => C.willing(c, x.p, x.club)).slice(0, 25)) { const w = c.order.map((id) => c.squad.find((q) => q.id === id)).filter((q) => q.pos === p.pos).sort((a, b) => overall(a) - overall(b))[0], v = C.askFor(c, p, club); if (w && overall(p) > overall(w) + 2 && v < c.money - 100 && c.squad.length < 17) { const m = c.money; assert.equal(C.offer(c, p.id, v).k, 'ok'); assert.equal(c.money, m - v); C.autoPick(c); } }
+      if (C.windowOpen(c)) for (const { p, club } of C.market(c).filter((x) => C.willing(c, x.p, x.club)).slice(0, 25)) { const w = c.order.map((id) => c.squad.find((q) => q.id === id)).filter((q) => q.pos === p.pos).sort((a, b) => overall(a) - overall(b))[0], v = C.askFor(c, p, club); if (w && overall(p) > overall(w) + 2 && v < c.money - 100 && c.squad.length < 19) { const m = c.money; assert.equal(C.offer(c, p.id, v).k, 'ok'); assert.equal(c.money, m - v); C.autoPick(c); } }
       if (c.bid) C.answerBid(c, c.squad.length > 13); ok(c);
       while (c.squad.length > 15) { const o = c.squad.filter((p) => C.canRelease(c, p)).sort((a, b) => overall(a) - overall(b))[0]; if (!o) break; assert.ok(C.release(c, o.id)); }
       for (const k in C.FAC) if (c.money > (C.FAC[k].cost[c.fac[k]] || 1e9) * 2) assert.ok(C.build(c, k));
@@ -38,19 +38,19 @@ test('クラブ経営: 24年続けても壊れず、昇格でき、世界の強�
   }
   console.log('経過', log.join(' '), '強さ', C.strength(c), '資金', c.money);
   assert.ok(c.peak <= 2, '昇格できる'); const av = (d) => { const l = C.market(c, { div: d }); return l.reduce((a, x) => a + overall(x.p), 0) / l.length; };
-  assert.ok(av(1) > av(2) + 6 && av(2) > av(3) + 5 && av(3) > av(4) + 5, '部ごとの強さの差が残る'); assert.ok(JSON.stringify(c).length < 90000, '保存が大きくなりすぎない');
+  assert.ok(av(1) > av(2) + 6 && av(2) > av(3) + 5 && av(3) > av(4) + 5 && av(4) > av(5) + 4, '部ごとの強さの差が残る'); assert.ok(JSON.stringify(c).length < 115000, '保存が大きくなりすぎない');
 });
-test('クラブ経営: 何もせず負け続けても、人数がそろい続ける', () => { const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 9 }); for (let s = 0; s < 25; s++) { while (C.nextFixture(c)) C.finishMatch(c, { my: 0, op: 3 }); C.endSeason(c); c.rv.keep = []; c.rv.join = []; stay(c); ok(c); } assert.equal(c.div, 4); });
+test('クラブ経営: 何もせず負け続けても、人数がそろい続ける', () => { const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 9 }); for (let s = 0; s < 25; s++) { while (C.nextFixture(c)) C.finishMatch(c, { my: 0, op: 3 }); C.endSeason(c); c.rv.keep = []; c.rv.join = []; stay(c); ok(c); } assert.equal(c.div, 5); });
 test('クラブ経営: 結果だけ見るでも1年が終わる', () => { const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 3 }); let n = 0; while (C.nextFixture(c)) { const o = C.simulate(c); assert.ok(o.score.every((x) => x >= 0)); assert.ok(++n <= 11); } assert.ok(n >= 8); });
 test('クラブ経営: 交渉は、相場より低いと決裂し、惜しい額なら条件が出る', () => {
-  const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 4 }); c.money = 99999; const L = C.market(c, { div: 4 }).filter((x) => C.willing(c, x.p, x.club)), [a, b] = L;
+  const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 4 }); c.money = 99999; const L = C.market(c, { div: 5 }).filter((x) => C.willing(c, x.p, x.club)), [a, b] = L;
   assert.equal(C.offer(c, a.p.id, 10).k, 'no'); assert.equal(C.offer(c, a.p.id, 90000).k, 'no', '決裂した節は話せない');
   const ask = C.askFor(c, b.p, b.club), o = C.offer(c, b.p.id, Math.ceil(ask * 0.85)); assert.equal(o.k, 'ask'); assert.equal(C.offer(c, b.p.id, o.ask).k, 'ok'); assert.ok(!C.market(c).some((x) => x.p.id === b.p.id)); ok(c);
-  const far = C.market(c, { div: 1 })[0]; assert.equal(C.offer(c, far.p.id, 90000).k, 'will', '4部に1部のスターは来ない');
+  const far = C.market(c, { div: 1 })[0]; assert.equal(C.offer(c, far.p.id, 90000).k, 'will', '5部に1部のスターは来ない');
   c.day = 2; assert.ok(!C.windowOpen(c)); assert.equal(C.offer(c, L[3].p.id, 90000).k, 'no', '期間外は移籍できない');
 });
 test('クラブ経営: 前の版のセーブを、途中からそのまま続けられる', () => {
-  for (const div of [4, 3, 1]) {
+  for (const div of [4, 3, 1]) { // 5部ができる前のセーブ
     const n = C.createClub({ name: '旧', short: '旧', kit, away, seed: 6 }), old = {}; for (const k of ['name', 'short', 'kit', 'away', 'form', 'season', 'seed', 'order', 'uid', 'history', 'peak', 'days', 'results']) old[k] = n[k];
     old.div = div; old.day = 0; old.squad = n.squad.map(({ id, name, num, pos, st, look, age }) => ({ id, name, num, pos, st, look, age, xp: 0 })); const ids = CLUBS.filter((t) => t.div === div).sort((a, b) => b.str - a.str).slice(0, 7).map((t) => t.id); old.teams = ['me', ...ids]; const map = Object.fromEntries(n.teams.map((t, i) => [t, old.teams[i]])); old.days = n.days.map((d) => d.map((g) => g.map((t) => map[t]))); old.table = Object.fromEntries(old.teams.map((t) => [t, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }])); old.scout = n.scout.map(({ name, num, pos, st, look, age }) => ({ name, num, pos, st, look, age, xp: 0 }));
     const c = C.upgrade(JSON.parse(JSON.stringify(old))); ok(c); assert.ok(old.teams.slice(1).every((t) => c.w.div[t] === div)); let k = 0; while (C.nextFixture(c)) { C.finishMatch(c, { my: 1, op: 0 }); k++; } assert.equal(k, 7); C.endSeason(c); stay(c); ok(c); assert.ok(c.nc, '次の年から全国杯がある');

@@ -4,16 +4,15 @@ import { STAT_KEYS, makePlayer, overall } from '../data/teams.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import { detail } from '../data/roles.js';
 import { TRAITS } from '../data/traits.js';
-import { DIV_NAME, FAC, GATE, SQUAD_MAX, join, price, say, strength } from './career.js';
+import { DIV_NAME, FAC, FAN, GATE, SQUAD_MAX, fanRank, join, price, say, strength } from './career.js';
 
 const r10 = (v) => Math.round(v / 10) * 10;
 // 名手がクラブに望むこと。かなえると早く心が動き、かなえるまでは8割で止まる
 const WISH = {
   div: { t: (n) => (n > 1 ? `${DIV_NAME[n]}以上のクラブで戦いたい` : '1部で戦いたい'), ok: (c, n) => c.div <= n },
   trust: { t: (n) => `フロントの信頼が${n}以上のクラブがいい`, ok: (c, n) => Math.round(c.trust) >= n },
-  st: { t: (n) => `${FAC.st.name}がレベル${n}以上のクラブがいい`, ok: (c, n) => c.fac.st >= n },
-  tr: { t: (n) => `${FAC.tr.name}がレベル${n}以上のクラブがいい`, ok: (c, n) => c.fac.tr >= n },
-  yt: { t: (n) => `${FAC.yt.name}がレベル${n}以上のクラブがいい`, ok: (c, n) => c.fac.yt >= n },
+  ...Object.fromEntries(['st', 'tr', 'yt', 'md', 'an', 'sc', 'sh'].map((k) => [k, { t: (n) => `${FAC[k].name}がレベル${n}以上のクラブがいい`, ok: (c, n) => c.fac[k] >= n }])),
+  fan: { t: (n) => `ファンが${FAN[n - 1][0].toLocaleString('ja-JP')}人以上のクラブがいい`, ok: (c, n) => fanRank(c) >= n },
   cup: { t: () => '全国杯を勝ち取ったクラブがいい', ok: (c) => c.honor.some((h) => h.t === '全国杯 優勝') },
 };
 export const wishText = (s) => WISH[s.wish[0]].t(s.wish[1]);
@@ -56,16 +55,16 @@ export function signStar(c) {
 }
 
 // ---- スカウトの派遣 ----
-export const TRIP = 2; // 帰ってくるまでの節
-export const tripCost = (c) => r10(GATE[c.div] * 0.45);
-export function sendTrip(c, g) { const v = tripCost(c); if (!AREAS[g] || c.wd.trip || c.money < v) return false; c.money -= v; c.wd.trip = { g, left: TRIP }; return true; }
+export const tripLen = (c) => (c.fac.sc >= 4 ? 1 : 2); // 帰ってくるまでの節
+export const tripCost = (c, g) => r10(GATE[c.div] * (g === 'jp' ? 0.3 : 0.45) * (1 - 0.08 * (c.fac.sc - 1))); // 国内なら安い
+export function sendTrip(c, g) { const v = tripCost(c, g); if (!AREAS[g] || c.wd.trip || c.money < v) return false; c.money -= v; c.wd.trip = { g, left: tripLen(c) }; return true; }
 function report(c, g) {
   const r = new RNG(hashStr(`trip${c.seed}-${c.season}-${c.day}-${g}`)), a = AREAS[g], s0 = strength(c), list = [];
   const un = STARS.filter((s) => s.g === g && !stateOf(c, s.id).f).map((s) => [s, Math.abs(s.ov - s0 - 7) + r.next() * 10]).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
   for (let i = 0; i < 3; i++) {
-    if (un.length && (i === 0 ? c.wd.n < 1 || r.chance(0.85) : i === 1 && r.chance(0.15))) { const s = un.shift(); st(c, s.id).f = 1; list.push({ star: s.id }); continue; }
-    const [region, country] = r.pick(a.r), pos = r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW', 'FW']), p = makePlayer(r, { pos, str: clamp(s0 + 1 + r.gauss() * 4, 42, 84), region, num: r.int(12, 40) });
-    p.age = r.int(16, 21); p.pot = Math.min(95, overall(p) + r.int(10, 24)); p.c = country; p.gt = r.pick(['std', 'std', 'std', 'early', 'late', 'gen']);
+    if (un.length && (i === 0 ? c.wd.n < 1 || r.chance(0.85) : i === 1 && r.chance(0.15 + 0.07 * (c.fac.sc - 1)))) { const s = un.shift(); st(c, s.id).f = 1; list.push({ star: s.id }); continue; }
+    const [region, country] = r.pick(a.r), pos = r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW', 'FW']), p = makePlayer(r, { pos, str: clamp(s0 + c.fac.sc + r.gauss() * 4, 38, 86), region, num: r.int(12, 40) });
+    p.age = r.int(16, 21); p.pot = Math.min(95, overall(p) + r.int(10, 24) + (c.fac.sc > 5 ? 4 : 0)); p.c = country; p.gt = r.pick(['std', 'std', 'std', 'early', 'late', 'gen']);
     const can = a.tr.filter((t) => TRAITS[t].pos.includes(pos)), t = can.length ? r.pick(can) : 'hand'; p.tr = [t]; list.push({ p: detail(p) });
   }
   c.wd.n++; c.wd.rep = { g, open: 0, list: r.shuffle(list) }; say(c, `${a.name}からスカウトが帰ってきた`, 1);
@@ -79,10 +78,11 @@ export function tickWorld(c, { win, draw, cup }) {
   if (!cup && c.wd.trip && --c.wd.trip.left <= 0) { const g = c.wd.trip.g; c.wd.trip = null; report(c, g); o.rep = g; }
   return o;
 }
-// 最初から、手の届きそうな名手のうわさを3人ぶん知っている
+// 最初から、手の届きそうな名手のうわさを3人ぶん知っている。1人は、いますぐ来てくれそうな人にする
 export function newWorld(c) {
-  c.wd = { trip: null, rep: null, st: {}, aim: null, dined: 0, n: 0 }; const s0 = strength(c), used = new Set();
-  for (const s of STARS.slice().sort((a, b) => Math.abs(a.ov - s0 - 11) - Math.abs(b.ov - s0 - 11))) if (used.size < 3 && !used.has(s.g)) { used.add(s.g); Object.assign(st(c, s.id), { f: 1, h: 45 }); }
+  c.wd = { trip: null, rep: null, st: {}, aim: null, dined: 0, n: 0 }; const s0 = strength(c), r = new RNG(hashStr(`wd${c.seed}`)), used = new Set(), know = (s) => { if (!s) return; used.add(s.g); Object.assign(st(c, s.id), { f: 1, h: 45 }); };
+  know(r.pick(STARS.filter((s) => s.ov >= s0 && s.ov <= s0 + 13 && wishOk(c, s)).slice(0, 4)));
+  for (const [s] of STARS.map((s) => [s, Math.abs(s.ov - s0 - 11) + r.next() * 5]).sort((a, b) => a[1] - b[1])) if (used.size < 3 && !used.has(s.g)) know(s);
 }
 // 開幕前、1部のクラブが海外から名手を連れてくることがある。3年で海外へ戻る
 export function rivalStar(c, r) {

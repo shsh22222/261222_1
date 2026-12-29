@@ -11,7 +11,7 @@ const far = (m) => (m.time - m.shotAt < 2.5 ? clamp01(((m.shotD || 0) - 15.5) / 
 // 難易度を含めた、このキーパーの腕前 0..1
 const skill = (m, g) => clamp01((g.st.gk + lerp(g.team === m.user ? m.mine : m.lv(g.team).keeper, Math.max(6, m.lv(g.team).keeper), far(m)) + m.fx[g.team].gk + g.k.gk) / 100);
 // 自分のチームは、決定力の高い選手のシュートほど、相手キーパーに読まれにくい（決定力72を基準にする）
-const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.sht - 72) * 0.008, -0.05, 0.16) + m.shotBy.k.edge : 0);
+const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.sht - 72) * 0.008, -0.05, 0.16) + m.shotBy.k.edge + (m.shotTrick || 0) : 0) - (g.k.rush && m.time - m.shotAt < 1 && (m.shotD || 99) < 10 ? 0.1 : 0);
 // 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）
 export function keeperReact(m, g) {
   const gs = clamp01(skill(m, g) - edge(m, g)), see = lerp(0.3, 0.17, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);
@@ -204,6 +204,7 @@ function save(m, g, caught, s, dx, sp) {
   b.path = null; b.curl = 0; b.fire = false;
   const from = m.last;
   if (shot) { g.s.sv++; m.stats[g.team].save++; if (!S || S.kind !== 'so') m.addGauge(g.team, 0.06); }
+  if (!caught && shot) (m.parryAt ||= [-9, -9])[1 - g.team] = m.time;
   if (caught) {
     b.vx = b.vy = b.vz = 0; take(m, g); m.setLast(g); m.passTo = null; m.passFrom = null; m.prevPass = null;
     if (m.isUser(g) && !S) m.setCtrl(g);

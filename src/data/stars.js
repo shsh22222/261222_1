@@ -1,6 +1,6 @@
-// 世界の名手40人。名前も経歴もすべて架空で、実在の選手とは関係ない
-// 見た目 [肌, 髪型, 髪色, まゆ, 口, 身長, ひげ, 体の幅, くつ]
-const S = (g, id, name, nick, c, pos, age, ov, pot, gt, tr, wish, look, t) => ({ g, id, name, nick, c, pos, age, ov, pot, gt, tr: tr.split(' '), wish: wish.split(':').map((v, i) => (i ? +v : v)), look: { skin: look[0], hair: look[1], hc: look[2], brow: look[3], mouth: look[4], h: look[5], beard: look[6], b: look[7], boot: look[8] }, t });
+// 世界の名手80人。名前も経歴もすべて架空で、実在の選手とは関係ない
+// 見た目 [肌, 髪型, 髪色, まゆ, 口, 身長, ひげ, 体の幅, くつ, 小物, 小物の色]
+const S = (g, id, name, nick, c, pos, age, ov, pot, gt, tr, wish, look, t) => ({ g, id, name, nick, c, pos, age, ov, pot, gt, tr: tr.split(' '), wish: wish.split(':').map((v, i) => (i ? +v : v)), look: { skin: look[0], hair: look[1], hc: look[2], brow: look[3], mouth: look[4], h: look[5], beard: look[6], b: look[7], boot: look[8], ...(look[9] ? { ac: look[9], acc: look[10] || 0 } : {}) }, t });
 export const STARS = [
   // 南米
   S('sa', 'ven', 'ジョアン・ヴェンダヴァル', '嵐を呼ぶ男', 'ブラジル', 'FW', 26, 92, 95, 'std', 'gun clutch', 'div:1', [4, 6, 4, 3, 2, 1.02, 0, 1.05, '#ffd23e'], '大事な試合の日は、なぜかいつも荒れ模様になる'),
@@ -46,14 +46,57 @@ export const STARS = [
   S('ap', 'brd', 'タイラー・ブリッジウェル', '湖の番人', 'カナダ', 'GK', 20, 60, 87, 'std', 'hand pk', 'yt:2', [0, 1, 4, 0, 0, 1.06, 0, 1.03, '#c8303c'], '凍った湖でパックを止めていた。ボールは大きくて楽だそうだ'),
   S('ap', 'rat', 'ソムチャイ・ラッタナクーン', '宙を舞うかかと', 'タイ', 'FW', 23, 64, 82, 'std', 'head trick', 'trust:55', [2, 6, 5, 0, 2, 0.96, 0, 0.97, '#5b2a8c'], '頭より高い球を、足で打つ。頭より高い球を、頭でも打つ'),
   S('ap', 'wol', 'ベン・ウォラウォンガ', '南十字星', 'オーストラリア', 'DF', 31, 68, 72, 'late', 'cap head', 'trust:55', [4, 7, 2, 1, 0, 1.04, 1, 1.07, '#d9a321'], '道に迷った若手を、星の話をしながら連れて帰ってくる'),
+  // ここから下は、あとから加わった40人（並びの順番が、海外での在籍先を決める）
+  S('sa', 'gal', 'ヴィニ・ガランチーノ', '四つ葉のドリブラー', 'ブラジル', 'FW', 21, 84, 94, 'std', 'trick turn', 'fan:5', [4, 13, 0, 1, 2, 0.97, 0, 0.95, '#3f9b6a', 1, 5], '試合の朝に四つ葉を見つけた日は、必ず3人抜く'),
+  S('sa', 'ara', 'ホアキン・アラウカーノ', '最後の一秒', 'チリ', 'MF', 31, 85, 85, 'late', 'clutch fk', 'trust:70', [2, 16, 6, 2, 1, 1.0, 2, 1.01, '#17181c'], '時計を見ない。笛が鳴るまで終わらないと、だれより信じている'),
+  S('sa', 'dor', 'サムエル・ドラドーラ', '黄金の額', 'コロンビア', 'DF', 25, 77, 86, 'std', 'head acro', 'md:2', [5, 0, 4, 3, 2, 1.06, 0, 1.08, '#f3c62f'], 'おでこで決めた数なら、どのフォワードにも負けない'),
+  S('sa', 'yac', 'イヴァン・ヤクマーラ', '密林の抜け道', 'パラグアイ', 'MF', 20, 63, 88, 'std', 'drib snap', 'sc:2', [3, 14, 0, 0, 0, 0.95, 0, 0.93, '#0f7a4d', 3, 2], '道のない所に道を見つける。迷ったことは一度もない'),
+  S('sa', 'pet', 'カルリーニョス・ペトロリオ', '港の用心棒', 'ブラジル', 'DF', 34, 81, 81, 'late', 'cap hunt', 'st:3', [4, 10, 0, 3, 1, 1.03, 1, 1.12, '#7a2740'], '若いころは荷物を担いでいた。いまは守備を担いでいる'),
+  S('sa', 'est', 'エステバン・ルミナール', '星をかぞえる守護神', 'アルゼンチン', 'GK', 24, 74, 90, 'std', 'rush hand', 'sc:3', [1, 9, 1, 0, 0, 1.04, 0, 1.0, '#8f97e0'], '止めた数を星座の名前で覚えている。もうすぐ空が足りない'),
+  S('sa', 'zic', 'ニーニョ・ジカレーロ', '坂道の弾丸', 'ペルー', 'FW', 17, 50, 89, 'early', 'first dash', 'yt:2', [3, 7, 0, 0, 2, 0.92, 0, 0.93, '#ef4123', 6, 2], '家が坂の上にある。帰り道が、毎日いちばんの練習だった'),
+  S('eu', 'orl', 'ガエル・オルロージュ', '遅れてくる男', 'ベルギー', 'FW', 26, 85, 91, 'std', 'slow curl', 'div:1', [4, 12, 0, 2, 0, 1.02, 0, 0.99, '#f3c62f'], '前半は散歩、後半は嵐。監督はもう何も言わない'),
+  S('eu', 'bje', 'スヴェン・ビエルンソン', '雪かきの名人', 'デンマーク', 'DF', 29, 82, 84, 'std', 'iron wall', 'tr:4', [0, 9, 4, 3, 1, 1.06, 1, 1.1, '#c31f33', 1, 0], '敵を片づける手つきが、雪かきとまったく同じだと言われる'),
+  S('eu', 'tur', 'カーン・ボズデミル', '市場の鑑定士', 'トルコ', 'MF', 28, 83, 86, 'std', 'eye fk', 'sh:3', [1, 2, 0, 3, 0, 0.99, 1, 1.0, '#0f6f78'], 'パスの前に一瞬だけ値踏みをする。安い球は決して出さない'),
+  S('eu', 'pol', 'ヤン・グロムスキ', '炭坑の灯り', 'ポーランド', 'FW', 22, 72, 89, 'std', 'gun acro', 'tr:3', [0, 7, 3, 2, 0, 1.03, 0, 1.04, '#c4203c', 1, 2], '暗い道を照らすようなシュートを打つ。祖父の口ぐせだった'),
+  S('eu', 'por', 'ドゥアルテ・マレモート', '海鳴り', 'ポルトガル', 'FW', 29, 91, 92, 'std', 'gun acro', 'fan:7', [2, 14, 0, 3, 1, 1.03, 0, 1.06, '#17724a'], '跳び上がった瞬間、スタンドに波の音がするという'),
+  S('eu', 'aus', 'フェリクス・ホーエンタール', '山小屋の計算機', 'オーストリア', 'MF', 19, 61, 90, 'gen', 'eye just', 'an:2', [0, 0, 3, 0, 1, 0.98, 0, 0.94, '#d6312b', 2, 1], '眼鏡を外すと何も見えない。でも、パスコースだけは見える'),
+  S('eu', 'gre', 'アレクシス・マヴロガトス', '黒猫', 'ギリシャ', 'GK', 32, 86, 86, 'late', 'rush pk', 'trust:70', [1, 1, 0, 2, 1, 1.03, 2, 1.0, '#2f6fd0'], '着地の音がしない。気づくと、ボールはもう手の中にある'),
+  S('eu', 'sco', 'アラステア・グレンモア', '霧笛', 'スコットランド', 'MF', 27, 73, 79, 'std', 'hunt mood', 'st:2', [0, 13, 5, 3, 2, 1.0, 1, 1.05, '#1c2a5e', 3, 0], '声が大きい。隣の町のスタジアムにも指示が届いた'),
+  S('eu', 'irl', 'フィン・オマリオン', '幸運の靴ひも', 'アイルランド', 'FW', 18, 53, 87, 'std', 'snap turn', 'trust:50', [0, 6, 5, 1, 2, 0.97, 0, 0.96, '#3f9b6a'], '靴ひもは左から結ぶ。右から結んだ日は、2回転んだ'),
+  S('eu', 'ukr', 'ボグダン・ソニャシュク', 'ひまわり畑の大砲', 'ウクライナ', 'DF', 23, 70, 85, 'std', 'long fk', 'st:2', [0, 8, 4, 1, 0, 1.05, 0, 1.07, '#f3c62f'], '畑のはしからはしまで蹴って遊んだ。40mは近い方だ'),
+  S('eu', 'ser', 'ミラン・ドラゴヴァツ', '鉄橋の番人', 'セルビア', 'DF', 30, 90, 90, 'std', 'wall turn', 'an:4', [1, 3, 0, 3, 1, 1.06, 1, 1.1, '#17181c', 5, 0], '鼻を2回折っても、次の日には練習場にいた'),
+  S('af', 'sah', 'イドリス・サヘリアーノ', '蜃気楼', 'マリ', 'MF', 25, 87, 92, 'std', 'trick just', 'fan:6', [5, 11, 0, 0, 0, 1.02, 0, 0.94, '#f7f7f4', 4, 0], '近づいたと思ったら、もうそこにいない。本人は歩いているつもり'),
+  S('af', 'cap', 'ネルソン・ケープルード', '嵐の岬', '南アフリカ', 'DF', 28, 80, 82, 'std', 'hunt feed', 'st:3', [4, 10, 0, 2, 1, 1.04, 1, 1.12, '#1f5fa8'], '風が強い日ほど調子がいい。向かい風なら、なおいい'),
+  S('af', 'zan', 'ジュマ・カリブーニ', '香辛料の少年', 'タンザニア', 'FW', 16, 48, 92, 'gen', 'first trick', 'yt:3', [4, 4, 0, 0, 2, 0.92, 0, 0.91, '#e8791f', 3, 4], '通ったあとに、いい匂いが残る。追いかける相手はくしゃみをする'),
+  S('af', 'alg', 'リヤド・ベルカディール', '横笛の左', 'アルジェリア', 'FW', 27, 83, 87, 'std', 'curl cross', 'cup:1', [2, 0, 0, 1, 0, 0.98, 1, 0.97, '#0f7a4d'], '左足で笛を吹くように蹴る。ボールは音のとおりに曲がる'),
+  S('af', 'cmr', 'サミュエル・ンドンガラ', '笑い声の守護神', 'カメルーン', 'GK', 33, 82, 82, 'late', 'mood hand', 'fan:4', [5, 12, 0, 3, 2, 1.05, 1, 1.09, '#f3cc27'], '止めたあとに必ず笑う。打った相手まで、つられて笑ってしまう'),
+  S('af', 'bot', 'ケフィルウェ・モラパーネ', '水場の見張り', 'ボツワナ', 'MF', 21, 59, 82, 'std', 'hunt iron', 'md:2', [5, 3, 0, 1, 1, 1.0, 0, 0.98, '#5d9fc9'], 'じっと待つのが得意。獲物が水を飲みに来るまで動かない'),
+  S('ap', 'gan', 'バータル・ガンゾリグ', '草原の荷馬車', 'モンゴル', 'DF', 24, 65, 80, 'std', 'head iron', 'tr:2', [1, 9, 0, 3, 1, 1.05, 0, 1.14, '#b3202c', 1, 2], '馬より先に着いたことがある。馬は荷物を積んでいたが'),
+  S('ap', 'vie', 'グエン・タイン・フォン', '水田のつばめ', 'ベトナム', 'FW', 20, 60, 86, 'std', 'dash acro', 'sc:2', [1, 0, 0, 0, 2, 0.94, 0, 0.92, '#2f9fa8'], '水の上を走るように走る。くつが汚れているのを見た人はいない'),
+  S('ap', 'nzl', 'テーン・マナワトゥ', '長い白い雲', 'ニュージーランド', 'GK', 29, 78, 80, 'std', 'feed cap', 'sc:3', [3, 13, 0, 2, 0, 1.06, 1, 1.1, '#17191c'], '投げたボールが、しばらく帰ってこないことがある'),
+  S('ap', 'ind', 'アルジュン・ラージプターナ', '孔雀', 'インド', 'MF', 26, 76, 83, 'std', 'idol curl', 'fan:4', [3, 2, 0, 1, 2, 1.0, 1, 0.98, '#e8791f', 4, 4], 'ゴールのあとの踊りが長い。審判も最後まで見てから笛を吹く'),
+  // 日本
+  S('jp', 'aka', '暁 隼人', '夜明けの隼', '日本', 'FW', 22, 81, 93, 'std', 'dash turn', 'div:1', [1, 1, 0, 3, 1, 0.99, 0, 0.98, '#ef4123'], '始発電車を追いこして練習に来る。運転士とは顔なじみ'),
+  S('jp', 'kos', '虎杖 玄十郎', '不動の山門', '日本', 'DF', 33, 84, 84, 'late', 'wall cap', 'trust:70', [1, 10, 0, 3, 1, 1.02, 2, 1.1, '#17181c'], '試合前に山門を掃く。掃き残しがあると、その日は点を取られる'),
+  S('jp', 'min', '水無瀬 透', '水鏡', '日本', 'MF', 27, 86, 90, 'std', 'eye just', 'an:3', [0, 7, 1, 2, 1, 1.0, 0, 0.95, '#2f6fd0'], '相手の考えが、水に映るように見えるという'),
+  S('jp', 'kum', '熊倉 大五郎', '雪国の大砲', '日本', 'FW', 28, 68, 74, 'std', 'gun head', 'st:2', [1, 3, 0, 3, 2, 1.05, 1, 1.14, '#7a4a2a', 1, 0], '丸太を蹴って鍛えた。丸太は、もう村に残っていない'),
+  S('jp', 'tsk', '月岡 蓮', '三日月の軌道', '日本', 'MF', 19, 57, 91, 'gen', 'curl fk', 'yt:2', [0, 2, 2, 0, 0, 0.98, 0, 0.93, '#8f83c4'], '夜の校庭で、月に向かって曲げる練習をしていた'),
+  S('jp', 'iwa', '岩城 鉄平', '石垣', '日本', 'GK', 30, 71, 76, 'late', 'hand feed', 'md:2', [1, 0, 0, 3, 1, 1.05, 0, 1.08, '#8b98a5'], '石垣の町の生まれ。すきまなく積むのが、守備のこつだと言う'),
+  S('jp', 'haj', '一 颯太', '一番のり', '日本', 'FW', 17, 47, 86, 'early', 'first snap', 'trust:50', [1, 14, 0, 0, 2, 0.95, 0, 0.94, '#f3c62f', 6, 0], '名字は「はじめ」と読む。何でも一番でないと気がすまない'),
+  S('jp', 'uta', '歌川 弦', '祭り太鼓', '日本', 'MF', 26, 62, 72, 'std', 'mood iron', 'fan:2', [2, 16, 0, 3, 2, 0.99, 0, 1.04, '#c8202f', 1, 2], '走るリズムが太鼓のようで、スタンドの手拍子が自然にそろう'),
+  S('jp', 'sab', '鯖江 理人', '眼鏡の司令官', '日本', 'MF', 23, 55, 80, 'late', 'eye cross', 'an:2', [0, 0, 0, 1, 1, 0.98, 0, 0.94, '#37a6d8', 2, 1], '眼鏡は12本持っている。雨の日用、雪の日用、勝ちたい日用'),
+  S('jp', 'oni', '鬼怒川 猛', '急流', '日本', 'DF', 21, 52, 83, 'std', 'hunt turn', 'tr:2', [2, 6, 5, 3, 1, 1.01, 0, 1.05, '#1f8a84'], '止めようとすると流される。味方もときどき流される'),
+  S('jp', 'hok', '北斗 七星', '道しるべ', '日本', 'DF', 24, 75, 88, 'std', 'eye wall', 'cup:1', [0, 9, 6, 1, 0, 1.03, 0, 1.0, '#272d63'], '迷った味方は、まず彼を見る。いつも同じ場所に立っている'),
+  S('jp', 'tan', '丹波 小鉄', '豆狸', '日本', 'FW', 25, 45, 66, 'std', 'trick clutch', 'trust:45', [1, 4, 2, 0, 2, 0.93, 0, 1.03, '#9a5a22'], '化かすのがうまい。食事の代金を払ったかどうかも、よく分からない'),
 ];
 // 細かいポジション、ほかにこなせる位置、利き足、逆足の精度、プレースタイル
-for (const l of 'ven CF AT R 3 poach|ped WG OM R 4 cut|cam OM DM L 3 maker|tal CB DM R 1 hunter|qui GK - R 2 guard|sol AT WG L 1 cut|inc WG OM R 2 box2|tro SB CB R 1 lap|mir AT CF R 3 poach|bri WG AT L 2 wide|nor GK - R 1 guard|vin DM WG R 3 box2|cas DM OM R 3 regista|mar CF AT R 2 fin|eis CB - R 3 regista|kas CB SB R 2 stay|san CF - R 2 fin|val OM AT L 3 maker|mon GK - L 3 sweep|tho CF WG R 2 poach|haz SB DM R 3 lap|fli CB - L 2 step|vra DM CB R 2 hunter|hav OM - L 3 maker|zwi DM OM R 4 box2|adu WG CF R 3 cut|kan CB - R 1 stay|wah DM OM L 3 regista|oko WG CF R 1 wide|saf GK - R 3 sweep|kua CF - R 1 target|geb DM SB R 2 hunter|mah OM WG L 1 late|han SB CB R 2 step|sou DM OM R 2 box2|car CB - R 1 step|slv AT CF R 4 fin|brd GK - L 2 guard|rat CF AT L 3 fin|wol CB DM R 2 stay'.split('|')) { const [id, ro, r2, ft, wf, ps] = l.split(' '); Object.assign(STARS.find((s) => s.id === id), { ro, r2: r2 === '-' ? [] : [r2], ft, wf: +wf, ps }); }
+for (const l of 'ven CF AT R 3 poach|ped WG OM R 4 cut|cam OM DM L 3 maker|tal CB DM R 1 hunter|qui GK - R 2 guard|sol AT WG L 1 cut|inc WG OM R 2 box2|tro SB CB R 1 lap|mir AT CF R 3 poach|bri WG AT L 2 wide|nor GK - R 1 guard|vin DM WG R 3 box2|cas DM OM R 3 regista|mar CF AT R 2 fin|eis CB - R 3 regista|kas CB SB R 2 stay|san CF - R 2 fin|val OM AT L 3 maker|mon GK - L 3 sweep|tho CF WG R 2 poach|haz SB DM R 3 lap|fli CB - L 2 step|vra DM CB R 2 hunter|hav OM - L 3 maker|zwi DM OM R 4 box2|adu WG CF R 3 cut|kan CB - R 1 stay|wah DM OM L 3 regista|oko WG CF R 1 wide|saf GK - R 3 sweep|kua CF - R 1 target|geb DM SB R 2 hunter|mah OM WG L 1 late|han SB CB R 2 step|sou DM OM R 2 box2|car CB - R 1 step|slv AT CF R 4 fin|brd GK - L 2 guard|rat CF AT L 3 fin|wol CB DM R 2 stay|gal WG AT R 3 cut|ara OM DM L 3 late|dor CB - R 1 step|yac OM WG R 2 drop|pet CB DM R 2 stay|est GK - R 3 sweep|zic WG CF R 1 wide|orl AT CF R 3 decoy|bje CB SB R 1 stay|tur DM OM R 3 regista|pol CF AT R 2 dog|por CF WG R 4 fin|aus OM DM R 3 maker|gre GK - R 2 sweep|sco DM - R 1 hunter|irl CF AT L 2 poach|ukr SB CB R 1 inv|ser CB DM R 3 step|sah OM WG R 4 maker|cap CB SB R 2 hunter|zan WG AT L 2 cut|alg WG OM L 1 wide|cmr GK - R 1 guard|bot DM CB R 2 anchor|gan CB - R 1 stay|vie WG CF R 2 decoy|nzl GK - L 3 long|ind OM AT R 3 late|aka CF WG R 3 poach|kos CB - R 1 stay|min DM OM R 4 regista|kum CF - R 1 target|tsk OM - L 3 maker|iwa GK - R 1 long|haj AT CF R 2 dog|uta DM OM R 2 box2|sab DM OM R 3 maker|oni SB CB R 1 lap|hok CB DM L 3 regista|tan AT OM R 3 decoy'.split('|')) { const [id, ro, r2, ft, wf, ps] = l.split(' '); Object.assign(STARS.find((s) => s.id === id), { ro, r2: r2 === '-' ? [] : [r2], ft, wf: +wf, ps }); }
 export const starById = (id) => STARS.find((s) => s.id === id);
 // スカウトを送る地域。r: ふつうの選手の名前と国
 export const AREAS = {
-  sa: { name: '南米', note: '足わざと速さ', r: [['br', 'ブラジル'], ['es', 'アルゼンチン'], ['es', 'ウルグアイ'], ['es', 'コロンビア']], tr: ['trick', 'drib', 'gun', 'curl', 'dash'] },
-  eu: { name: '欧州', note: 'パスと守り', r: [['fr', 'フランス'], ['de', 'ドイツ'], ['it', 'イタリア'], ['es', 'スペイン'], ['en', 'イングランド'], ['nl', 'オランダ'], ['hr', 'クロアチア'], ['no', 'ノルウェー']], tr: ['eye', 'wall', 'curl', 'head', 'hunt'] },
-  af: { name: 'アフリカ・中東', note: '身体能力', r: [['af', 'ガーナ'], ['af', 'セネガル'], ['af', 'ナイジェリア'], ['ma', 'モロッコ'], ['ma', 'エジプト']], tr: ['dash', 'iron', 'head', 'hunt', 'gun'] },
-  ap: { name: 'アジア・北米', note: '粘りと運動量', r: [['kr', '韓国'], ['en', 'アメリカ'], ['es', 'メキシコ'], ['en', 'オーストラリア']], tr: ['iron', 'hunt', 'clutch', 'long', 'eye'] },
+  sa: { name: '南米', note: '足わざと速さ', r: [['br', 'ブラジル'], ['es', 'アルゼンチン'], ['es', 'ウルグアイ'], ['es', 'コロンビア']], tr: ['trick', 'drib', 'gun', 'curl', 'acro', 'fk'] },
+  eu: { name: '欧州', note: 'パスと守り', r: [['fr', 'フランス'], ['de', 'ドイツ'], ['it', 'イタリア'], ['es', 'スペイン'], ['en', 'イングランド'], ['nl', 'オランダ'], ['hr', 'クロアチア'], ['no', 'ノルウェー']], tr: ['eye', 'wall', 'curl', 'head', 'cross', 'just'] },
+  af: { name: 'アフリカ・中東', note: '身体能力', r: [['af', 'ガーナ'], ['af', 'セネガル'], ['af', 'ナイジェリア'], ['ma', 'モロッコ'], ['ma', 'エジプト']], tr: ['dash', 'iron', 'head', 'hunt', 'first', 'acro'] },
+  jp: { name: '日本', note: 'まじめさと伸びしろ', r: [['jp', '日本']], tr: ['iron', 'eye', 'just', 'turn', 'mood', 'snap'] },
+  ap: { name: 'アジア・北米', note: '粘りと運動量', r: [['kr', '韓国'], ['en', 'アメリカ'], ['es', 'メキシコ'], ['en', 'オーストラリア']], tr: ['iron', 'hunt', 'clutch', 'long', 'slow', 'turn'] },
 };
