@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { F } from '../src/sim/match.js';
 import { hyp } from '../src/core/math.js';
-import { leanOf, tell, wingStance } from '../src/sim/duel.js';
+import { SPOTS, leanOf, tell, wingStance } from '../src/sim/duel.js';
 import { newMatch } from './balance.mjs';
 const N = 60, clear = (m, ...k) => { for (const q of m.players) if (!q.gk && !k.includes(q)) { q.out = true; q.x = q.z = -99; } };
 const end = (m, max = 200) => { for (let k = 0; k < max; k++) { m.advance(1 / 60); for (const e of m.events.splice(0)) if (['goal', 'save', 'claim', 'miss', 'post', 'out'].includes(e.type)) return e.type; } return ''; };
@@ -36,4 +36,11 @@ test('折り返しを続けると、キーパーが中へ出てくるように�
 });
 test('こぼれ球: 打つと、近くの味方が詰めに走る。両チームとも', () => {
   for (const t of [0, 1]) { const m = newMatch({ level: 3, more: { autoSave: true } }), a = m.players[t * 7 + 5], b = m.players[t * 7 + 4]; put(m, a, 0, 14); b.x = 6; b.z = m.dir(t) * (F.HL - 14); b.role = 'MF'; m.shoot(a, 0.5, 0, 0, { x: 2.5 }); const d0 = F.HL - b.z * m.dir(t); for (let i = 0; i < 36; i++) m.advance(1 / 60); assert.ok(F.HL - b.z * m.dir(t) < d0 - 1.5, `team${t} ${d0} ${F.HL - b.z * m.dir(t)}`); }
+});
+test('コーナー: 手薄な所が見えていて、そこへ蹴るほど点になる。続けてねらうと、手薄でなくなる', () => {
+  const go = (z, free) => { let r = 0, n = 0; for (let i = 0; n < 70; i++) { const m = newMatch({ level: 3, seed: i + 1 }), s = -1, sx = i % 2 ? 1 : -1; for (let k = 0; k < 40; k++) m.advance(1 / 60); m.phase = 'play'; m.toOut('corner', 0, sx * 21.7, s * 33.7, 0.1); while (!(m.phase === 'set' && m.set?.ready)) m.advance(1 / 60); const G = m.set.gap; if ((G === z) !== free) continue; n++;
+    m.set.aim = { x: SPOTS[z][0] * sx, z: s * (F.HL - SPOTS[z][1]) }; m.setStick(0, 0); m.advance(0.05); assert.equal(m.set.free, free, `見た目 ${z} ${G}`); m.takeSet('lob'); m.events.length = 0;
+    for (let k = 0; k < 330; k++) { const p = m.ctrl; if (p && m.passTo === p && !m.queue && hyp(m.ball.x - p.x, m.ball.z - p.z) < 5) { m.setStick(-p.x / 9, s); m.press('shoot'); m.releaseBtn('shoot'); } m.advance(1 / 60); if (m.events.splice(0).some((e) => e.type === 'goal' && e.team === 0)) { r++; break; } } } return r / n; };
+  const v = [go(1, true), go(1, false), go(2, true), go(2, false)]; console.log('# ニア 手薄/ふつう', v[0].toFixed(2), v[1].toFixed(2), 'ファー', v[2].toFixed(2), v[3].toFixed(2)); assert.ok(v[0] + v[2] > v[1] + v[3] + 0.1);
+  const near = (n) => { let r = 0; for (let i = 0; i < 100; i++) { const m = newMatch({ level: 3, seed: i + 1 }); m.tell[0].spot[1] = n; m.phase = 'play'; m.toOut('corner', 0, 21.7, -33.7, 0.1); while (m.phase !== 'set') m.advance(1 / 60); if (m.set.gap === 1) r++; } return r; }; assert.ok(near(2) < near(0) - 10);
 });

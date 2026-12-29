@@ -12,7 +12,7 @@ import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 import { atkInfo, finishOf, freshAtk } from './finish.js';
 import { note } from './log.js';
-import { crash, freshTell } from './duel.js';
+import { SPOTS, cornerAimed, cornerGap, crash, freshTell } from './duel.js';
 
 export { F, BR };
 export const DT = 1 / 60;
@@ -508,7 +508,8 @@ export class Match {
 
   // 自分が線を描くシュートの間は、蹴る人と（飛んだあとの）キーパーのほかは動かない
   stillness() {
-    const S = this.special;
+    const S = this.special, C = this.phase === 'set' && this.set?.type === 'corner' ? this.set : null;
+    if (C) return (p) => p !== C.taker; // コーナーは、蹴るまで持ち場を動かない（どこが空いているかを見て選べる）
     if (!S || S.mode !== 'draw') return null;
     const g = S.stage === 'fly' || S.stage === 'done' ? this.gkOf(1 - S.team) : null;
     return (p) => p !== S.shooter && p !== g;
@@ -1033,10 +1034,10 @@ export class Match {
     const s = this.dir(team), sx = Math.sign(x), gz = s * F.HL;
     taker.x = x + sx * 0.5; taker.z = z + s * 0.4;
     const atk = this.players.filter((p) => p.team === team && !p.gk && !p.out && p !== taker).sort((a, b) => (b.st.sht + b.st.def * 0.3) - (a.st.sht + a.st.def * 0.3));
-    const spots = [[-sx * 1.5, 6.2], [sx * 2.8, 4.6], [-sx * 4.6, 8], [sx * 0.6, 13.5], [0, 30]];
+    const spots = [...SPOTS.map(([a, d]) => [a * sx, d]), [0, 30]], gap = (this.set.gap = cornerGap(this, team)), more = [3, 0, 3, 0][gap]; // gap: 手薄な所。そこの係は more の所へ寄っている
     atk.forEach((p, i) => { const q = spots[i] || [0, 24]; p.x = q[0] + this.rng.range(-0.6, 0.6); p.z = gz - s * q[1]; p.vx = p.vz = 0; });
     const def = this.players.filter((p) => p.team !== team && !p.gk && !p.out);
-    def.forEach((p, i) => { const a = atk[i]; if (a && i < 4) { p.x = a.x + this.rng.range(-0.8, 0.8); p.z = a.z + s * 0.95; } else { p.x = sx * 5; p.z = gz - s * (i === 4 ? 9 : 24); } p.vx = p.vz = 0; });
+    def.forEach((p, i) => { const a = atk[i]; if (a && i < 4) { const c = i === gap ? atk[more] || a : a; if (i === gap) this.set.off = p; p.x = i === gap ? lerp(a.x, c.x, 0.72) : a.x + this.rng.range(-0.5, 0.5); p.z = i === gap ? lerp(a.z, c.z, 0.72) + s * 0.6 : a.z + s * 0.85; } else { p.x = sx * (i > 4 ? 5 : gap === 1 ? 0.3 : 3.4); p.z = gz - s * (i > 4 ? 24 : gap === 1 ? 5.2 : 3); } p.vx = p.vz = 0; });
     const g = this.gkOf(1 - team); g.x = -sx * 0.5; g.z = gz - s * 0.8;
     const o = this.gkOf(team); o.x = 0; o.z = -gz + s * 4;
     this.cut(); this.set.ready = true;
@@ -1060,6 +1061,7 @@ export class Match {
     if (S.type === 'corner' && this.isUser(p)) {
       const s = this.dir(S.team);
       S.aim.x = clamp(S.aim.x + this.stick.x * dt * 9, -9, 9); S.aim.z = clamp(S.aim.z + this.stick.z * dt * 9, Math.min(s * F.HL - s * 2.5, s * F.HL - s * 15), Math.max(s * F.HL - s * 2.5, s * F.HL - s * 15));
+      const q = this.mates(p).filter((q) => !q.gk).sort((a, c) => hyp(a.x - S.aim.x, a.z - S.aim.z) - hyp(c.x - S.aim.x, c.z - S.aim.z))[0]; S.free = q && hyp(q.x - S.aim.x, q.z - S.aim.z) < 2.6 && this.nearestOpp(q.x, q.z, p.team, true).d > 1.7; // ねらった所の味方が空いているか（輪の色）
     }
     if (S.ready && S.t > S.wait) this.takeSet(this.isUser(p) ? 'lob' : 'auto');
   }
@@ -1092,14 +1094,15 @@ export class Match {
     }
     if (S.type === 'corner') {
       if (kind === 'ground') { this.pass(p, dx, dz || s, 'ground'); return; }
-      const aim = user ? S.aim : { x: this.rng.range(-3.5, 3.5), z: s * (F.HL - this.rng.range(4, 8)) };
+      const sx = Math.sign(S.x), g = SPOTS[S.gap ?? 0], see = !user && this.rng.chance(0.12 + p.st.pas / 450), aim = user ? S.aim : see ? { x: g[0] * sx, z: s * (F.HL - g[1]) } : { x: this.rng.range(-3.5, 3.5), z: s * (F.HL - this.rng.range(4, 8)) }; cornerAimed(this, p.team, aim.x, aim.z, sx);
       const b = this.ball, e = lerp(2.4, 0.6, p.st.pas / 100) * (user ? 0.7 : 1);
-      const tx = aim.x + this.rng.gauss() * e * 0.6, tz = aim.z + this.rng.gauss() * e * 0.5, d = hyp(tx - b.x, tz - b.z), T = 0.75 + d * 0.026;
-      const v = loftVel(tx - b.x, tz - b.z, b.y, 1.85, T);
+      const tx = aim.x + this.rng.gauss() * e * 0.6, tz = aim.z + this.rng.gauss() * e * 0.5, d = hyp(tx - b.x, tz - b.z), T = 0.66 + d * 0.0245;
+      const v = loftVel(tx - b.x, tz - b.z, b.y, F.HL - tz * s > 10 ? 0.5 : 1.85, T); // 外で待つ味方へは、足もとに落とす
       this.release(p, v.vx, v.vy, v.vz, Math.sign(b.x) * s * 1.2);
+      for (const q of this.players) if (q.team !== p.team && !q.gk && hyp(q.x - tx, q.z - tz) > 2.3) q.wall = this.time + T * (q === S.off ? 0.6 : 0.35); // 自分の相手に付いているので、離れた所へはすぐに出られない
       this.setState(p, 'kick', 0.4); p.cd = 1; p.foot = p.d.ft === 'L' ? -1 : 1;
       const atk = this.players.filter((q) => q.team === p.team && !q.gk && !q.out && q !== p).sort((a, c) => hyp(a.x - tx, a.z - tz) - hyp(c.x - tx, c.z - tz));
-      this.passTo = atk[0]; this.passFrom = p; this.passAt = this.time; this.passKind = 'cross'; this.passSure = 0;
+      this.passTo = atk[0]; this.passFrom = p; this.passAt = this.time; this.passKind = F.HL - tz * s > 10 ? 'lob' : 'cross'; this.passSure = 0;
       this.stats[p.team].pass++; p.s.pa++;
       if (user) this.setCtrl(atk[0]);
       this.ev('kick', { p, k: 'cross', v: 20 });

@@ -4,7 +4,7 @@ import { clamp, clamp01, hyp, lerp } from '../core/math.js';
 import { F } from './ball.js';
 
 // 攻める側がこの試合で見せた手。新しいものほど重い。L,R=打った側(x) chip=浮かせた cut=キーパーを切り返した wing=サイドの深い所から折り返した
-export const freshTell = () => ({ L: 0, R: 0, chip: 0, cut: 0, wing: 0 });
+export const freshTell = () => ({ L: 0, R: 0, chip: 0, cut: 0, wing: 0, spot: [0, 0, 0, 0] });
 export function tell(m, t, k) { const a = m.tell[t]; if (k === 'L' || k === 'R') { a.L *= 0.72; a.R *= 0.72; a.chip *= 0.8; a.cut *= 0.88; a.wing *= 0.85; } a[k] += 1; }
 // 同じ側へ続けて打たれると、そちらへ寄って構える。-1..1（寄りは目に見える。逆の隅が空く）
 export const leanOf = (m, g) => { const a = m.tell[1 - g.team]; return clamp((a.R - a.L) / (a.R + a.L + 0.8), -1, 1) * clamp01((a.R + a.L - 0.9) / 1.2); };
@@ -35,6 +35,10 @@ export function wingStance(m, g, own, gs) {
   if (g.wing1 !== own || m.time - (g.wingT ?? -9) > 0.8) { const a = m.tell[1 - g.team]; g.wing1 = own; g.plan = m.rng.chance(clamp(0.35 + (a.wing * 0.2 - (a.L + a.R) * 0.1) * lerp(0.6, 1, gs), 0.12, 0.85)) ? 'mid' : 'post'; }
   g.wingT = m.time; return g.plan === 'mid' ? [0.5, 4] : [2.55, 0.55];
 }
+// コーナーの入り場所。0正面 1ニア 2ファー 3外。守る側は人が足りず、必ず1か所が手薄になる。よく狙われた所ほど、手薄にはしない
+export const SPOTS = [[-1.5, 6.2], [2.8, 4.6], [-4.6, 7.6], [0.6, 12]];
+export function cornerGap(m, t) { const w = m.tell[t].spot.map((v, i) => [0.4, 1, 1, 0.7][i] / (1 + v * 2.2)); let u = m.rng.next() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < 4; i++) { u -= w[i]; if (u < 0) return i; } return 0; }
+export function cornerAimed(m, t, x, z, sx) { const s = m.dir(t), n = SPOTS.map(([a, d], i) => [hyp(x - a * sx, F.HL - z * s - d), i]).sort((a, b) => a[0] - b[0])[0][1], a = m.tell[t].spot; for (let i = 0; i < 4; i++) a[i] *= 0.7; a[n] += 1; }
 // 打った瞬間、近くの味方2人が、はじかれそうな所（打った側と正面）へ詰める
 export function crash(m, p, tx) {
   const s = m.dir(p.team), sd = Math.sign(tx) || 1, c = m.players.filter((q) => q.team === p.team && q !== p && !q.gk && !q.out && q.stun <= 0 && q.role !== 'DF' && q.en > 0.2 && F.HL - q.z * s < 20);
