@@ -212,6 +212,15 @@ export function thinkTeam(m, t, dt) {
     baseSpot(m, p, 1 - t, bx, bz, spot);
     p.bx = spot.x; p.bz = spot.z;
   }
+  // 1人が寄せたら、もう1人がその後ろの、空いた側を埋める。残りがゴールに近い相手から順につかまえる
+  let cover = null; const cv = m.tm[t].cv || (m.tm[t].cv = { x: 0, z: 0, p: null });
+  if (own && !own.gk && presser && live) {
+    const gx = -own.x, gz = goalZ - own.z, gd = hyp(gx, gz) || 1, back = Math.min(5, gd * 0.4), open = clamp((own.x - presser.x) * 0.6, -1.6, 1.6);
+    cv.x = own.x + (gx / gd) * back + open; cv.z = own.z + (gz / gd) * back; let bd = 11;
+    for (const p of field) { if (p === presser || (user && m.isCtrl(p))) continue; const d = hyp(p.x - cv.x, p.z - cv.z) - (cv.p === p ? 1.5 : 0) + ((own.z - p.z) * s < 0 ? 4 : 0); if (d < bd) { bd = d; cover = p; } }
+    if (cover) taken.add(cover);
+  }
+  cv.p = cover;
   // マーク相手を割り当てる（ゴールに近い相手から）
   const threats = m.players.filter((q) => q.team !== t && !q.gk && !q.out && q !== own && q.z * s < 6).sort((a, c) => a.z * s - c.z * s);
   for (const q of threats) {
@@ -248,11 +257,12 @@ export function thinkTeam(m, t, dt) {
       urgent = q.spd > 6 || hyp(x - p.x, z - p.z) > 5;
     }
     // 第2プレス（ユーザーが押している間は味方も寄せる）
-    if (user && m.held.press && own && live && !m.isCtrl(p) && p === nearestExcept(field, own, m.ctrl) && hyp(p.x - own.x, p.z - own.z) < 14) { m.chase(p, 0.7); continue; }
+    if (user && m.held.press && own && live && !m.isCtrl(p) && p !== cover && p === nearestExcept(field, own, m.ctrl, cover) && hyp(p.x - own.x, p.z - own.z) < 14) { m.chase(p, 0.7); continue; }
     // 刈り取り役は、1人目でなくても近ければ寄せる
     if (p.y0.hunt && own && !own.gk && live && hyp(p.x - own.x, p.z - own.z) < p.y0.hunt) { m.chase(p, 0.5); continue; }
     // 負けている終盤は、2人目も奪いに来る
     if (mood > 0.4 && own && !own.gk && live && p === nearestExcept(field, own, presser) && hyp(p.x - own.x, p.z - own.z) < 11) { m.chase(p, 0.5 * mood); continue; }
+    if (p === cover) { x = cv.x; z = cv.z; urgent = hyp(x - p.x, z - p.z) > 2.5; }
     // 抜かれたら全力で戻る
     if ((bz - p.z) * s < -2 && live) urgent = true;
     goTo(m, p, x, z, 1, urgent);
