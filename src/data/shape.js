@@ -3,6 +3,7 @@
 import { hashStr, RNG, clamp, clamp01 } from '../core/math.js';
 import { BIAS, STAT_KEYS, overall } from './teams.js';
 import { traitFx } from './traits.js';
+import { PARENT, sub, famVal } from './stat.js';
 
 const KEYS = ['spd', 'sht', 'pas', 'dri', 'def'];
 // 名手1人ごとの形。能力値は99で頭打ちになるので、上位の名手の違いはここから効く
@@ -21,26 +22,28 @@ export function tilt(p) {
   if (p.pos === 'GK') return null; const s = STAR[p.star], o = overall(p), b = BIAS[p.pos], r = {};
   KEYS.forEach((k, i) => (r[k] = clamp((s ? s[i] : p.st[k] - o - b[i]) + (p.path?.[k] || 0), -LIM, LIM))); return r;
 }
+// 細かい能力ごとの差。まとめの形に、その中での得意不得意を足す
+export function fine(p, e = tilt(p)) { if (!e) return null; const o = { ...e, phy: p.st.phy != null ? clamp(p.st.phy - overall(p), -LIM, LIM) : 0 }, r = {}; for (const k in PARENT) if (PARENT[k] !== 'gk') r[k] = clamp(o[PARENT[k]] + sub(p, k) - famVal(p, PARENT[k]), -LIM, LIM); return r; }
 const ex = (v, c) => Math.exp(v * c);
 // 試合での効き目。特技の表に、形と名手だけの技を重ねる
 export function playerFx(p) {
   const t = traitFx(p.tr), g = sigOf(p)?.k, e = tilt(p); if (!e && !g) return t; const r = { ...t };
   if (g) for (const n in g) r[n] = (r[n] || 0) + g[n];
-  if (!e) return r; const w = bulk(p), d = e.def;
+  if (!e) return r; const s = fine(p, e);
   // 形の平均で、だれにも得も損もない大きさになるよう、頭の係数でそろえる
-  r.run *= 1 + e.spd * 0.001;
-  r.hold *= 0.93 * ex(e.dri, -0.045) * ex(d * w, -0.03); r.ride = Math.max(0, r.ride + e.dri * 0.028); r.feint += e.dri * 0.006; r.carry += e.dri * 0.0015;
-  r.perr *= 0.85 * ex(e.pas, -0.045); r.slip += 0.03 + e.pas * 0.045; r.zing *= 1.01 + e.pas * 0.011;
-  r.sig *= 0.94 * ex(e.sht, -0.02); r.range += e.sht * 0.15; r.power *= 1 + e.sht * 0.004;
-  r.steal *= 0.955 * ex(d * (0.4 + w), 0.045); r.cut += d * (1 - w) * 0.012; r.read = clamp(r.read - 0.03 + d * (1.5 - w) * 0.03, -0.4, 0.6); r.head += d * w * 0.012 + ((p.look?.h || 1) - 1) * 1.2;
+  r.run *= 1 + s.top * 0.001;
+  r.hold *= 0.93 * ex(s.tec, -0.036) * ex(s.bod, -0.024); r.ride = Math.max(0, r.ride + s.tec * 0.018 + s.bod * 0.012); r.feint += s.fnt * 0.006; r.carry += s.tec * 0.0015;
+  r.perr *= 0.85 * ex(e.pas, -0.045); r.slip += 0.03 + (s.sho * 0.62 + s.lon * 0.38) * 0.05; r.zing *= 1.01 + s.lon * 0.011;
+  r.sig *= 0.94 * ex(s.fin, -0.02); r.range += s.pow * 0.2; r.power *= 1 + s.pow * 0.004;
+  r.steal *= 0.955 * ex(s.tac * 0.9 + s.bod * 0.25, 0.055); r.cut += s.rea * 0.006; r.read = clamp(r.read - 0.03 + s.rea * 0.03, -0.4, 0.6); r.head += s.air * 0.011;
   return r;
 }
 // 画面に出す長所と短所。[名前, 使い方]
-const GOOD = { spd: ['快足', '裏への競走に勝つ。スルーで前へ走らせる'], sht: ['シュート', '少し遠くても、隅へ強く打てる'], pas: ['パス', '球が速く、せまい所を通しても切られにくい'], dri: ['技巧', '寄せられても失わず、「かわす」が決まる'], body: ['強さ', '体で勝つ。奪い合いと競り合いに強い'], def: ['読み', 'パスの通り道へ早く動き、先に触る'] };
-const BAD = { spd: ['足が遅い', '競走は不利。足元で受けさせる'], sht: ['シュートが苦手', '近くまで運ぶか、味方に打たせる'], pas: ['パスが苦手', '長いパスは切られやすい。近くへ出す'], dri: ['足元が苦手', '寄せられる前に、早く離す'], def: ['守りが苦手', '奪いに行くと外されやすい。味方に任せる'] };
+const GOOD = { acc: ['瞬発力', '出足で前に出る。近い所のスルーに先に着く'], top: ['快足', '裏への競走に勝つ。スルーで前へ走らせる'], fin: ['決定力', '隅へ正確に打てる。ゴール前へ送る'], pow: ['強烈な足', '少し遠くても、強く打てる'], sho: ['短いパス', '足元へのパスがずれず、切られにくい'], lon: ['長いパス', '球が速く、せまい所や裏へ通せる'], tec: ['球さばき', '寄せられても失わない'], fnt: ['かわし', '「かわす」が決まる。1対1で勝負させる'], tac: ['奪う力', '寄せれば奪える。相手の前に立たせる'], rea: ['読み', 'パスの通り道へ早く動き、先に触る'], bod: ['強さ', '体で勝つ。背負っても失わない'], air: ['空中戦', '競り合いに強い。高い球を集める'], sta: ['無尽蔵', '最後まで走れる。何度も走らせる'] };
+const BAD = { acc: ['出足が遅い', '止まった所からは不利。早めに走らせる'], top: ['足が遅い', '競走は不利。足元で受けさせる'], fin: ['決定力不足', '近くまで運ぶか、味方に打たせる'], pow: ['力が弱い', '遠くからは入らない。近くで打つ'], sho: ['短いパスが苦手', '簡単な向きへ出す'], lon: ['長いパスが苦手', '長いパスは切られやすい。近くへ出す'], tec: ['足元が苦手', '寄せられる前に、早く離す'], fnt: ['かわしが苦手', '抜きに行かず、味方を使う'], tac: ['奪うのが苦手', '奪いに行くと外されやすい。味方に任せる'], rea: ['読みが苦手', '前を向かせず、近くで守る'], bod: ['当たりに弱い', '体を寄せられる前に離す'], air: ['空中戦が苦手', '低い球を足元へ'], sta: ['息切れが早い', '走りどころをしぼる'] };
 export function points(p) {
-  const e = tilt(p); if (!e) return { good: [], bad: [] }; const l = KEYS.map((k) => [k, e[k]]).sort((a, b) => b[1] - a[1]);
-  return { good: l.filter(([, v], i) => v >= (i ? 8 : 5)).slice(0, 2).map(([k]) => GOOD[k === 'def' && bulk(p) >= 0.5 ? 'body' : k]), bad: l.reverse().filter(([, v], i) => v <= (i ? -9 : -5)).slice(0, 2).map(([k]) => BAD[k]) };
+  const e = fine(p); if (!e) return { good: [], bad: [] }; const l = Object.entries(e).sort((a, b) => b[1] - a[1]);
+  return { good: l.filter(([, v], i) => v >= (i ? 9 : 6)).slice(0, 2).map(([k]) => GOOD[k]), bad: l.reverse().filter(([, v], i) => v <= (i ? -11 : -7)).slice(0, 2).map(([k]) => BAD[k]) };
 }
 
 // ---- 新しく作る選手の形 ----
@@ -49,11 +52,11 @@ const W = { DF: { def: 34, spd: 24, pas: 20, dri: 10, sht: 4 }, MF: { pas: 24, d
 const pickW = (r, w, no) => { const l = Object.entries(w).filter(([k]) => !no.includes(k)); let u = r.next() * l.reduce((a, x) => a + x[1], 0); for (const [k, v] of l) if ((u -= v) < 0) return k; return l[0][0]; };
 export function carve(p) {
   if (p.pos === 'GK') return p; const r = new RNG(hashStr(`shape${p.name}${p.pos}${p.num}${STAT_KEYS.map((k) => p.st[k]).join()}`)); if (r.next() < 0.12) return p; // たまに、くせのない万能型
-  const o = overall(p), a = pickW(r, W[p.pos], []), two = r.next() < 0.3 ? pickW(r, W[p.pos], [a]) : null, w = { ...W[p.pos] }; w.def = 14; w.pas = Math.max(16, w.pas); const x = pickW(r, w, [a, two]), y = pickW(r, w, [a, two, x]), add = (k, v) => (p.st[k] = clamp(p.st[k] + v, 12, 99));
+  const o = overall(p), a = pickW(r, W[p.pos], []), two = r.next() < 0.3 ? pickW(r, W[p.pos], [a]) : null, w = { ...W[p.pos] }; w.def = 14; w.pas = Math.max(16, w.pas); const x = pickW(r, w, [a, two]), y = pickW(r, w, [a, two, x]), add = (k, v) => (p.st[k] = clamp(p.st[k] + v, 12, 115));
   if (two) { add(a, r.int(7, 10)); add(two, r.int(6, 9)); } else add(a, r.int(9, 15)); add(x, -r.int(7, 12)); add(y, -r.int(3, 7));
   return level(p, o, [a, two]);
 }
 // 総合が o になるまで、長所のほかをならす
 export function level(p, o, keep = []) {
-  const f = KEYS.filter((k) => !keep.includes(k)); for (let i = 0; i < 160 && overall(p) !== o; i++) { const d = Math.sign(o - overall(p)), k = (i < 100 ? f : KEYS)[i % (i < 100 ? f.length : 5)]; p.st[k] = clamp(p.st[k] + d, 12, 99); } return p;
+  const f = KEYS.filter((k) => !keep.includes(k)); for (let i = 0; i < 160 && overall(p) !== o; i++) { const d = Math.sign(o - overall(p)), k = (i < 100 ? f : KEYS)[i % (i < 100 ? f.length : 5)]; p.st[k] = clamp(p.st[k] + d, 12, 115); } return p;
 }

@@ -1,4 +1,5 @@
 // メニュー画面
+import { shown } from '../data/stat.js';
 import { h, btn, icon, star, coin, shirt, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
 import { NATIONS, CLUBS, STYLES, teamById, mainColor, luma, mix, colorDist } from '../data/teams.js';
@@ -144,7 +145,7 @@ export const SCREENS = {
       h('div', { class: 'card' }, h('h3', null, '操作'), sg('ボタンの位置', [[false, '右手側'], [true, '左手側']], 'left'), sg('ボタンの大きさ', [[0.88, '小'], [1, '中'], [1.14, '大']], 'size'), sg('相手のシュートを止める', [['hand', '自分の指で'], ['auto', 'キーパーにまかせる']], 'save'), sg('振動', yn, 'vib'), h('div', { style: 'margin-top:16px' }, btn('btn sm sub', '操作のしかたを見る', () => howTo()))),
       h('div', { class: 'card' }, h('h3', null, '試合'), h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => { s.level = v; app.save(); }), sg('試合の長さ（前後半それぞれ）', [[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], 'half'), sg('ゴールのリプレイ', yn, 'replay'), sg('画質', [['auto', '自動'], ['low', '軽い'], ['high', '高画質']], 'quality', (q) => app.R.setQuality(q))),
       h('div', { class: 'card' }, h('h3', null, 'このゲームについて'), h('p', { style: 'font-size:14px' }, '登場するクラブと選手はすべて架空です。国名は対戦相手の呼び名として使っており、実在の代表チームや団体とは関係ありません。'), h('div', { class: 'row', style: 'margin-top:12px;flex-wrap:wrap' }, btn('btn sm sub', 'プライバシー', () => dialog({ title: 'プライバシー', body: h('p', { style: 'text-align:left;font-size:14.5px' }, '記録と設定は、この端末の中にだけ保存します。名前や位置などの個人情報は集めず、外部へも送りません。広告と課金はありません。「はじめから」を選ぶか、アプリやブラウザのデータを消すと、記録はすべて消えます。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', '権利表記', () => dialog({ title: '権利表記', body: h('p', { style: 'text-align:left;font-size:14px' }, '3D表示：three.js（MIT License、three.js authors）。書体：Dela Gothic One、Zen Kaku Gothic New（SIL Open Font License 1.1）。音と映像はすべてこのゲームのために作ったものです。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', 'はじめから', () => dialog({ title: 'データを消しますか？', body: 'クラブ、コイン、記録がすべて消えます。元には戻せません。', actions: [{ label: 'やめる', cls: 'sub' }, { label: 'すべて消す', fn: () => { app.data = reset(); audio.setVolumes(app.vol()); app.go('title'); } }] })))),
-      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 3.0.0')));
+      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 3.1.0')));
   },
 };
 
@@ -154,7 +155,7 @@ const segD = (...a) => { const s = seg(...a); s.style.background = 'rgba(255,255
 function picker(app, { title, cur, next, ids, label = 'このチームでいく' }) { // 持ち味を前に出して選ぶ
   const L = ids || [...(app.data.club ? ['me'] : []), ...ALL]; if (!L.includes(cur)) cur = L[0]; const card = h('div', { class: 'card' }), nm = h('div', { class: 'nm' });
   const draw = () => {
-    const t = teamOf(app, cur), ps = (t.players || app.team(cur).players), av = (k, f = () => true) => { const q = ps.filter(f); return Math.round(q.reduce((a, p) => a + p.st[k], 0) / q.length); }, fl = (p) => p.pos !== 'GK', y = styleOf(t);
+    const t = teamOf(app, cur), ps = (t.players || app.team(cur).players), av = (k, f = () => true) => { const q = ps.filter(f); return Math.round(q.reduce((a, p) => a + shown(p.st[k]), 0) / q.length); }, fl = (p) => p.pos !== 'GK', y = styleOf(t);
     app.stage(app.team(cur), { dist: 6.5, y: 1.1, h: 0.22, a: 0.16, fov: 40, ox: innerWidth > innerHeight * 1.2 ? 1.5 : 0 }); put(clear(nm), h('h2', null, t.name));
     put(clear(card), h('div', { class: 'sty' }, h('h3', null, y.name), h('span', { class: 'mu' }, `戦力 ${t.str}　${t.form}`)), h('p', { class: 'how' }, y.play), h('div', { class: 'b2' }, bars(null, [['攻撃', av('sht', (p) => p.pos === 'FW')], ['守備', av('def', (p) => p.pos === 'DF')]]), bars(null, [['パス', av('pas', fl)], ['速さ', av('spd', fl)]])), aceRow(ps, '注目の選手', t.home.c1));
   };

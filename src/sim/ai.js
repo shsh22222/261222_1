@@ -402,7 +402,7 @@ export function carrierAI(m, p, dt) {
     if (act === 'pass') { const q = arg; p.pend = { t: 0.05, fn: () => { if (kind === 'lob' && q && m.cross !== false && Math.abs(p.x) > 9 && p.z * s > F.HL - 13) m.cross = true; m.pass(p, q ? 0 : -Math.sign(p.x) * 0.3, q ? 0 : s, kind, q); } }; return; }
     if (dodgeKeeper(m, p, m.gkOf(1 - p.team))) { const a = p.h + (r.chance(0.5) ? 0.8 : -0.8); m.feint(p, Math.sin(a), Math.cos(a)); } // 出てきたキーパーを切り返す
     // かわす
-    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.02 + p.st.dri / 350 + fx.feint + m.rash(no.p, p) * 0.3)) { const a = feintSide(m, p, no.p); m.feint(p, Math.sin(a), Math.cos(a)); }
+    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.02 + p.st.fnt / 350 + fx.feint + m.rash(no.p, p) * 0.3)) { const a = feintSide(m, p, no.p); m.feint(p, Math.sin(a), Math.cos(a)); }
     steer(m, p, s);
   }
   const v = m.vmax(p) * (faced > 0.4 && m.time > (p.pushT || 0) ? 0.72 : press < 3 || p.sprintT ? 1.15 : 1);

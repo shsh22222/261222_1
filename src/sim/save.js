@@ -44,7 +44,7 @@ export function watchShot(m) {
 }
 
 function beginSave(m, c, s) {
-  const g = m.gkOf(m.user), L = SAVE[m.level], gs = clamp01((g.st.gk + m.mine + m.fx[g.team].gk + g.k.gk) / 100), again = m.time - (m.saveEnd ?? -9) < 0.7;
+  const g = m.gkOf(m.user), L = SAVE[m.level], gs = clamp01((g.st.ran + m.mine + m.fx[g.team].gk + g.k.gk) / 100), again = m.time - (m.saveEnd ?? -9) < 0.7;
   const shooter = m.last.team !== m.user ? m.last : m.shotBy || m.last;
   // 遠くからの球ほど見やすく、届きやすい
   const far = clamp01((hyp(shooter.x - c.x, shooter.z - s * F.HL) - 9) / 16);

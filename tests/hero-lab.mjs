@@ -5,7 +5,7 @@ import { STAT_KEYS, overall, squadOf, teamById } from '../src/data/teams.js';
 import { TRAITS } from '../src/data/traits.js';
 import { hyp } from '../src/core/math.js';
 
-const flat = (ov, pos = 'MF', name = '基') => { const b = { GK: [-14, -30, -6, -22, -10, 6], DF: [0, -18, -3, -9, 9, -50], MF: [0, -3, 7, 5, -2, -50], FW: [6, 9, -3, 6, -18, -50] }[pos], st = {}; STAT_KEYS.forEach((k, i) => (st[k] = Math.max(12, Math.min(99, ov + b[i])))); return { name, num: 1, pos, st, look: { h: 1, b: 1 }, tr: [], ro: { GK: 'GK', DF: 'CB', MF: 'OM', FW: 'CF' }[pos], r2: [], ft: 'R', wf: 3, ps: { GK: 'guard', DF: 'step', MF: 'late', FW: 'poach' }[pos] }; };
+const flat = (ov, pos = 'MF', name = '') => { const b = { GK: [-14, -30, -6, -22, -10, 6], DF: [0, -18, -3, -9, 9, -50], MF: [0, -3, 7, 5, -2, -50], FW: [6, 9, -3, 6, -18, -50] }[pos], st = {}; STAT_KEYS.forEach((k, i) => (st[k] = Math.max(12, Math.min(99, ov + b[i])))); return { name, num: 1, pos, st, look: { h: 1, b: 1 }, tr: [], ro: { GK: 'GK', DF: 'CB', MF: 'OM', FW: 'CF' }[pos], r2: [], ft: 'R', wf: 3, ps: { GK: 'guard', DF: 'step', MF: 'late', FW: 'poach' }[pos] }; };
 // 相手はいつも、同じ総合の平らな選手
 function scene(p, ov, seed, keep, more = {}) {
   const mk = (me) => ({ name: 'a', short: 'a', form: '2-2-2', style: 'all', players: ['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW'].map((x, i) => (me && i === 6 ? p : flat(ov, x))) });

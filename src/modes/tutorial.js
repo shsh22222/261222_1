@@ -13,7 +13,7 @@ const STEPS = [
 ];
 export class Tutorial {
   constructor(done) { this.i = -1; this.done = done; this.k = 0; this.w = 0; }
-  init(p) { this.p = p; const m = (this.m = p.m), gk = m.gkOf(1); m.noGauge = true; gk.st = { ...gk.st, gk: 1, spd: 20 }; // 練習のキーパーは甘め
+  init(p) { this.p = p; const m = (this.m = p.m), gk = m.gkOf(1); m.noGauge = true; gk.st = { ...gk.st, gk: 1, ref: 1, hnd: 1, ran: 1, rsh: 1, spd: 20, acc: 20, top: 20 }; // 練習のキーパーは甘め
     for (const q of m.players) if (q.team === 1 && !q.gk && q.idx > 2) { q.out = true; q.x = q.z = -99; } this.next(); }
   next() {
     this.i++; this.k = 0; this.w = 0; if (this.i >= STEPS.length) { this.p.hud.coach(null); this.done(); return; }

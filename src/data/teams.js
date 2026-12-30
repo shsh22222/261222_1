@@ -182,11 +182,10 @@ export const BIAS = { GK: [-14, -30, -6, -22, -10, 6], DF: [0, -18, -3, -9, 9, -
 export const STAT_KEYS = ['spd', 'sht', 'pas', 'dri', 'def', 'gk'];
 export const STAT_LABEL = { spd: '速さ', sht: '決定力', pas: 'パス', dri: 'ドリブル', def: '守備', gk: 'GK' };
 
-export function overall(p) {
-  const s = p.st;
-  const w = { GK: [0.05, 0, 0.1, 0, 0.05, 0.8], DF: [0.25, 0.02, 0.18, 0.1, 0.45, 0], MF: [0.2, 0.15, 0.35, 0.2, 0.1, 0], FW: [0.25, 0.4, 0.1, 0.25, 0, 0] }[p.pos];
-  return Math.round(STAT_KEYS.reduce((a, k, i) => a + s[k] * w[i], 0) - { GK: 3, DF: 3, MF: 2, FW: 5 }[p.pos]);
-}
+const WGT = { GK: [0.05, 0, 0.1, 0, 0.05, 0.8], DF: [0.25, 0.02, 0.18, 0.1, 0.45, 0], MF: [0.2, 0.15, 0.35, 0.2, 0.1, 0], FW: [0.25, 0.4, 0.1, 0.25, 0, 0] }, OFF = { GK: 3, DF: 3, MF: 2, FW: 5 };
+// 「体」を除いた総合。丸めない
+export function base(p) { const s = p.st, w = WGT[p.pos]; let v = -OFF[p.pos]; for (let i = 0; i < 6; i++) v += s[STAT_KEYS[i]] * w[i]; return v; }
+export function overall(p) { const v = base(p); return Math.min(99, Math.round(p.st.phy == null || p.pos === 'GK' ? v : v * 0.9 + p.st.phy * 0.1)); }
 const DARK = new Set(['jp', 'kr', 'cn', 'th', 'id', 'vn', 'in']); // 黒い髪が多い地域
 // 小物: 1ヘッドバンド 2ゴーグル 3リストバンド 4長い肌着 5鼻の保護具 6ひざ当て（色は ACC）
 export const ACC = ['#f4f4f0', '#17181c', '#ef4123', '#2f6fd0', '#f3c62f', '#3f9b6a'];
@@ -199,7 +198,7 @@ export function makeLook(r, region = 'jp') {
 }
 export function makePlayer(r, { pos, str, region = 'jp', name, num }) {
   const st = {};
-  STAT_KEYS.forEach((k, i) => { st[k] = Math.round(clamp(str + BIAS[pos][i] + r.gauss() * 4, 12, 99)); });
+  STAT_KEYS.forEach((k, i) => { st[k] = Math.round(clamp(str + BIAS[pos][i] + r.gauss() * 4, 12, 115)); });
   return carve({ name: name || r.pick(NAMES[region] || NAMES.jp), num, pos, st, look: makeLook(r, region) });
 }
 const NUMS = { GK: [1], DF: [2, 3, 4, 5], MF: [6, 8, 7, 10], FW: [9, 11, 10, 7] };

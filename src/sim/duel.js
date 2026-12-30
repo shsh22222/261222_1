@@ -24,7 +24,7 @@ export function stance(m, g, own, D, gs) {
 export function bite(m, g, own, d) {
   if (own.feint <= 0) { g.bit = false; return false; }
   if (g.bit || d > 3.8 || d < 0.7) return false;
-  g.bit = true; const a = m.tell[own.team], ok = m.rng.chance(clamp((g.plan === 'rush' ? 0.86 : 0.12) - a.cut * 0.2 + (own.st.dri - 72) * 0.004, 0.05, 0.92)); tell(m, own.team, 'cut');
+  g.bit = true; const a = m.tell[own.team], ok = m.rng.chance(clamp((g.plan === 'rush' ? 0.86 : 0.12) - a.cut * 0.2 + (own.st.fnt - 72) * 0.004, 0.05, 0.92)); tell(m, own.team, 'cut');
   if (!ok) return false;
   const sd = Math.sign(own.vx) || (m.rng.chance(0.5) ? 1 : -1); m.dive(g, g.x - sd * 1.5, 0.35, 0.3); g.cd = 0.5; own.prot = Math.max(own.prot, 0.6);
   m.atk[own.team].beats++; m.addGauge(own.team, 0.05); m.ev('beat', { p: own }); return true;
@@ -53,8 +53,8 @@ export function crash(m, p, tx) {
 }
 // 自動の打ち手も、キーパーの構えを見て手を選ぶ
 export function pickFinish(m, p, g) {
-  const s = m.dir(p.team), D = hyp(p.x, s * F.HL - p.z), out = Math.abs(g.z - s * F.HL), k = clamp01((p.st.sht - 45) / 50);
+  const s = m.dir(p.team), D = hyp(p.x, s * F.HL - p.z), out = Math.abs(g.z - s * F.HL), k = clamp01((p.st.fin - 45) / 50);
   return out > 3 && D > 6.5 && D < 14 && D - out > 3 && m.rng.chance(0.2 + k * 0.35) ? { fl: 'chip' } : {};
 }
 export const nearOpen = (m, p, g) => g.plan === 'mid' && g.wing1 === p && m.time - g.wingT < 0.3 && Math.abs(g.z) < F.HL - 2.2 && Math.abs(p.x) < 11;
-export function dodgeKeeper(m, p, g) { const d = hyp(g.x - p.x, g.z - p.z); return g.plan === 'rush' && d < 3.6 && d > 1.3 && p.feint < -0.8 && g.state === 'run' && m.time - (g.duelT ?? -9) < 0.1 && m.rng.chance(0.15 + p.st.dri / 250); }
+export function dodgeKeeper(m, p, g) { const d = hyp(g.x - p.x, g.z - p.z); return g.plan === 'rush' && d < 3.6 && d > 1.3 && p.feint < -0.8 && g.state === 'run' && m.time - (g.duelT ?? -9) < 0.1 && m.rng.chance(0.15 + p.st.fnt / 250); }

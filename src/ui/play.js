@@ -1,4 +1,5 @@
 // 1試合の進行役。エンジン・3D・音・操作をつなぐ
+import { matchSt } from '../data/stat.js';
 import { Match, F } from '../sim/match.js';
 import { MatchView } from '../render/view.js';
 import { apt, aptUp, playFx } from '../data/roles.js';
@@ -145,7 +146,7 @@ export class Play {
   // 陣形を変える。クラブの試合では、位置の慣れも新しい位置で付けなおす
   reform(f) {
     const m = this.m; m.tm[0].form = FORMATIONS[f]; m.tm[0].form0 = f;
-    for (const p of m.players) if (p.team === 0 && !p.gk) { [p.role, , , p.sr] = FORMATIONS[f][p.idx - 1]; p.y0 = playFx(p.d, p.sr); if (m.teams[0].apt) { const up = condUp(p.d) + aptUp(p.d, p.sr); p.st = up ? Object.fromEntries(Object.entries(p.d.st).map(([k, v]) => [k, clamp(v + up, 1, 99)])) : p.d.st; } }
+    for (const p of m.players) if (p.team === 0 && !p.gk) { [p.role, , , p.sr] = FORMATIONS[f][p.idx - 1]; p.y0 = playFx(p.d, p.sr); if (m.teams[0].apt) { p.st = matchSt(p.d, condUp(p.d) + aptUp(p.d, p.sr) + (m.teams[0].plus || 0)); } }
   }
   // だれがどこに入るかの図。クラブの試合では、慣れも色で出す
   formMap() {

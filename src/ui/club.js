@@ -1,8 +1,9 @@
 // クラブ経営の画面
+import { SUB } from '../data/stat.js';
 import { DUO, duos } from '../data/duo.js';
 import { h, btn, icon, coin, shirt, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
-import { FORMATIONS, FORM_LABEL, STAT_LABEL, STYLES, overall, teamById, mainColor, luma } from '../data/teams.js';
+import { FORMATIONS, FORM_LABEL, STYLES, overall, teamById, mainColor, luma } from '../data/teams.js';
 import { VENUES } from '../render/stadium.js';
 import * as C from '../modes/career.js';
 import { FAR, LEAGUES, edgeOf, isFar } from '../modes/far.js';
@@ -211,7 +212,7 @@ function review(app, c, col) {
 
 // ---- 試合を始める ----
 const moneyList = (l) => h('ul', { class: 'lst', style: 'margin-top:8px' }, l.map(([n, v]) => h('li', null, h('span', null, n), h('b', { class: v < 0 ? 'neg' : '' }, (v > 0 ? '+' : '−') + yen(Math.abs(v))))), h('li', null, h('span', null, 'クラブの収支'), h('b', null, ((s) => (s < 0 ? '−' : '+') + yen(Math.abs(s)))(l.reduce((a, x) => a + x[1], 0)))));
-export const upList = (ups, roles = []) => (ups.length + roles.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, roles.map((x) => h('li', null, h('b', null, x.name), h('span', { class: 'upn' }, `${ROLES[x.role].name}を覚えた`))), ups.map((u) => h('li', null, h('b', null, `${u.p.name}　`, h('span', { class: u.to > u.from ? 'upn' : 'mu' }, u.to > u.from ? `${u.from} → ${u.to}` : u.to)), h('span', null, u.pick ? '新しい特技を選べる' : Object.entries(u.got).map(([k, v]) => h('i', { class: u.by?.includes(k) ? 'hgd' : 'hgn' }, `${STAT_LABEL[k]}+${v}`))))), ups.some((u) => !u.pick && u.by?.length) ? h('li', { class: 'mu' }, h('span', null, '黄色は、試合でしたプレーから伸びた能力')) : '') : '');
+export const upList = (ups, roles = []) => (ups.length + roles.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, roles.map((x) => h('li', null, h('b', null, x.name), h('span', { class: 'upn' }, `${ROLES[x.role].name}を覚えた`))), ups.map((u) => h('li', null, h('b', null, `${u.p.name}　`, h('span', { class: u.to > u.from ? 'upn' : 'mu' }, u.to > u.from ? `${u.from} → ${u.to}` : u.to)), h('span', null, u.pick ? '新しい特技を選べる' : Object.entries(u.got).map(([k, v]) => h('i', { class: u.by?.includes(k) ? 'hgd' : 'hgn' }, `${SUB[k][0]}+${v}`))))), ups.some((u) => !u.pick && u.by?.length) ? h('li', { class: 'mu' }, h('span', null, '黄色は、試合でしたプレーから伸びた能力')) : '') : '');
 function after(app, out) { const c = app.data.club; let crown = null; if (out.done) { const e = C.endSeason(c); if (e.champ) app.data.rec.title++; crown = e.world && e; app.data.coins += c.rv.q.coins; for (const id of c.rv.dream) app.data.coins += C.DREAMS.find((x) => x.id === id).coins; audio.play(e.move < 0 || e.champ || (isFar(e.from) && e.rank === 1) ? 'win' : 'up'); } app.save(); news(app); const home = () => app.go(out.wd.rep && !out.done ? 'report' : 'club'), go = crown ? () => app.go('crown', { season: c.rv.season, next: home }) : home; out.wake && c.squad.some((p) => p.id === out.wake.id) ? app.go('reveal', { id: out.wake.id, kind: 'wake', wake: out.wake, next: go }) : go(); }
 const aimLine = (o) => { const a = o.wd.aim; if (!a || a.to === a.from) return ''; const s = starById(a.id); return h('div', { class: 'aimm in' }, face(W.starPlayer(s), 40), h('span', null, h('small', { class: 'mu' }, a.to >= 100 ? '心は決まった' : '本命の気持ち'), h('b', null, s.name), h('i', { class: 'mtr hot' }, h('u', { style: { width: a.to + '%' } }))), h('strong', null, `+${a.to - a.from}`)); };
 const derbyLine = (c, o) => (o.derby ? h('p', { style: 'font-weight:700;margin-bottom:8px' }, `宿敵${nm(c, c.foe.id)}との通算　${o.derby.w}勝${o.derby.d}分${o.derby.l}敗`) : '');

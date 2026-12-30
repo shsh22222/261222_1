@@ -75,7 +75,7 @@ test('経営: 何年たっても、相手の先発は本職がそろい、足り
   for (const k of Object.keys(ROLES)) assert.ok(C.market(c, { pos: k }).length >= 8, k + 'を移籍で探せる');
   // ボランチが1人もいなくなると、次の候補の1人目はボランチ
   for (let seed = 1; seed < 9; seed++) { const d = club(seed); for (const p of d.squad) if (apt(p, 'DM') >= 2) { p.ro = 'WG'; p.r2 = []; p.ps = 'cut'; } if (d.squad.some((p) => apt(p, 'DM') >= 2)) continue; C.finishMatch(d, { my: 1, op: 0 }); if (!C.slotsOf(d).slice(0, 3).some((r) => r !== 'GK' && d.squad.filter((p) => apt(p, r) >= 2).length < 2)) { want++; assert.equal(d.scout[0].ro, 'DM'); } }
-  assert.ok(want > 3); assert.ok(JSON.stringify(c).length < 90000);
+  assert.ok(want > 3); assert.ok(JSON.stringify(c).length < 98000);
 });
 test('経営で作られる選手には、どの作り口でも位置や利き足が付いている', () => {
   const seen = {}, chk = (k, l) => { for (const p of l) { assert.ok(FIELDS.every((f) => p[f] != null) && fits(p), `${k} ${p.name}`); seen[k] = (seen[k] || 0) + 1; } };

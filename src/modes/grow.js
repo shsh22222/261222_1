@@ -2,6 +2,7 @@
 import { clamp } from '../core/math.js';
 import { canLearn } from '../data/traits.js';
 import { tilt } from '../data/shape.js';
+import { FAM, keysOf } from '../data/stat.js';
 
 export const STAT = ['spd', 'sht', 'pas', 'dri', 'def'];
 // 特技がどの道に入るか。書いていないもの（土壇場、兄貴分など）は、どの道でもない
@@ -45,7 +46,8 @@ export const roadNote = (p, t, all) => { const a = DIR[t], no = [...new Set(all.
 export const UP = { spd: '速さ', sht: 'シュート', pas: 'パス', dri: 'ドリブル', def: '守備' };
 // 選んだ道は長所へ、選ばなかった道は短所へ寄る
 export const PATH = [4, -2];
-export function choose(p, t, all) { const a = DIR[t]; if (!a || p.pos === 'GK') return; const q = (p.path ||= {}); q[a] = (q[a] || 0) + PATH[0]; for (const x of new Set(all.filter((x) => x !== t && DIR[x] && DIR[x] !== a).map((x) => DIR[x]))) { q[x] = (q[x] || 0) + PATH[1]; if (!q[x]) delete q[x]; } }
+// 能力の上限も、選んだ道は上がり、選ばなかった道は下がる
+export function choose(p, t, all) { const a = DIR[t]; if (!a || p.pos === 'GK') return; const cap = (f, n) => { if (p.cap) for (const k of FAM[f]) p.cap[keysOf(p).indexOf(k)] += n; }; cap(a, PATH[0]); for (const x of new Set(all.map((y) => DIR[y]))) if (x && x !== a) cap(x, PATH[1]); const q = (p.path ||= {}); q[a] = (q[a] || 0) + PATH[0]; for (const x of new Set(all.filter((x) => x !== t && DIR[x] && DIR[x] !== a).map((x) => DIR[x]))) { q[x] = (q[x] || 0) + PATH[1]; if (!q[x]) delete q[x]; } }
 
 // ---- 長く戦う名手 ----
 // 名手は体が落ちはじめるのが3年遅く、引退も3年遅い。長所は、だれでも衰えにくい

@@ -1,7 +1,7 @@
 // プレースタイルで動きが変わることを確かめる。能力は全員同じにして、1つの枠のスタイルだけを両チームで変える
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Match, F } from '../src/sim/match.js'; import { FORMATIONS } from '../src/data/teams.js'; import { mk } from './balance.mjs';
-const side = (id, form, i, ps) => { const t = JSON.parse(JSON.stringify(mk(id))), sl = [['GK', 0, 0, 'GK'], ...FORMATIONS[form]]; t.style = 'all'; t.form = form; t.players.forEach((p, k) => { [p.pos, , , p.ro] = sl[k]; for (const q in p.st) p.st[q] = q === 'gk' && k ? 20 : 62; p.ps = k === i ? ps : null; p.ft = undefined; }); return t; };
+import { Match, F } from '../src/sim/match.js'; import { FORMATIONS } from '../src/data/teams.js'; import { PARENT } from '../src/data/stat.js'; import { mk } from './balance.mjs';
+const side = (id, form, i, ps) => { const t = JSON.parse(JSON.stringify(mk(id))), sl = [['GK', 0, 0, 'GK'], ...FORMATIONS[form]]; t.style = 'all'; t.form = form; t.players.forEach((p, k) => { [p.pos, , , p.ro] = sl[k]; for (const q of [...Object.keys(p.st), ...Object.keys(PARENT)]) p.st[q] = k && (q === 'gk' || PARENT[q] === 'gk') ? 20 : 62; p.ps = k === i ? ps : null; p.ft = undefined; }); return t; };
 // 攻撃中の平均の高さ az、球から見て後ろにいる距離 under、裏へ走った回数 run、受けた回数 rec、守備で奪いに出ていた割合 prs、キーパーの前へ出た距離 out
 function watch(form, i, ps, n = 5) {
   const r = { az: 0, a: 0, run: 0, rec: 0, prs: 0, d: 0, out: 0, wide: 0 };

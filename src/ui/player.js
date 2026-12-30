@@ -1,7 +1,8 @@
 // 選手の似顔絵、選手ページ、入団発表、海外の画面
+import { FAM, FAM_NAME, SUB, capOf, famsOf, keysOf, roomOf, shown, stepOf, sub } from '../data/stat.js';
 import { h, btn, icon, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
-import { ACC, SKIN_TONES, HAIR_COLORS, STAT_LABEL, overall, teamById, mainColor, luma, mix } from '../data/teams.js';
+import { ACC, SKIN_TONES, HAIR_COLORS, overall, teamById, mainColor, luma, mix } from '../data/teams.js';
 import { COND, GROW, TRAITS } from '../data/traits.js';
 import { PLAY, detail } from '../data/roles.js';
 import { points, sigOf } from '../data/shape.js';
@@ -45,7 +46,10 @@ let fid = 0;
 export const aceOf = (l) => l.filter((p) => p.pos !== 'GK').reduce((a, p) => (overall(p) > overall(a) ? p : a));
 export const aceRow = (l, label, kit) => { const p = aceOf(l); return h('div', { class: 'acerow' }, face(p, 42, { kit }), h('span', null, h('small', null, label), h('b', null, p.name), h('span', { class: 'rolel' }, tag(p), h('i', null, PLAY[p.ps].name))), h('strong', null, overall(p))); };
 export const traits = (p, note) => (p.tr?.length ? h('div', { class: note ? 'trs note' : 'trs' }, note && sigOf(p) ? h('span', { class: 'hsig' }, h('b', null, sigOf(p).name), sigOf(p).note + '（この選手だけ）') : '', p.tr.map((t) => h('span', null, h('b', null, TRAITS[t].name), note ? TRAITS[t].note : ''))) : '');
-export const statBars = (p) => h('div', { class: 'bars' }, C.TRAIN_KEYS[p.pos].map((k) => [h('span', null, STAT_LABEL[k]), h('i', null, h('u', { style: { width: p.st[k] + '%' } })), h('b', null, p.st[k])]));
+// 能力の一覧。まとめごとに1行。pick を渡すと押して選べる（自分のクラブの選手は、伸びの上限も線で見せる）
+const grade = (v) => (v >= 90 ? 5 : v >= 80 ? 4 : v >= 70 ? 3 : v >= 55 ? 2 : 1);
+export const statGrid = (p, sel, pick) => h('div', { class: 'stg' }, famsOf(p).filter((f) => p.pos !== 'GK' || f !== 'spd').map((f) => h('div', { class: 'stf' }, h('small', null, FAM_NAME[f]), h('div', { class: 'stc' }, FAM[f].map((k) => { const v = shown(sub(p, k)), c = pick && shown(capOf(p, k)), in1 = [h('span', null, SUB[k][0]), h('b', { class: 'g' + grade(v) }, v), pick ? h('i', null, h('u', { class: 'mx', style: { width: c + '%' } }), h('u', { style: { width: v + '%' } })) : '']; return pick ? h('button', { type: 'button', class: 'st1' + (k === sel ? ' on' : ''), 'aria-label': `${SUB[k][0]} ${v} 上限${c}`, onclick: () => pick(k) }, in1) : h('div', { class: 'st1' }, in1); })))));
+export const statBars = (p) => statGrid(p);
 const meter = (v, cls = '') => h('i', { class: 'mtr ' + cls }, h('u', { style: { width: Math.max(0, Math.min(100, v)) + '%' } }));
 export const xpBar = (p) => (overall(p) >= ceil(p) ? '' : meter((p.xp / C.needXp(p)) * 100, 'xp'));
 
@@ -57,20 +61,20 @@ function graph(p) {
 }
 
 // ---- 選手ページ ----
-const statRow = (p) => h('div', { class: 'statrow' }, C.TRAIN_KEYS[p.pos].map((k) => h('div', null, h('small', null, STAT_LABEL[k]), h('b', null, p.st[k]))));
+// 押した能力の説明と特訓
+const trainBox = (app, c, p, k, draw) => { const v = shown(p.st[k]), cap = shown(capOf(p, k)), n = stepOf(p, k), cost = C.trainCost(p, k), full = overall(p) >= ceil(p); return h('div', { class: 'trn' }, h('div', null, h('b', null, SUB[k][0]), h('small', null, SUB[k][1]), h('small', { class: 'mu' }, n > 0 ? `${v}。この選手は${cap}まで伸びる${full ? '。伸びしろを使い切ったので費用2倍' : ''}` : `${v}で上限。「限界突破」か覚醒で、上限が上がる`)), n > 0 ? btn('btn sm', [h('small', null, `特訓で+${n}`), `${n0(cost)}万`], () => { c.money -= cost; C.train(p, k); app.save(); audio.play('up'); draw(); }, { disabled: c.money < cost }) : h('b', { class: 'sm' }, '上限')); };
 const learnBox = (p) => { const l = learning(p); return l.length ? h('div', { class: 'learnbox' }, h('small', { class: 'mu' }, '覚えかけの位置'), l) : ''; };
 const frame = (app, p, act) => { const t = C.myTeam(app.data.club), w = wide(); app.stage({ ...t, id: 'me' }, w ? { dist: 5.6, y: 1.2, h: 0.95, a: 0.16, fov: 40, ox: 1.35 } : { dist: 7.3, y: 1.2, h: -0.62, a: 0.16, fov: 40, ox: 0 }, { player: p, act, venue: act === 'pose' ? 'sunset' : 'night' }); };
 export function playerScreen(app, a) {
   const c = app.data.club, p = c.squad.find((q) => q.id === a.id); if (!p) return h('div', { class: 'scr' });
-  frame(app, p, 'pose'); const s = starById(p.star), sheet = h('div', { class: 'sheet scroll' }), money = h('span', { class: 'pill yen' }), draw = () => {
+  frame(app, p, 'pose'); const s = starById(p.star), sheet = h('div', { class: 'sheet scroll' }), money = h('span', { class: 'pill yen' }); let sel = keysOf(p).reduce((a, k) => (roomOf(p, k) > roomOf(p, a) ? k : a)); const draw = () => {
     money.textContent = yen(c.money); const o = overall(p), full = o >= ceil(p), first = c.order.includes(p.id), nums = C.freeNums(c, p);
     put(clear(sheet), h('div', { class: 'ptop' }, h('b', { class: 'pov' }, o), h('div', null, h('p', null, tag(p), `${p.age}歳`, p.c ? `　${p.c}` : p.home ? '　下部組織の出身' : ''), h('p', { class: 'mu sm' }, `${first ? '先発' : '控え'}　伸びしろ${C.room(p)}　${COND[p.cond].name === 'ふつう' ? '調子はふつう' : COND[p.cond].name}`))),
       p.pick ? h('div', { class: 'bid' }, h('b', null, '新しい特技を覚えられる'), h('p', null, '道を1つ選ぶ。選んだ道が長所になっていく。特技は3つまで'), p.pick.map((t) => h('button', { class: 'pkt', type: 'button', onclick: () => { C.learn(c, p, t); app.save(); audio.play('zone'); toast(`「${TRAITS[t].name}」を覚えた`); draw(); } }, h('b', null, TRAITS[t].name, h('i', { class: 'hrd' }, roadNote(p, t, p.pick)[0])), h('span', null, TRAITS[t].note), h('span', { class: 'mu' }, roadNote(p, t, p.pick)[1])))) : '',
-      statRow(p), about(p, true), mindLine(p), learnBox(p), s ? h('p', { class: 'tale' }, s.t) : '',
+      statGrid(p, sel, (k) => { sel = k; audio.play('tap'); draw(); }), trainBox(app, c, p, sel, draw), about(p, true), mindLine(p), learnBox(p), s ? h('p', { class: 'tale' }, s.t) : '',
       h('h3', null, '特技'), p.tr.length ? traits(p, true) : mu('まだない。試合に出て成長を重ねると覚える'),
-      h('h3', null, '成長'), graph(p), h('p', { class: 'sm', style: 'font-weight:700' }, h('b', null, GROW[p.gt].name), `　${GROW[p.gt].note}`, p.woke ? `　${p.woke}年目に覚醒` : ''), full ? mu('伸びしろを使い切った。特訓か覚醒でさらに伸びる') : h('div', { class: 'xpr' }, h('span', { class: 'mu sm' }, '次の成長まで'), xpBar(p)), p.pos !== 'GK' && !full && habit(p) ? h('p', { class: 'sm hhb' }, '試合でいちばん多いのは', h('b', { class: 'hgd' }, ROAD[habit(p)].slice(0, -2) + 'プレー'), `。${UP[habit(p)]}が伸びやすい`) : '',
+      h('h3', null, '成長'), graph(p), h('p', { class: 'sm', style: 'font-weight:700' }, h('b', null, GROW[p.gt].name), `　${GROW[p.gt].note}`, p.woke ? `　${p.woke}年目に覚醒` : ''), full ? mu('伸びしろを使い切った。特訓か限界突破でさらに伸びる') : h('div', { class: 'xpr' }, h('span', { class: 'mu sm' }, '次の成長まで'), xpBar(p)), p.pos !== 'GK' && !full && habit(p) ? h('p', { class: 'sm hhb' }, '試合でいちばん多いのは', h('b', { class: 'hgd' }, ROAD[habit(p)].slice(0, -2) + 'プレー'), `。${UP[habit(p)]}が伸びやすい`) : '',
       p.pos === 'GK' ? '' : [h('label', { class: 'f' }, 'この選手の練習'), h('div', { class: 'seg' }, [['', '全体と同じ'], ['atk', '攻撃'], ['def', '守備'], ['run', '走力']].map(([k, l]) => btn((p.foc || '') === k ? 'on' : '', l, () => { if (k) p.foc = k; else delete p.foc; app.save(); draw(); })))],
-      h('h3', null, '特訓'), full ? mu('伸びしろを使い切ったので、費用は2倍') : '', C.TRAIN_KEYS[p.pos].map((k) => { const v = p.st[k], cost = C.trainCost(p, k); return h('div', { class: 'trn' }, h('span', null, STAT_LABEL[k]), meter(v), h('b', null, v), v >= 99 ? h('b', { class: 'sm' }, '最高') : btn('btn sm', `+2　${n0(cost)}万`, () => { c.money -= cost; C.train(p, k); app.save(); audio.play('up'); draw(); }, { disabled: c.money < cost })); }),
       h('h3', null, '特別特訓'), C.inProj(c, p.id) ? h('p', { class: 'warn' }, `「${C.PROJ[C.inProj(c, p.id).k].name}」に取り組み中。あと${C.inProj(c, p.id).left}試合`) : h('div', { class: 'pjs' }, Object.entries(C.PROJ).filter(([, J]) => J.ok(p) && (!J.list || J.list(p).length)).map(([k, J]) => h('button', { type: 'button', onclick: () => { audio.play('tap'); projDialog(app, c, p, k, draw); } }, h('b', null, J.name), h('small', null, J.note), h('em', null, `${n0(C.projCost(p, k))}万`)))),
       bondsOf(c, p), h('h3', null, '契約と記録'), h('ul', { class: 'lst' }, h('li', null, h('span', null, `契約　${p.con <= 1 ? '今年まで' : `あと${p.con}年`}　年俸${yen(C.wage(p))}`), p.con >= 3 ? h('b', { class: 'mu' }, '最長') : btn('btn sm sub', `延長　${n0(C.renewCost(p))}万`, () => { if (C.extend(c, p)) { app.save(); audio.play('ok'); draw(); } }, { disabled: c.money < C.renewCost(p) })), h('li', null, h('span', null, '今年'), h('b', null, `${p.s.ap}試合　${p.s.g}点　${p.s.a}助`)), h('li', null, h('span', null, '通算'), h('b', null, `${p.tot.ap}試合　${p.tot.g}点　${p.tot.a}助`))),
       h('h3', null, '背番号'), numPick(nums, p.num, (n) => { if (C.setNum(c, p, n)) { app.save(); frame(app, p, 'pose'); draw(); } }),
@@ -92,7 +96,7 @@ export function revealScreen(app, a) {
   return h('div', { class: 'scr ply rvl' + (big ? ' grand' : ''), style: { '--c': col, '--cf': luma(col) > 0.55 ? '#17181c' : '#ffffff' } }, big ? h('div', { class: 'cft', 'aria-hidden': 'true' }, Array.from({ length: 26 }, (_, i) => h('i', { style: { left: (i * 37) % 100 + '%', background: ['#ffd23e', '#ef4123', '#ffffff', col][i % 4], animationDelay: (i % 9) * 0.17 + 's', animationDuration: 2.2 + (i % 5) * 0.35 + 's' } }))) : '',
     h('div', { class: 'stp' }, w ? '覚醒' : '入団発表'), h('div', { class: 'pnm' }, s ? h('span', null, s.nick) : '', h('h2', null, p.name)),
     h('div', { class: 'sheet' }, h('div', { class: 'ptop' }, ov, h('div', null, h('p', null, tag(p), `${p.age}歳`, p.c ? `　${p.c}` : ''), h('p', { class: 'mu sm' }, w ? '伸びしろも大きく広がった' : `伸びしろ${C.room(p)}　${GROW[p.gt].name}`))),
-      s && !w ? h('p', { class: 'tale' }, s.t) : '', w ? [h('div', { class: 'gain' }, Object.entries(w.got).map(([k, v]) => h('span', null, STAT_LABEL[k], h('b', null, `+${v}`)))), w.tr ? h('div', { class: 'trs note' }, h('span', null, h('b', null, TRAITS[w.tr].name), `を覚えた。${TRAITS[w.tr].note}`)) : ''] : [about(p), traits(p, true), h('label', { class: 'f' }, '背番号を渡す'), nums],
+      s && !w ? h('p', { class: 'tale' }, s.t) : '', w ? [h('div', { class: 'gain' }, Object.entries(w.got).map(([k, v]) => h('span', null, SUB[k][0], h('b', null, `+${v}`)))), w.tr ? h('div', { class: 'trs note' }, h('span', null, h('b', null, TRAITS[w.tr].name), `を覚えた。${TRAITS[w.tr].note}`)) : ''] : [about(p), traits(p, true), h('label', { class: 'f' }, '背番号を渡す'), nums],
       h('div', { class: 'row', style: 'margin-top:12px' }, btn('btn', w ? 'つぎへ' : 'クラブに迎える', () => { app.save(); next(); }, { snd: 'ok' }))));
 }
 export const welcome = (app, p, back) => { app.save(); app.go('reveal', { id: p.id, kind: 'join', back }); };

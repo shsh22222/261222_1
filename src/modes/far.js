@@ -1,4 +1,5 @@
 // 海外リーグと世界一決定戦: 日本一になると招待状が届く。黒潮、太陽、王冠の3リーグを渡り、世界一をめざす。世界一になると、その上の天空リーグが開く
+import { move } from '../data/stat.js';
 import { RNG, clamp, hashStr } from '../core/math.js';
 import { FAR_CLUBS, FORMATIONS, STAT_KEYS, makePlayer, overall, teamById } from '../data/teams.js';
 import { AREAS, STARS } from '../data/stars.js';
@@ -56,7 +57,7 @@ function member(c, t, i) {
   const r = new RNG(hashStr(`far${c.seed}-${key}-${n}`)), [region, land] = r.chance(0.62) ? [t.region, t.country] : r.pick(LAND), p = detail(makePlayer(r, { pos, str: t.str + CURVE[yr], region, num: [[1], [2, 3, 4], [6, 8, 7], [10, 9, 11]][['GK', 'DF', 'MF', 'FW'].indexOf(pos)][i % 3] || 1 }), role);
   p.age = r.int(19, 22) + yr; p.c = land; return Object.assign(dress(r, p), { id: `f.${key}.${n}` });
 }
-const shift = (p, d) => { for (const k of STAT_KEYS) p.st[k] = clamp(Math.round(p.st[k] + d), 12, 99); };
+const shift = (p, d) => move(p, d);
 export function farSquad(c, id) {
   const t = teamById(id), here = STARS.filter((s) => HOMES[s.id]?.id === id && !whereIs(c, s.id)), key = [c.seed, c.season, c.heat, id, (c.far.ban || []).filter((x) => x.startsWith(id + '.')).length, ...here.map((s) => s.id)].join();
   if (cache.has(key)) return cache.get(key);

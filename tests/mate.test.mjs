@@ -22,7 +22,7 @@ test('スルーは、同じ味方でも倒した向きで、内側と外側の�
 // 自動対戦で、動き出しの種類と順番を見る
 test('壁パス、3人目、誘ってからの走り、逆サイドの幅が、両チームに自然に出る', () => {
   const n = {}, both = [0, 0]; let cueBack = 0, cues = 0, wide = 0, t = 0;
-  for (let g = 0; g < 4; g++) {
+  for (let g = 0; g < 10; g++) {
     const m = new Match({ teams: [mk('jpn'), mk('usa')], user: -1, seed: 90 + g, halfSec: 45, kickTeam: g % 2 }), was = new Map(); m.recording = false; m.start();
     for (let i = 0; i < 60 * 240; i++) {
       m.advance(1 / 60); m.events.length = 0;

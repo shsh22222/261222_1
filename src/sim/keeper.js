@@ -10,12 +10,12 @@ const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez
 // 遠くから打たれたか 0..1。遠い球は見る時間があるので、やさしい相手のキーパーでも落ち着いて止める
 const far = (m) => (m.time - m.shotAt < 2.5 ? clamp01(((m.shotD || 0) - 15.5) / 8) : 0);
 // 難易度を含めた、このキーパーの腕前 0..1
-const skill = (m, g) => clamp01((g.st.gk + lerp(g.team === m.user ? m.mine : m.lv(g.team).keeper, Math.max(6, m.lv(g.team).keeper), far(m)) + m.fx[g.team].gk + g.k.gk) / 100);
+const skill = (m, g, k = 'gk') => clamp01((g.st[k] + lerp(g.team === m.user ? m.mine : m.lv(g.team).keeper, Math.max(6, m.lv(g.team).keeper), far(m)) + m.fx[g.team].gk + g.k.gk) / 100);
 // 自分のチームは、決定力の高い選手のシュートほど、相手キーパーに読まれにくい（決定力72を基準にする）
-const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.sht - 72) * 0.008, -0.05, 0.16) + m.shotBy.k.edge + (m.shotTrick || 0) : 0) - (g.k.rush && m.time - m.shotAt < 1 && (m.shotD || 99) < 10 ? 0.1 : 0);
+const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.fin - 72) * 0.008, -0.05, 0.16) + m.shotBy.k.edge + (m.shotTrick || 0) : 0) - (g.k.rush && m.time - m.shotAt < 1 && (m.shotD || 99) < 10 ? 0.1 : 0);
 // 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）
 export function keeperReact(m, g, o = null) {
-  const gs = clamp01(skill(m, g) - edge(m, g)), see = lerp(0.297, 0.167, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);
+  const gs = clamp01(skill(m, g, 'ref') - edge(m, g)), see = lerp(0.297, 0.167, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);
   // 見慣れた側へ来れば早く、逆なら遅れる
   const side = o ? Math.sign(o.x - g.x) * leanOf(m, g) * gs : 0;
   g.react = { at: m.time + (m.rng.chance(clamp01((gs - 0.33) * 0.7 + side * 0.22)) ? 0.04 : see - Math.min(0, side) * 0.12) };
@@ -57,7 +57,7 @@ export function keeperAI(m, g, dt) {
       if (c.t > 0.42) { const back = c.y > 2 && Math.abs(g.z - gz) > 2.2; go(m, g, c.x, c.y > 2 ? gz + s * 0.5 : g.z, back ? 0.42 : 0.6); return; } // 出ていたときは、下がりながらになるので遅い
       if (need > 0.62 || c.y > 2.0 || (c.y < 0.5 && need > 0.35)) {
         // 速い球ほど、見ている時間が短いほど、来る所を読み違える
-        const e = lerp(0.6, 0.2, clamp01(gs - edge(m, g))) * clamp((hyp(b.vx, b.vz) - 10) / 14, 0.1, 1.5) * clamp(1.3 - (m.time - m.shotAt), 0.3, 1);
+        const e = lerp(0.6, 0.2, clamp01(skill(m, g, 'ran') - edge(m, g))) * clamp((hyp(b.vx, b.vz) - 10) / 14, 0.1, 1.5) * clamp(1.3 - (m.time - m.shotAt), 0.3, 1);
         m.dive(g, c.x + m.rng.gauss() * e, c.y + m.rng.gauss() * e * 0.6, Math.max(0.1, c.t));
         g.react = null;
       } else go(m, g, c.x, g.z, 0.9);
@@ -70,7 +70,7 @@ export function keeperAI(m, g, dt) {
   // 浮いたクロスには、近くに落ちるときだけ、ときどき飛び出す
   let stay = false;
   if (!own && m.passKind === 'cross' && m.last && m.last.team !== g.team && m.passFrom && b.y > 0.9) {
-    if (g.crossAt !== m.passAt) { g.crossAt = m.passAt; g.crossGo = m.rng.chance(0.22 + gs * 0.38); }
+    if (g.crossAt !== m.passAt) { g.crossAt = m.passAt; g.crossGo = m.rng.chance(0.22 + skill(m, g, 'rsh') * 0.38); }
     const it = interceptOf(m, g); stay = !g.crossGo || Math.abs(it.x) > 4.2 || (it.z - gz) * s > 4.4;
   }
   if (!own && !stay && m.phase === 'play') {
@@ -91,7 +91,7 @@ export function keeperAI(m, g, dt) {
     if (!cover) out = stance(m, g, own, D, gs);
     const d = hyp(g.x - b.x, g.z - b.z);
     if (bite(m, g, own, d)) return;
-    if (d < 1.35 && own.prot <= 0 && own.feint <= 0 && m.rng.chance(dt * 5 * (0.5 + gs))) {
+    if (d < 1.35 && own.prot <= 0 && own.feint <= 0 && m.rng.chance(dt * 5 * (0.5 + skill(m, g, 'rsh')))) {
       own.stun = 0.6; own.cd = 0.8; own.pend = null; take(m, g); m.setLast(g); m.passTo = null; m.prevPass = null;
       g.s.sv++; m.stats[g.team].save++; m.ev('save', { p: g, k: 'smother' });
       return;
@@ -143,7 +143,7 @@ export function keeperContact(m, ox, oy, oz) {
   const b = m.ball, S = m.special;
   for (let t = 0; t < 2; t++) {
     const g = m.gkOf(t);
-    const s = m.dir(t), gs = skill(m, g), sure = !S && g.sure && t === m.user;
+    const s = m.dir(t), gs = skill(m, g, 'hnd'), sure = !S && g.sure && t === m.user;
     // やさしい球は任されたキーパーが必ず取る（取りこぼしによる「触れない失点」を作らない）
     if (sure) {
       if (m.time > g.sure.until) g.sure = null;
@@ -183,7 +183,7 @@ export function keeperContact(m, ox, oy, oz) {
       // 胴体から手先までの線分との距離（横x高さ）
       const k = clamp01(g.t / Math.max(0.12, g.dur)), hx = g.x + g.v3 * 1.05 * k, hy = lerp(1.1, g.v4, k), bx0 = g.x - g.v3 * 0.2, by0 = lerp(0.9, 0.45 + g.v4 * 0.25, k);
       const L = segDist(x, y, bx0, by0, hx, hy);
-      const R = 0.3 + gs * 0.13;
+      const R = 0.3 + skill(m, g, 'ran') * 0.13;
       const dz = Math.abs(lerp(oz, b.z, u) - g.z);
       if (L.d < R && dz < 0.9) { hit = true; off = L.d / R + L.t * 0.5; }
       else if (Math.abs(x - g.x) < 0.42 && y < 1.75 && dz < 0.7) { hit = true; off = 0.5; }

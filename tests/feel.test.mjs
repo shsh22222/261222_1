@@ -8,7 +8,7 @@ import { touchLen } from '../src/sim/dribble.js';
 export const face = (seed, o = {}) => {
   const m = newMatch({ level: o.level ?? 3, seed }), p = m.players[5], q = m.players[10]; m.noGauge = true;
   for (const k of m.players) if (k !== p && k !== q) { k.out = true; k.x = k.z = -99; }
-  p.st = { ...p.st, dri: 65, spd: 65, ...o.p }; q.st = { ...q.st, def: 65, spd: 65 }; Object.assign(p, { x: 0, z: 12, vx: 0, vz: 0, h: Math.PI, prot: 0, feint: -3 }); Object.assign(q, { x: 0, z: 12 - (o.d ?? 2), vx: 0, vz: 0, h: 0 });
+  p.st = { ...p.st, tec: 65, fnt: 65, bod: 65, acc: 65, top: 65, ...o.p }; q.st = { ...q.st, tac: 65, rea: 65, bod: 65, acc: 65, top: 65 }; Object.assign(p, { x: 0, z: 12, vx: 0, vz: 0, h: Math.PI, prot: 0, feint: -3 }); Object.assign(q, { x: 0, z: 12 - (o.d ?? 2), vx: 0, vz: 0, h: 0 });
   m.ball.reset(0, 11.5); m.owner = m.last = m.had0 = p; m.gotAt = m.time - 5; m.setCtrl(p); return { m, p, q };
 };
 const run = (m, x, z, sec, f) => { for (let i = 0; i < sec * 60; i++) { m.setStick(x, z); m.advance(1 / 60); f?.(i / 60); } };
@@ -21,8 +21,8 @@ test('切り返すと、追ってきた相手の足が流れる。止まって�
   assert.equal(gap(6), true); assert.equal(gap(0), false);
 });
 test('ためてから出ると速く、足の速い選手ほど一気に出る。球の扱いで、触る細かさが変わる', () => {
-  const dist = (spd, slow) => { const { m, p, q } = face(5, { p: { spd } }); q.out = true; q.x = q.z = -99; run(m, 0, -(slow ? 0.55 : 0.98), 0.7); const z = p.z, v = p.spd; run(m, 0, -1, 0.7); return z - p.z; };
-  const V = (spd) => dist(spd, true) / dist(spd, false); console.log('# ため', V(40).toFixed(3), V(90).toFixed(3)); assert.ok(V(90) > 1.0 && V(90) > V(40)); assert.ok(touchLen({ st: { dri: 90 } }) < touchLen({ st: { dri: 45 } }) - 0.1);
+  const dist = (spd, slow) => { const { m, p, q } = face(5, { p: { acc: spd } }); q.out = true; q.x = q.z = -99; run(m, 0, -(slow ? 0.55 : 0.98), 0.7); const z = p.z, v = p.spd; run(m, 0, -1, 0.7); return z - p.z; };
+  const V = (spd) => dist(spd, true) / dist(spd, false); console.log('# ため', V(40).toFixed(3), V(90).toFixed(3)); assert.ok(V(90) > 1.0 && V(90) > V(40)); assert.ok(touchLen({ st: { tec: 90 } }) < touchLen({ st: { tec: 45 } }) - 0.1);
 });
 // 相手が踏みこみ始めた所から。hide: 踏みこみを見て、球を足元へ引く / turn: 体を入れて隠す
 const lunge = (seed, act) => { const { m, p, q } = face(seed, { d: 1.7 }); let b = 1; m.bare = () => b; q.poke = { t: -0.3, b: 0, w: 0.3 }; m.setState(q, 'pass', 0.54); if (act === 'turn') { p.h = 0; m.ball.reset(0, 12.6); }
