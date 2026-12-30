@@ -91,7 +91,7 @@ function freeLane(m, p, s, want = 0, b = m.ball) {
 const MOVE = {
   line: { cue: 0.4, back: 2, side: 1.2, to: 'gap', go: 3, dur: 1.5 }, // 肩から抜ける: 一度下がって、最終ラインの間を縦に
   in: { cue: 0.3, back: 0.4, side: 2, to: 'in', go: 8, dur: 1.6 }, // 外に開いてから、斜めに中へ
-  out: { cue: 0.35, back: 0.6, side: 2.2, to: 'out', go: 8, dur: 1.6 }, // 中に絞ってから、斜めに外へ
+  out: { cue: 0.3, back: 0.6, side: 1.4, to: 'out', go: 8, dur: 1.6 }, // 中に絞ってから、斜めに外へ
   late: { cue: 0, back: 0, side: 0, to: 'gap', go: 0, dur: 2 }, // 2列目から、止まらずに追い抜く
   fake: { cue: 0.6, back: 3, side: 3, to: 'gap', go: 7, dur: 1.3 }, // 大きく誘って、逆を取る
   goal: { cue: 0.3, back: 1.4, side: 0.8, to: 'in', go: 4, dur: 1.4 }, // ゴール前で小さく動き直す
@@ -173,7 +173,7 @@ export function thinkTeam(m, t, dt) {
         if (best && bd < 20) { best.sup = k; if (old.get(best) !== k) best.spotT = 0; }
       }
       // 幅を取る: 球と逆のタッチライン際に、いつも1人が開いて待つ。寄せられたら、大きく振れる
-      tm.wide = null; let wd = 26; if (oz * s > -20) for (const p of c) { if (p.sup || p.y0.keep || p.y0.goal || p.y0.post || p.sr === 'CB') continue; const d = hyp(p.x + side * (F.HW - 2.5), p.z - oz) + (p.y0.lane === 'out' || p.sr === 'WG' || p.sr === 'SB' ? 0 : 5); if (d < wd) { wd = d; tm.wide = p; } }
+      tm.wide = null; let wd = 26; if (oz * s > -20) for (const p of c) { if (p.sup || p.y0.keep || p.y0.goal || p.y0.post || p.sr === 'CB') continue; const d = hyp(p.x + side * (F.HW - 2.5), p.z - oz) + (p.y0.lane === 'in' ? 12 : p.y0.lane === 'out' || p.sr === 'WG' || p.sr === 'SB' ? 0 : 5); if (d < wd) { wd = d; tm.wide = p; } }
     }
     // 出したら動く: 蹴った瞬間に、寄せてきた相手の裏へ抜ける（壁パスの受け手になる）。引きつけてから出すほど、相手は振り向くぶん遅れる。疲れているときは走らない
     const pp = own ? m.prevPass : m.passFrom, to = own || m.passTo;
