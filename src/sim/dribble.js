@@ -46,3 +46,15 @@ export function feintOdds(m, p, q, d, dx, dz, up) {
 }
 // 自動で動く選手が、かわす向きを選ぶ。うまいほど、相手の足の向きを見ている
 export function feintSide(m, p, q) { const a = Math.atan2(q.x - p.x, q.z - p.z), s = m.rng.chance(0.5) ? 1 : -1, see = m.rng.chance(p.st.dri / 130), w = wrong(q, p, Math.sin(a + s * 0.9), Math.cos(a + s * 0.9)); return a + (see && w < 0 ? -s : s) * 0.9; }
+
+// 体で隠す: 相手と球のあいだに体が入っている
+export const hides = (o, q, b) => { const x = b.x - o.x, z = b.z - o.z, u = q.x - o.x, w = q.z - o.z; return x * u + z * w < -0.15 * hyp(x, z) * hyp(u, w); };
+// 誘い: 自動で寄せる選手は、球が足から離れるのを見ると踏みこんで足を出す。踏みこみが見えてから球を足元へ引けば空振りし、置いていける
+export function bait(m, o, bare, dt) {
+  if (bare < 0.55) return;
+  for (const p of m.players) {
+    if (p.team === o.team || !p.presser || p.gk || p.poke || p.stun > 0 || p.tackleCd > 0 || p.swayT > m.time || p.state !== 'run' || m.isCtrl(p)) continue;
+    const x = m.ball.x - p.x, z = m.ball.z - p.z, d = hyp(x, z), lv = m.lv(p.team); if (d < 0.8 || d > 2 || ((o.vx - p.vx) * -x + (o.vz - p.vz) * -z) / d > 5.5 || hides(o, p, m.ball) || !m.rng.chance(dt * 3.5 * lv.steal)) continue;
+    const w = 0.24 + lv.lag * 0.25; p.poke = { t: -w, b: 0, w }; m.setState(p, 'pass', w + 0.24); p.foot = 1; p.face = null; return;
+  }
+}

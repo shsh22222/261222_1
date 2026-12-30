@@ -24,3 +24,10 @@ test('ためてから出ると速く、足の速い選手ほど一気に出る�
   const dist = (spd, slow) => { const { m, p, q } = face(5, { p: { spd } }); q.out = true; q.x = q.z = -99; run(m, 0, -(slow ? 0.55 : 0.98), 0.7); const z = p.z, v = p.spd; run(m, 0, -1, 0.7); return z - p.z; };
   const V = (spd) => dist(spd, true) / dist(spd, false); console.log('# ため', V(40).toFixed(3), V(90).toFixed(3)); assert.ok(V(90) > 1.0 && V(90) > V(40)); assert.ok(touchLen({ st: { dri: 90 } }) < touchLen({ st: { dri: 45 } }) - 0.1);
 });
+// 相手が踏みこみ始めた所から。hide: 踏みこみを見て、球を足元へ引く / turn: 体を入れて隠す
+const lunge = (seed, act) => { const { m, p, q } = face(seed, { d: 1.7 }); let b = 1; m.bare = () => b; q.poke = { t: -0.3, b: 0, w: 0.3 }; m.setState(q, 'pass', 0.54); if (act === 'turn') { p.h = 0; m.ball.reset(0, 12.6); }
+  let r = ''; run(m, 0, act === 'turn' ? 0.4 : 0, 0.75, (t) => { if (t > 0.17 && act === 'hide') b = 0; if (t > 0.17 && t < 0.2 && act === 'feint') { m.setStick(1, 0); m.press('feint'); } for (const e of m.events.splice(0)) if (['steal', 'dodge'].includes(e.type) || (e.type === 'beat' && !r)) r ||= e.type; }); return r; };
+test('踏みこみが見えてから球を引く、体で隠す、かわすと、足を出した相手が置いていかれる。何もしなければ奪われる', () => {
+  const c = {}; for (const k of ['none', 'hide', 'turn', 'feint']) { c[k] = {}; for (let i = 0; i < 40; i++) { const r = lunge(i + 1, k) || 'なし'; c[k][r] = (c[k][r] || 0) + 1; } } console.log('# 踏みこみ', JSON.stringify(c));
+  assert.ok(c.none.steal > 28); assert.ok((c.hide.steal || 0) < 10 && c.hide.beat > 25); assert.ok((c.turn.steal || 0) < 18); assert.ok(c.feint.dodge > 30);
+});
