@@ -6,7 +6,7 @@ import { Bot } from './bot.mjs';
 import { Thumb, HANDS } from './thumb.mjs';
 import { hyp, clamp } from '../src/core/math.js';
 
-// hold: 球へ倒してプレスを押しっぱなし / auto: 何もしない / spam: 近づいたら滑りこむ / mash: 近くで足を出しつづける / think: 間合いを取って待ち、奪える合図で足を出し、離れていればパスの道へ立つ
+// hold: 球へ倒してプレスを押しっぱなし / auto: 何もしない / spam: 近づいたら滑りこむ / mash: 近くで足を出しつづける / think: 間合いを取って待ち、奪える合図で足を出し、離れていればパスの道へ立つ / aim: think と同じ合図で、1回だけ滑りこむ
 export class Guard extends Thumb {
   constructor(m, o, way) { super(m, o); this.way = way; }
   off() { if (this.pr) { this.m.releaseBtn('press'); this.pr = false; } }
@@ -34,7 +34,7 @@ export class Guard extends Thumb {
   }
   // 目で見て分かる合図: 受けた直後、球が足から離れた、こちらに体の横を向けた
   cue(q, p) { const m = this.m; if (m.bare) return m.bare(q, p) > 0.5; const b = m.ball; return q.state === 'trap' || hyp(b.x - q.x, b.z - q.z) > 0.95; }
-  act(p, q, d, w) { const m = this.m; this.point(Math.atan2(w[0] - p.x, w[1] - p.z)); if (!m.poke) { if (!this.pr && d < 1.9) { m.press('press'); this.pr = true; this.wait = 0.3; } } else if (d < 2) { this.off(); this.tap('press', 0.04); this.cueAt = 0; this.wait = 0.35; } }
+  act(p, q, d, w) { const m = this.m; this.point(Math.atan2(w[0] - p.x, w[1] - p.z)); if (this.way === 'aim') { this.off(); this.tap('tackle', 0.03); this.cueAt = 0; this.wait = 2.5; return; } if (!m.poke) { if (!this.pr && d < 1.9) { m.press('press'); this.pr = true; this.wait = 0.3; } } else if (d < 2) { this.off(); this.tap('press', 0.04); this.cueAt = 0; this.wait = 0.35; } }
 }
 
 const KEY = ['me', 'mate', 'slide', 'cutMe', 'cutMate', 'keeper', 'out', 'foul', 'miss', 'goal'];
