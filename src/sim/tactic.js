@@ -18,7 +18,7 @@ const FORM = { '2-1-3': { stay: 0.7, lane: 0.5, tall: 0.2 }, '3-1-2': { lane: -0
 const MIND = { '-1': { quick: 1 }, 1: { swarm: 2.2, lane: 0.1 } };
 export function wayOf(style, form, mind, k = 1) { const r = { ...NONE }; for (const [x, w] of [[WAY[style], k], [FORM[form], 1], [MIND[mind], 1]]) for (const n in x) r[n] += x[n] * w; return r; }
 // いまの戦い方。陣形や攻め方を試合中に変えたら作りなおす
-export function wayNow(m, t) { const tm = m.tm[t], mind = t === m.user ? Math.sign(m.mental[t]) : 0, key = tm.form0 + mind; if (tm.wkey !== key) { tm.wkey = key; tm.way = wayOf(m.teams[t].style, tm.form0, mind); } return tm.way; }
+export function wayNow(m, t) { const tm = m.tm[t], mind = t === m.user ? Math.sign(m.mental[t]) : 0; if (tm.wform !== tm.form0 || tm.wmind !== mind) { tm.wform = tm.form0; tm.wmind = mind; tm.way = wayOf(m.teams[t].style, tm.form0, mind); } return tm.way; }
 // 奪った直後に走り出す選手。前にいる順で、球より大きく後ろの人は行かない
 export const breakers = (field, own, s, n) => field.filter((p) => p !== own && p.role !== 'DF' && p.run <= 0 && p.en > 0.2 && !p.y0.keep && (p.z - own.z) * s > -9).sort((a, b) => (b.z - a.z) * s).slice(0, Math.round(n));
 // 自動の選手が渡す先の好み。外へ集めるか、真ん中へ集めるか

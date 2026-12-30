@@ -9,6 +9,7 @@ import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { audio } from '../audio/audio.js';
 import { h, btn, shirt, icon, clear, buzz, star, coin } from './dom.js';
+import { DAN, wazaAim } from '../modes/waza.js';
 import { clamp, clamp01 } from '../core/math.js';
 
 const SET_TXT = { corner: 'コーナーキック', goalkick: 'ゴールキック', throw: 'スローイン', free: '反則　続けてパス', fk: 'フリーキック' };
@@ -17,6 +18,7 @@ const KNACK = [
   ['芯', 'シュートは、力の輪が白い帯に入った所で離す', (d) => (d.fin.core || 0) > 2], ['ぴたり', '味方のパスが届く寸前に、次のパスかシュートを押す', (d) => (d.rec.just || 0) > 7],
   ['見切り', '相手が足を出した瞬間に「かわす」', (d) => (d.rec.dodge || 0) > 2], ['花びら', 'シュートを押したまま上へはじくと、キーパーを越す', (d) => d.fin.petal], ['柳', 'シュートを押したまま横へはじくと、大きく曲がる', (d) => d.fin.willow], ['つばめ返し', '浮いた球を、ゴールに背を向けて待ち、シュートを押す', (d) => d.fin.swallow],
 ];
+const aim = (d, cfg) => { const w = cfg.match?.noClock || cfg.judge ? null : wazaAim(d, cfg.level); return w ? h('p', { class: 'vsk' }, h('b', null, w.name), `${w.t}と${DAN[cfg.level + 1]}`) : ''; };
 const knack = (d) => { if (!d.tut) return ''; const l = KNACK.filter((x) => !x[2]({ ...d, fin: d.fin || {} })), x = l[d.rec.match % l.length]; return x ? h('p', { class: 'vsk' }, h('b', null, x[0]), x[1]) : ''; };
 
 export class Play {
@@ -36,7 +38,7 @@ export class Play {
 
   vs() {
     const T = this.cfg.teams, side = (i) => { const k = this.kits[i], c = mainColor(k); return h('div', { class: 'vs' + i, style: { background: c, color: luma(c) > 0.55 ? '#17181c' : '#ffffff' } }, h('div', null, shirt(k, 118, T[i].players[6].num), h('h2', null, T[i].name), h('p', null, `${STYLES[T[i].style]?.name || ''}　戦力 ${T[i].str}`))); };
-    this.vsEl = h('div', { class: 'vs' }, side(1), side(0), h('div', { class: 'vsm' }, h('small', null, this.cfg.label || ''), h('b', null, '対')), knack(this.app.data), h('p', { class: 'vst' }, 'タップで開始')); this.hud.el.append(this.vsEl);
+    this.vsEl = h('div', { class: 'vs' }, side(1), side(0), h('div', { class: 'vsm' }, h('small', null, this.cfg.label || ''), h('b', null, '対')), knack(this.app.data) || aim(this.app.data, this.cfg), h('p', { class: 'vst' }, 'タップで開始')); this.hud.el.append(this.vsEl);
   }
   begin() { if (this.state !== 'intro') return; this.state = 'play'; this.busy = false; const e = this.vsEl; if (e) { e.classList.add('out'); setTimeout(() => e.remove(), 500); this.hud.wipe(0); } this.view.mode = 'play'; this.view.rig.cut(); this.m.start(); this.cfg.judge && this.say(this.cfg.judge.c.desc); this.cfg.tutorial?.init(this); }
   say(t) { this.hud.say(t); }

@@ -3,6 +3,7 @@ import { clamp, clamp01, lerp, hyp, invLerp, wrapAngle, segDist } from '../core/
 import { F } from './ball.js';
 import { studyCover, studyLoose, studyPair, studyPress, studySpot, studyStep } from './study.js';
 import { breakers, laneBias, near2, wayNow } from './tactic.js';
+import { feintSide } from './dribble.js';
 import { dodgeKeeper, nearOpen, pickFinish } from './duel.js';
 
 // p がフリーのボールに追いつける最短地点
@@ -296,7 +297,7 @@ export function thinkTeam(m, t, dt) {
     let x = p.bx, z = p.bz, urgent = false;
     if (mk) {
       const q = mk[1], gx = goalX - q.x, gz = goalZ - q.z, gd = hyp(gx, gz) || 1;
-      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2) + studyLoose(st, s, q); // やさしい相手ほど、離れてついてくる
+      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2) + (st.w ? studyLoose(st, s, q) : 0); // やさしい相手ほど、離れてついてくる
       const mx = q.x + (gx / gd) * tight + q.vx * 0.25 + (bx - q.x) * 0.06, mz = q.z + (gz / gd) * tight + q.vz * 0.25 + (bz - q.z) * 0.06;
       const w = clamp01(1.15 - hyp(q.x - p.bx, q.z - p.bz) / (13 + way.man * 14));
       x = lerp(x, mx, w); z = lerp(z, mz, w);
@@ -309,7 +310,7 @@ export function thinkTeam(m, t, dt) {
     if (p.y0.hunt && own && !own.gk && live && hyp(p.x - own.x, p.z - own.z) < p.y0.hunt) { m.chase(p, 0.5); continue; }
     // 負けている終盤は、2人目も奪いに来る
     if (mood > 0.4 && own && !own.gk && live && p === nearestExcept(field, own, presser) && hyp(p.x - own.x, p.z - own.z) < 11) { m.chase(p, 0.5 * mood); continue; }
-    if (p === cover && live && studyPair(st, s, own, p)) { m.chase(p, 0.45); continue; }
+    if (p === cover && live && st.w && studyPair(st, s, own, p)) { m.chase(p, 0.45); continue; }
     if (p === cover) { x = cv.x; z = cv.z; urgent = hyp(x - p.x, z - p.z) > 2.5; }
     // 抜かれたら全力で戻る
     if ((bz - p.z) * s < -2 && live) urgent = true;
@@ -401,7 +402,7 @@ export function carrierAI(m, p, dt) {
     if (act === 'pass') { const q = arg; p.pend = { t: 0.05, fn: () => { if (kind === 'lob' && q && m.cross !== false && Math.abs(p.x) > 9 && p.z * s > F.HL - 13) m.cross = true; m.pass(p, q ? 0 : -Math.sign(p.x) * 0.3, q ? 0 : s, kind, q); } }; return; }
     if (dodgeKeeper(m, p, m.gkOf(1 - p.team))) { const a = p.h + (r.chance(0.5) ? 0.8 : -0.8); m.feint(p, Math.sin(a), Math.cos(a)); } // 出てきたキーパーを切り返す
     // かわす
-    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.02 + p.st.dri / 350 + fx.feint + m.rash(no.p, p) * 0.3)) { const a = Math.atan2(no.p.x - p.x, no.p.z - p.z) + (r.chance(0.5) ? 0.9 : -0.9); m.feint(p, Math.sin(a), Math.cos(a)); }
+    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.02 + p.st.dri / 350 + fx.feint + m.rash(no.p, p) * 0.3)) { const a = feintSide(m, p, no.p); m.feint(p, Math.sin(a), Math.cos(a)); }
     steer(m, p, s);
   }
   const v = m.vmax(p) * (faced > 0.4 && m.time > (p.pushT || 0) ? 0.72 : press < 3 || p.sprintT ? 1.15 : 1);
