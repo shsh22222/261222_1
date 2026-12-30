@@ -34,6 +34,7 @@ export const LEVELS = [
 const between = (a, b, k) => { if (!k || !b) return a; const r = { ...a }; for (const n in a) if (typeof a[n] === 'number') r[n] = lerp(a[n], b[n], k); return r; };
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
 
+const BARE = [0.6, 2.4]; // 奪いやすさ。足元に収めているとき、球がさらされているとき
 const SNAP_P = 12, SNAP_B = 4;
 export const SWEET = 0.66; // 「芯」の真ん中（押した長さ 0〜1）
 
@@ -550,7 +551,7 @@ export class Match {
     for (const p of this.players) {
       if (p.out || p.gk || p.cd > 0 || p.state === 'slide' || p.state === 'fall' || p.state === 'over' || p.state === 'divehead') continue;
       // 蹴られてから反応するまでは、球の正面に体がある相手だけに当たる（横に密着していただけ、すれ違っただけでは奪えない）
-      if (from && p.team !== from.team && age < this.lv(p.team).lag) { const rx = p.x - ox, rz = p.z - oz; if (rx * b.vx + rz * b.vz < 0.3 * sp || Math.abs(rx * b.vz - rz * b.vx) > 0.38 * sp) continue; }
+      if (from && p.team !== from.team && age < this.lv(p.team).lag && !this.reads(p)) { const rx = p.x - ox, rz = p.z - oz; if (rx * b.vx + rz * b.vz < 0.3 * sp || Math.abs(rx * b.vz - rz * b.vx) > 0.38 * sp) continue; }
       let { d } = segDist(p.x, p.z, ox, oz, b.x, b.z);
       if (from && p.team !== from.team && this.isUser(from)) d += this.aid * 0.32; // 手助け: 足元の取り合いは受け手が優先
       if (d < 1.15 && d < bd) { bd = d; best = p; }
@@ -581,8 +582,8 @@ export class Match {
     }
     if (q && bd < 1.05) { this.queue = null; this.firstTime(p, q); return true; }
     const lv = this.lv(p.team), ease = Math.max(0.1, (from && this.isUser(from) && p.team !== from.team ? 1 - this.aid * 0.32 : 1) - (from ? this.fx[from.team].slip + from.k.slip + (this.passSure || 0) : 0)), cut = Math.min(0.97, lv.cut + (lv.cut < 1 ? p.k.cut : 0)); // 手助け: 味方のパスは切られにくい
-    if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : lv.reach * (ease * 0.4 + 0.6))) return false;
-    if (from && p.team !== from.team && age < lv.lag && !this.rng.chance(cut * ease)) { p.cd = 0.3; return false; } // 反応する前の足元は、抜けることもある（股抜き）
+    if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : lv.reach * (ease * 0.4 + 0.6) + (this.reads(p) ? 0.2 : 0))) return false;
+    if (from && p.team !== from.team && age < lv.lag && !this.reads(p) && !this.rng.chance(cut * ease)) { p.cd = 0.3; return false; } // 反応する前の足元は、抜けることもある（股抜き）
     // 速い球は、受ける準備がないと体に当たって弾む
     const expect = this.passTo === p || this.last?.team === p.team;
     if (sp > (expect ? 23 : 15.5)) {
@@ -864,35 +865,77 @@ export class Match {
     const o = this.owner, b = this.ball;
     // スライディングの当たり
     for (const p of this.players) if (p.state === 'slide' && p.t < 0.55 && !p.hit) this.slideHit(p);
-    if (!o || o.gk || o.prot > 0 || o.feint > 0) return;
+    if (o !== this.had0) { this.had0 = o; this.gotAt = this.time; }
+    for (const p of this.players) if (p.poke) this.pokeStep(p, dt);
+    if (!o || o !== this.owner || o.gk || o.prot > 0 || o.feint > 0) return;
+    const bare = this.bare(o);
     for (const p of this.players) {
       if (p.team === o.team || p.out || p.gk || p.stun > 0 || p.state !== 'run' || p.tackleCd > 0) continue;
       const d = hyp(p.x - b.x, p.z - b.z), lv = this.lv(p.team);
       // 触れる距離に入った瞬間には奪えない。体を寄せ続けるほど奪いやすくなるので、持つ側は気づいてから逃げられる
       if (d > 0.92) { p.duel = Math.max(0, (p.duel || 0) - dt * 2); continue; }
       p.duel = Math.min(1, (p.duel || 0) + dt / lv.grip);
-      const press = this.isCtrl(p) ? (this.held.press ? 1.35 : 1) : p.presser ? 0.9 : 0.45;
+      const press = this.isCtrl(p) ? (this.held.press ? 0.9 : this.stick.m < 0.12 ? 1 + this.aid : 1) : p.presser ? 0.9 : 0.45;
+      // 指を離して構えているときは、やさしい難度ほど自然に足が出る（任せていて勝手に失点しないように）
       const back = Math.cos(p.h - o.h) > 0.55 ? 0.45 : 1; // 後ろからは奪いにくい
-      const rate = 2.1 * press * back * lerp(0.55, 1.5, clamp01(0.5 + (p.st.def - o.st.dri) / 90)) * (o.sprint ? 1.25 : 1) * lv.steal * p.duel * 1.35 * this.fx[p.team].steal * p.k.steal * this.fx[o.team].hold * o.k.hold;
-      if (this.rng.chance(rate * dt)) { this.steal(p, o); return; }
+      const rate = 2.1 * press * back * lerp(0.55, 1.5, clamp01(0.5 + (p.st.def - o.st.dri) / 90)) * (o.sprint ? 1.25 : 1) * lv.steal * p.duel * lerp(BARE[0], BARE[1], bare) * this.fx[p.team].steal * p.k.steal * this.fx[o.team].hold * o.k.hold;
+      if (this.rng.chance(rate * dt)) { this.steal(p, o, bare > 0.6); return; }
     }
   }
-  steal(p, o) {
-    const b = this.ball;
+  // 足元がどれだけ空いているか 0〜1。走って球が足から離れた、受けたばかり、向きを変えている途中。どれも見て分かる
+  bare(o) {
+    if (o.feint > 0) return 0;
+    const b = this.ball, turn = o.spd > 2 && (o.dx || o.dz) ? invLerp(1.1, 1.9, Math.abs(wrapAngle(Math.atan2(o.dx, o.dz) - o.h))) : 0;
+    return clamp01(Math.max(invLerp(0.88, 1.06, hyp(b.x - o.x, b.z - o.z)), turn, this.time - this.gotAt < 0.22 ? 0.8 : 0));
+  }
+  // 飛びこみの勢い 0〜1。全力で突っこむほど、切り返されると止まれない。止まって構えた相手は抜きにくい
+  rash(q, o) { const x = o.x - q.x, z = o.z - q.z, d = hyp(x, z) || 1; return invLerp(2, 6.5, (q.vx * x + q.vz * z) / d); }
+  // 読み: 蹴られた瞬間に、もうその道に立っていたか、道へ走りこんでいた。反応の遅れは指の遅れだけになる（操作している選手だけ。自動の選手は lag で反応する）
+  reads(p) {
+    const f = this.passFrom; if (!f || !this.isCtrl(p) || f.team === p.team || this.held.press) return false; // 押しつづけて球だけを追っている間は、道が見えていない
+    if (p.readAt !== this.passAt) { const b = this.ball, v = hyp(b.vx, b.vz) || 1, x = p.x - b.x, z = p.z - b.z, side = (x * b.vz - z * b.vx) / v, off = Math.abs(side), shut = -Math.sign(side) * (p.vx * b.vz - p.vz * b.vx) / v; p.readAt = this.passAt; p.readOk = this.passKind !== 'lob' && x * b.vx + z * b.vz > 0 && (off < 0.6 || (off < 2.8 && shut > 3 && -(p.vx * x + p.vz * z) < 0.7 * p.spd * hyp(x, z))); }
+    return p.readOk;
+  }
+  // 構えて待たれている度合い 0〜1。自分のゴールとの間に立ち、近い間合いで止まっている相手
+  facedBy(q, o) { const s = this.dir(o.team), x = q.x - o.x, z = (q.z - o.z) * s, d = hyp(x, z); return z > 0.2 && Math.abs(x) < z * 2 + 0.6 && d < 4.5 ? (1 - this.rash(q, o)) * clamp01((4.5 - d) / 1.2) : 0; }
+  // 足を出す（プレスを短く押す）。空いた瞬間に合えばきれいに奪え、隠された球へ出すと足が止まって抜かれる
+  poke(p) {
+    const o = this.owner; if (!o || o.team === p.team || o.gk || p.state !== 'run' || p.stun > 0 || p.tackleCd > 0 || p.poke || hyp(p.x - this.ball.x, p.z - this.ball.z) > 2.2) return false;
+    p.poke = { t: 0, b: 0 }; this.setState(p, 'pass', 0.24); p.foot = 1; return true;
+  }
+  pokeStep(p, dt) {
+    const k = p.poke, o = this.owner, b = this.ball; k.t += dt;
+    if (!o || o.team === p.team || o.gk) { p.poke = null; if (o !== p) { p.stun = 0.3; p.tackleCd = 0.6; } return; } // 先にはたかれた
+    const ex = b.x + b.vx * 0.05 - p.x, ez = b.z + b.vz * 0.05 - p.z, d = hyp(ex, ez) || 1, v = Math.min(this.vmax(p) * 1.25, d * 14);
+    p.vx = (ex / d) * v; p.vz = (ez / d) * v; k.b = Math.max(k.b, this.bare(o));
+    if (d < 0.8 && k.t > 0.06 && o.prot <= 0 && o.feint <= 0 && (k.b > 0.6 || k.t > 0.14)) {
+      p.poke = null; const back = Math.cos(p.h - o.h) > 0.55 && hyp(p.x - o.x, p.z - o.z) < d ? 0.5 : 1; // 体の後ろからでは届かない
+      if (this.rng.chance(clamp((lerp(0.05, 0.94, k.b) + (p.st.def - o.st.dri) / 260) * back * this.fx[p.team].steal ** 0.3, 0.04, 0.97))) this.steal(p, o, k.b > 0.6); else this.lunged(p, o);
+    } else if (k.t > 0.24) { p.poke = null; this.lunged(p, o); }
+  }
+  // きれいに奪った: 倒していた向きへそのまま運び出し、少しのあいだ足が速い。奪われた選手は逆を向いたまま置いていかれる
+  burst(p, o) {
+    const s = this.dir(p.team), c = this.isCtrl(p) && this.stick.m > 0.3, x = c ? this.stick.x : p.x < o.x ? -0.35 : 0.35, z = c ? this.stick.z : s, v = this.vmax(p);
+    p.vx = x * v; p.vz = z * v; p.zip = this.time + 1.4; p.prot = 0.7; o.stun = 0.75;
+    if (this.isUser(p)) this.jolt(0.12, 0.3);
+  }
+  lunged(p, o) { p.stun = 0.55; p.tackleCd = 0.9; p.duel = 0; o.prot = Math.max(o.prot, 0.25); if (!this.isCtrl(o)) o.think = Math.min(o.think, 0.05); }
+  steal(p, o, clean = false) {
+    const b = this.ball; p.poke = null;
     this.stats[p.team].tackle++; p.s.tk++;
     this.addGauge(p.team, p.z * this.dir(p.team) > 0 ? 0.1 : 0.06); // 相手の陣地で奪うと大きくたまる
     o.stun = 0.45; o.cd = 0.6; o.pend = null;
     p.tackleCd = 0.5;
     this.prevPass = null; this.passFrom = null; const got = () => this.won(p);
-    if (this.rng.chance(0.68)) {
-      this.owner = p; this.setLast(p); got(); p.prot = 0.55; p.x0 = p.x; p.z0 = p.z; this.passTo = null;
+    if (this.rng.chance(clean ? 0.94 : 0.62)) {
+      this.owner = p; this.setLast(p); got(); p.prot = 0.55; if (clean) this.burst(p, o); p.x0 = p.x; p.z0 = p.z; this.passTo = null;
       if (this.isUser(p)) this.setCtrl(p);
     } else {
       this.owner = null; this.setLast(p); got();
       const a = p.h + this.rng.range(-0.9, 0.9), v = this.rng.range(4, 7);
       b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = 1; this.predTick = 0; p.cd = 0.12;
     }
-    this.ev('steal', { p, from: o });
+    this.ev('steal', { p, from: o, clean });
   }
   slide(p) {
     if (p.state !== 'run' || p.stun > 0 || p.tackleCd > 0 || p === this.owner) return false;
@@ -919,6 +962,7 @@ export class Match {
         if (o.feint > 0) { this.beaten(o, p); return; }
         if (o.k.ride > 0 && this.rng.chance(Math.min(0.55, o.k.ride))) { this.beaten(o, p); return; } // 技巧の選手は、足を出されても引いて残す
         const fromBack = Math.cos(p.h - o.h) > 0.5;
+        if (!fromBack && this.rng.chance(clamp(0.6 + (o.st.dri - p.st.def) / 200, 0.3, 0.8) * (1 - this.bare(o)))) { this.beaten(o, p); return; } // 足元に収まった球へ滑ると、ひょいとかわされる
         if (fromBack && this.rng.chance(0.4)) { this.foul(p, o); return; }
         this.stats[p.team].tackle++; p.s.tk++;
         this.addGauge(p.team, 0.08);
@@ -956,7 +1000,7 @@ export class Match {
     // 抜けるのは一番近い相手（かわし屋は2人まで）。続けて使うほど読まれる
     const near = this.players.filter((q) => q.team !== p.team && !q.out && !q.gk && q.stun <= 0).map((q) => ({ q, d: hyp(q.x - p.x, q.z - p.z) })).filter((e) => e.d < 2.3 + fx.wide).sort((a, c) => a.d - c.d).slice(0, fx.wide > 0.3 ? 2 : 1);
     let hit = false;
-    for (const { q, d } of near) if (this.rng.chance(clamp((this.isUser(p) ? 0.5 + this.aid * 0.2 : 0.55) + fx.feint + p.k.feint + (p.st.dri - q.st.def) / 110 + (1.6 - d) * 0.2, 0.2, 0.95) * fresh)) { q.stun = 0.75 * fx.dizzy; hit = true; this.atk[p.team].beats++; }
+    for (const { q, d } of near) if (this.rng.chance(clamp((this.isUser(p) ? 0.5 + this.aid * 0.2 : 0.55) + fx.feint + p.k.feint + (p.st.dri - q.st.def) / 110 + (1.6 - d) * 0.2 + this.rash(q, p) * 0.24 - 0.06, 0.15, 0.95) * fresh)) { q.stun = 0.75 * fx.dizzy; hit = true; this.atk[p.team].beats++; }
     if (hit) { this.addGauge(p.team, 0.05 * fx.beatG * p.k.beatG * fresh); this.ev('beat', { p }); }
     else if (near.length) { const q = near[0].q; p.feint = 0; p.vx *= 0.5; p.vz *= 0.5; p.stun = 0.35; q.duel = 1; q.tackleCd = 0; this.ev('read', { p, from: q }); } // 読まれると足が止まり、足元が空く
     return true;
@@ -1435,7 +1479,7 @@ export class Match {
     const hold = this.time - t0;
     if (this.phase === 'set' && this.set && this.isUser(this.set.taker)) { if (a === 'pass') this.takeSet('ground'); else if (a === 'through' || a === 'shoot') this.takeSet('lob'); return; }
     if (this.phase !== 'play') return;
-    const o = this.owner;
+    const o = this.owner; if (a === 'press' && hold < 0.22 && this.ctrl) this.poke(this.ctrl); // 短く押すと足を出し、押しつづけると寄せる
     if (o?.gk && this.isUser(o)) { if (a !== 'zone' && a !== 'feint' && t0 >= this.time - o.holdT) keeperOut(this, o, a, hold, this.aimDir(t0)); return; } // 取る前から押していたボタンでは出さない
     const p = this.ctrl;
     if (!p) return;

@@ -1,10 +1,10 @@
 // 試合の記録。実況・新聞・選手の代名詞・敵将の研究は、どれもこの記録から生まれる
 // 1件 = { k, t:分, h:前後半, z:起こした側 0自分 1相手, i:選手の番目, x,d:場所(横, ゴールまでの距離。攻める側から見て右が+), sc:その時の点 [自分,相手], … }。数字と文字だけなので、そのまま保存できる
 import { F } from './ball.js';
-const at = (m, p) => ({ i: p.idx, x: +(p.x * -m.dir(p.team)).toFixed(1), d: Math.round(Math.hypot(p.x, p.z - m.dir(p.team) * F.HL)) });
+const at = (m, p) => ({ i: p.idx, x: +(p.x * -m.dir(p.team)).toFixed(1) + 0, d: Math.round(Math.hypot(p.x, p.z - m.dir(p.team) * F.HL)) });
 const NOTE = {
   shot: (m, e) => ({ z: e.p.team, ...at(m, e.p), pw: +e.power.toFixed(2), on: e.on ? 1 : 0, sweet: e.sweet ? 1 : 0, fl: e.fl || '', air: e.air || '', weak: e.weak ? 1 : 0 }),
-  goal: (m, e) => ({ z: e.team, ...at(m, e.p), own: e.own ? 1 : 0, a: e.assist ? e.assist.idx : -1, how: (e.how || []).slice(0, 4), gx: +((e.x || 0) * -m.dir(e.team)).toFixed(1), gy: +(e.y || 0).toFixed(1), pair: e.pair || 0, sp: m.special?.kind || '' }),
+  goal: (m, e) => ({ z: e.team, ...at(m, e.p), own: e.own ? 1 : 0, a: e.assist ? e.assist.idx : -1, how: (e.how || []).slice(0, 4), gx: +((e.x || 0) * -m.dir(e.team)).toFixed(1) + 0, gy: +(e.y || 0).toFixed(1), pair: e.pair || 0, sp: m.special?.kind || '' }),
   save: (m, e) => ({ z: e.p.team, i: e.p.idx, how: e.k, by: [...m.log].reverse().find((x) => (x.k === 'shot' || x.k === 'launch') && x.z !== e.p.team)?.i ?? -1 }),
   miss: (m, e) => (e.p ? { z: e.p.team, i: e.p.idx, near: e.near ? 1 : 0 } : null),
   post: (m) => (m.shotBy ? { z: m.shotBy.team, i: m.shotBy.idx } : null),
