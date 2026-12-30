@@ -98,7 +98,7 @@ export class Match {
           id: this.players.length, team: t, idx: i, d, name: d.name, num: d.num, gk: i === 0, role: slot[0], sr: slot[3], st: up ? Object.fromEntries(Object.entries(d.st).map(([k, v]) => [k, clamp(v + up, 1, 99)])) : d.st, k: playerFx(d), y0: playFx(d, slot[3]), foot: 1, // k: 特技 / y0: プレースタイル / foot: いま蹴る足(1右 -1左)
           x: 0, z: 0, y: 0, vx: 0, vz: 0, h: 0, dx: 0, dz: 0, spd: 0, sprint: false,
           state: 'run', t: 0, dur: 0, cd: 0, stun: 0, en: 1, enMax: 1, phase: this.rng.next() * 6, lean: 0, v1: 0, v2: 0,
-          out: !!(o.missing && o.missing[t] && o.missing[t].includes(i)), yellow: 0, feint: 0, prot: 0, think: this.rng.next() * 0.3, tx: 0, tz: 0, spotT: 0, run: 0, tackleCd: 0, headCd: 0,
+          out: !!(o.missing && o.missing[t] && o.missing[t].includes(i)), yellow: 0, feint: 0, prot: 0, think: this.rng.next() * 0.3, tx: 0, tz: 0, spotT: 0, run: 0, rk: '', cue: 0, tackleCd: 0, headCd: 0,
           s: { g: 0, a: 0, sh: 0, pa: 0, po: 0, tk: 0, sv: 0, r: 6 },
         });
       });
@@ -633,10 +633,17 @@ export class Match {
     }
     this.passFrom = null; this.passTo = null;
     this.setLast(p); if (prev && prev.team !== p.team) this.won(p);
-    if (hyp(b.vx, b.vz) > 6 || b.y > 0.6) this.setState(p, 'trap', 0.18);
+    if (hyp(b.vx, b.vz) > 6 || b.y > 0.6) { if (this.flow(p)) { this.setState(p, 'run'); } else this.setState(p, 'trap', 0.18); }
     this.ev('trap', { p });
     p.think = Math.max(p.think, this.lv(p.team).think * 0.8 + 0.1);
     if (this.isUser(p)) this.setCtrl(p);
+  }
+  // 最初のひと触り。進む向きへ倒したまま受けると、止まらずに流して運び出せる（前に相手がいれば、そこへ突っこむことになる）。指を止めて受ければ、足元に収める
+  flow(p) {
+    if (this.ball.y > 0.6 || p.spd < 2.5) return false; const s = this.dir(p.team), me = this.isCtrl(p), a = me ? Math.atan2(this.stick.x, this.stick.z) : Math.atan2(-p.x * 0.3, s * F.HL - p.z);
+    if (me ? this.stick.m < 0.5 : p.z * s > F.HL - 9) return false; if (Math.abs(wrapAngle(a - p.h)) > 1.1) return false; if (me) return true;
+    for (const q of this.players) if (q.team !== p.team && !q.out && !q.gk) { const x = q.x - p.x, z = q.z - p.z, d = hyp(x, z); if (d < 8 && x * Math.sin(a) + z * Math.cos(a) > 0) return false; } // 自動で動く選手は、前が空いているときだけ
+    return true;
   }
   // つながったパスと、奪った瞬間を覚えておく（決まり手と、特技「切り替え」に使う）
   linked(a, b) { const k = this.atk[b.team]; k.passes++; k.via = this.passKind; k.fromGk = a.gk; if (!k.ids.length) { k.ids.push(a.id); k.times.push(this.time); } k.ids.push(b.id); k.times.push(this.time); }
@@ -668,16 +675,18 @@ export class Match {
     let best = null, bs = 1e9;
     const s = this.dir(p.team), th = kind === 'through';
     const has = hyp(dx, dz) > 0.15, a = has ? Math.atan2(dx, dz) : p.h, aid = this.isUser(p) ? this.aid : 0;
+    // 見えている位置と、走っていく先のどちらへ倒しても、その味方をねらったとみなす
+    const off = (m) => Math.min(Math.abs(wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - a)), Math.abs(wrapAngle(Math.atan2(m.x + m.vx * 0.45 - p.x, m.z + m.vz * 0.45 + (th ? s * 4 : 0) - p.z) - a)));
+    let near = 9; if (has) for (const m of this.players) if (m.team === p.team && m !== p && !m.out && !m.gk && hyp(m.x - p.x, m.z - p.z) > 3) near = Math.min(near, off(m)); // 倒した向きにいちばん近い味方。そこから外れた味方は選びにくくして、「そっちじゃない」をなくす
     for (const m of this.players) {
       if (m.team !== p.team || m === p || m.out) continue;
       const lx = m.x + m.vx * 0.45, lz = m.z + m.vz * 0.45, d = hyp(m.x - p.x, m.z - p.z), f = clamp((m.z - p.z) * s, -8, 10);
-      // 見えている位置と、走っていく先のどちらへ倒しても、その味方をねらったとみなす
-      const ad = Math.min(Math.abs(wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - a)), Math.abs(wrapAngle(Math.atan2(lx - p.x, lz + (th ? s * 4 : 0) - p.z) - a)));
+      const ad = off(m);
       if (ad > (wide || (has ? 1.15 + aid * 0.2 : 1.6)) || d < 2) continue;
       let safe = this.laneSafety(p.x, p.z, lx, lz, p.team);
       if (aid && kind !== 'lob') safe = lerp(safe, clamp01(this.passMargin(p, m, lx, lz, groundSpeed(d, th ? 5 : 8, this.wet)).m / 0.3 + 0.25), aid); // 本当に通るかまで見て選ぶ
       const open = Math.min(7, this.nearestOpp(m.x, m.z, p.team).d);
-      const c = ad * ad * (has ? 3.9 - aid * 1.7 : 0.6) + ad * (0.5 + aid * 0.8) + (1 - safe) * (kind === 'lob' ? 0.1 : 0.4 + aid * 0.9) * (has ? clamp01((ad - 0.12) / 0.3) * 0.75 + 0.25 : 1) + (7 - open) * 0.22 + Math.max(0, d - 18) * 0.05 + Math.max(0, 5 - d) * 0.5 + (m.gk ? 1.8 : 0) - f * (th ? 0.05 : 0.04) - (th && m.run > 0 ? 0.3 : 0);
+      const c = ad * ad * (has ? 3.9 - aid * 1.7 : 0.6) + ad * (0.5 + aid * 0.8) + (1 - safe) * (kind === 'lob' ? 0.1 : 0.4 + aid * 0.9) * (has ? clamp01((ad - 0.12) / 0.3) * 0.75 + 0.25 : 1) + (7 - open) * 0.22 + Math.max(0, d - 18) * 0.05 + Math.max(0, 5 - d) * 0.5 + (m.gk ? 1.8 : 0) - f * (th ? 0.05 : 0.04) - (th && m.run > 0 && !(m.cue > 0) && m.rk !== 'come' ? 0.3 : 0) + (near < 0.4 ? Math.max(0, ad - near - 0.08) * 2.4 : 0);
       if (c < bs) { bs = c; best = m; }
     }
     return best || !aid || wide ? best : this.pickTarget(p, dx, dz, kind, 2.5); // 倒した先に誰もいなければ、近い向きの味方を探す
@@ -708,8 +717,13 @@ export class Match {
     const D = hyp(x - b.x, z - b.z) || 1, nx = -(z - b.z) / D, nz = (x - b.x) / D;
     // ずらせる幅。相手チームは難しさ（正確さ）に応じて狭くなる
     const k = this.isUser(p) ? 1 : clamp01(1.9 - this.lv(p.team).err * 0.9);
-    if (th) for (const run of [4, 6.5, 9, 12]) for (const lat of [0, -2.5, 2.5]) C.push([m.x + m.vx * 0.5 + lat + (hyp(dx, dz) > 0.2 ? dx * 1.5 : 0) - Math.sign(m.x) * 0.6, m.z + m.vz * 0.4 + s * run, 4.5, Math.abs(lat) * 0.02 - run * 0.035], [m.x + m.vx * 0.5 + lat, m.z + m.vz * 0.4 + s * run, 7, 0.05 + Math.abs(lat) * 0.02 - run * 0.035]);
+    if (th) C.push([m.x + m.vx * 0.4, m.z + m.vz * 0.4 + s * 0.8, 8, 0.16]); // 走り出す前や、裏が消えたあとのスルーは、足元に届く
+    // 走っている勢いのぶんだけ、先の場所へ出せる。止まっている味方、誘っている味方へは足元、一気に走り出した味方へは裏へ
+    const far = th ? 3 + Math.max(0, m.vz * s) * 1.4 + Math.abs(m.vx) * 0.4 : 0;
+    if (th) for (const run of [2.5, 4, 6.5, 9, 12].filter((v) => v <= far)) for (const lat of [0, -2.5, 2.5]) C.push([m.x + m.vx * 0.5 + lat + (hyp(dx, dz) > 0.2 ? dx * 1.5 : 0) - Math.sign(m.x) * 0.6, m.z + m.vz * 0.4 + s * run, 4.5, Math.abs(lat) * 0.02 - run * 0.035], [m.x + m.vx * 0.5 + lat, m.z + m.vz * 0.4 + s * run, 7, 0.05 + Math.abs(lat) * 0.02 - run * 0.035]);
     else for (const va of k > 0.5 ? [7.5, 10.5] : [7.5]) for (const o of k > 0.1 ? [0, 0.7, -0.7, 1.4, -1.4] : [0]) for (const g of [1, 0.4]) C.push([lerp(m.x, x, g) + nx * o * k, lerp(m.z, z, g) + nz * o * k, va, Math.abs(o) * 0.05 + (va > 8 ? 0.05 : 0) + (1 - g) * 0.06]);
+    // スルーは、倒した向きの延長線上に、走り込める場所があればそこへ出す。同じ味方でも、内側と外側のどちらの裏へ出すかを選べる
+    if (th && hyp(dx, dz) > 0.2) for (let r = 8; r <= 24; r += 2.5) { const L = hyp(dx, dz), px = b.x + (dx / L) * r, pz = b.z + (dz / L) * r, up = (pz - m.z) * s, e = hyp(px - m.x, pz - m.z); if (up > 1 && e < far + 1 && Math.abs(px) < F.HW - 1.5 && Math.abs(pz) < F.HL - 2) C.push([px, pz, 5, -0.14 - Math.min(up, 11) * 0.035]); }
     let best = null, bs = -99;
     for (const [cx, cz, va, pen] of C) {
       const tx = clamp(cx, -F.HW + 1.2, F.HW - 1.2), tz = clamp(cz, -F.HL + 1.5, F.HL - 1.5), v0 = groundSpeed(hyp(tx - b.x, tz - b.z), va, this.wet), r = this.passMargin(p, m, tx, tz, v0), sc = Math.min(r.m, 0.45) - pen - (th ? 0 : r.t * 0.05);

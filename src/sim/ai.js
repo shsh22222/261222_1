@@ -77,11 +77,35 @@ function support(m, p, o, ox, oz, s, field) {
   for (const a of SUP[p.sup === 3 && Math.abs(ox) > F.HW - 9 ? 4 : p.sup]) for (const r of [p.sup === 1 ? 7.5 : 6.5, 9, 12]) { const x = ox + Math.sin(a) * r * side, z = oz + Math.cos(a) * r * s; if (Math.abs(x) < F.HW - 1.2 && Math.abs(z) < F.HL - 3) at(x, z, 0); }
   p.tx = bx; p.tz = bz; p.supOf = o.id;
 }
-// 縦に走る先の候補から、守備のいない所を選ぶ
-function freeLane(m, p, s) {
-  let best = p.x, bs = -99; const way = laneOf(p, s), side = way === 'in' ? -0.22 : way === 'out' ? 0.22 : 0, z = Math.min(F.HL - 6, p.z * s + 11) * s;
-  for (const k of [0, -5, 5, -9, 9]) { const x = clamp(p.x + k, -F.HW + 3, F.HW - 3), v = Math.min(7, m.nearestOpp(x, z, p.team, true).d) - Math.abs(k) * 0.12 + m.rng.range(0, 2.5) + Math.abs(x) * side; if (v > bs) { bs = v; best = x; } }
+// 走る先を選ぶ。球から見て道が通っていて、守備の間が空いている所。want はその動き出しが向かいたい横のずれ
+function freeLane(m, p, s, want = 0, b = m.ball) {
+  let best = p.x, bs = -99; const z = Math.min(F.HL - 6, p.z * s + 9) * s;
+  for (const k of [0, -4, 4, -8, 8]) {
+    const x = clamp(p.x + k, -F.HW + 3, F.HW - 3); let near = 6; for (const q of m.players) if (q.team !== p.team && !q.out && !q.gk) near = Math.min(near, hyp(q.x + q.vx * 0.35 - x, q.z + q.vz * 0.35 - z), segDist(q.x + q.vx * 0.25, q.z + q.vz * 0.25, p.x, p.z, x, z).d + 1.5); // 走る道の途中に立っている相手も避ける
+    const v = near + m.laneSafety(b.x, b.z, x, z, p.team) * 3 - Math.abs(k - want) * 0.14 + m.rng.range(0, 1); if (v > bs) { bs = v; best = x; }
+  }
   return best;
+}
+// 動き出しの形。まず cue 秒だけ逆へ誘って守備をずらし（まだ足元でしか受けられない）、dur 秒で一気に走る。走りきったら折り返して、裏の選択肢は消える
+// back 誘うとき下がる距離 / side 誘うとき、走る先と逆へずれる距離 / to 走る向き in=中へ out=外へ gap=空いている方 / go 横へ動く幅
+const MOVE = {
+  line: { cue: 0.4, back: 2, side: 1.2, to: 'gap', go: 3, dur: 1.5 }, // 肩から抜ける: 一度下がって、最終ラインの間を縦に
+  in: { cue: 0.3, back: 0.4, side: 2, to: 'in', go: 8, dur: 1.6 }, // 外に開いてから、斜めに中へ
+  out: { cue: 0.35, back: 0.6, side: 2.2, to: 'out', go: 8, dur: 1.6 }, // 中に絞ってから、斜めに外へ
+  late: { cue: 0, back: 0, side: 0, to: 'gap', go: 0, dur: 2 }, // 2列目から、止まらずに追い抜く
+  fake: { cue: 0.6, back: 3, side: 3, to: 'gap', go: 7, dur: 1.3 }, // 大きく誘って、逆を取る
+  goal: { cue: 0.3, back: 1.4, side: 0.8, to: 'in', go: 4, dur: 1.4 }, // ゴール前で小さく動き直す
+};
+function startRun(m, p, s, line, soon, o) {
+  const mv = MOVE[p.y0.mv === 'short' ? 'line' : p.y0.mv || (p.sr === 'WG' ? laneOf(p, s) : '')] || MOVE.late, side = Math.sign(p.x) || 1, late = p.z * s < line - 9, dir = mv.to === 'in' ? -side : mv.to === 'out' ? side : 0;
+  p.rk = p.y0.mv || 'late'; p.sup = 0; p.runZ = null; p.runX = freeLane(m, p, s, dir * mv.go, o); p.want = dir * mv.go; const w = Math.sign(p.runX - p.x) || -side;
+  p.cue = late || soon ? 0 : mv.cue; p.cx = clamp(p.x - w * mv.side, -F.HW + 1.5, F.HW - 1.5); p.cz = p.z - s * mv.back; p.run = p.cue + mv.dur * m.rng.range(0.9, 1.15) + (late ? 0.5 : 0);
+}
+// 足元へ寄って受ける。守備を連れ出して、裏へ走る味方の道を空ける
+function comeShort(m, c, r, own, s) {
+  let best = null, bd = 99; for (const p of c) { if (p === r || p.rk === 'come') continue; const d = hyp(p.x - own.x, p.z - own.z); if (d < 9 || d > 21 || (p.z - own.z) * s < 3) continue; const w = d - (p.y0.mv === 'short' ? 12 : 0) + p.y0.run * 2; if (w < bd) { bd = w; best = p; } }
+  if (!best || !m.rng.chance(best.y0.mv === 'short' ? 0.85 : 0.3)) return;
+  const d = hyp(best.x - own.x, best.z - own.z), k = 7 / d; best.run = 0.95; best.cue = 0; best.rk = 'come'; best.sup = 0; best.runX = lerp(own.x, best.x, k); best.runZ = lerp(own.z, best.z, k) + s;
 }
 // 裏へ走る選手を、プレースタイルの走りたがり具合で選ぶ
 function pickRun(m, c, own) { const y = (p) => p.y0.run * (m.duo[p.team][`${own.idx}-${p.idx}`] ? 4 : 1), w = c.reduce((a, p) => a + y(p), 0); let u = m.rng.next() * w; for (const p of c) { u -= y(p); if (u < 0) return p; } return null; }
@@ -90,7 +114,7 @@ function lap(m, field, own, s, any) {
   const sd = Math.sign(own.x); let best = null, bd = any ? 15 : 18;
   for (const p of field) { if (p === own || p.run > 0 || p.en < 0.35 || p.y0.keep || (p.z - own.z) * s > 1 || !(any || p.y0.lap)) continue; const d = hyp(p.x - own.x, p.z - own.z) + (Math.sign(p.x) === sd ? 0 : 5); if (d < bd) { bd = d; best = p; } }
   if (!best || !(any || m.rng.chance(best.y0.lap))) return false;
-  best.run = any ? 2 : 2.5; best.sup = 0; best.runX = sd * (F.HW - 2.5); best.runZ = null; return true;
+  best.run = any ? 2 : 2.5; best.rk = 'lap'; best.cue = 0; best.sup = 0; best.runX = sd * (F.HW - 2.5); best.runZ = null; return true;
 }
 export function thinkTeam(m, t, dt) {
   const tm = m.tm[t], s = m.dir(t), b = m.ball, own = m.owner, lv = m.lv(t);
@@ -109,6 +133,9 @@ export function thinkTeam(m, t, dt) {
   }
 
   if (att) {
+    // 相手の最終ライン（キーパー除く）
+    let line = -99;
+    for (const q of m.players) if (q.team !== t && !q.gk && !q.out) line = Math.max(line, q.z * s);
     // 裏への飛び出し。奪った直後はすぐに走り出し、空いている縦の通り道を選ぶ
     if (tm.had !== t) { tm.had = t; if (t === m.user || m.fx[t].runs > 1 || m.mood[t] > 0.3) tm.runT = Math.min(tm.runT, 0.35); }
     if (own !== tm.own) { tm.own = own; if (own?.y0.post || (own?.team === t && m.duo[t].from.has(own.idx))) tm.runT = Math.min(tm.runT, 0.2); } // くさびに入るか、かみ合う相手のいる人が持ったら、まわりがすぐに走り出す
@@ -119,7 +146,7 @@ export function thinkTeam(m, t, dt) {
       if (!(wide && lap(m, field, own, s))) {
         const c = field.filter((p) => p !== own && p.role !== 'DF' && p.run <= 0 && p.en > 0.2 && (p.z - own.z) * s > -p.y0.from - own.y0.post * 6);
         const r = c.length ? pickRun(m, c, own) : null;
-        if (r) { r.run = m.rng.range(1.3, 2.1) + (r.y0.from > 5 ? 0.6 : 0); r.runX = freeLane(m, r, s); r.runZ = null; } else if (wide) lap(m, field, own, s, true);
+        if (r) { startRun(m, r, s, line); comeShort(m, c, r, own, s); } else if (wide) lap(m, field, own, s, true);
       }
       tm.runT = m.rng.range(1.0, 2.6) / (m.fx[t].runs + Math.max(0, m.mood[t]) * 0.6 + Math.max(0, m.mood[1 - t]) * 0.8); // 相手が前がかりなら、空いた裏へ何度も走る
     }
@@ -130,7 +157,7 @@ export function thinkTeam(m, t, dt) {
         if (field.some((p) => p.box === own && p.runX === x)) continue;
         c.sort((a, b) => hyp(a.x - x, a.z - s * (F.HL - z)) + a.y0.box - hyp(b.x - x, b.z - s * (F.HL - z)) - b.y0.box);
         const p = c[0]; if (!p || hyp(p.x - x, p.z - s * (F.HL - z)) > 19) break;
-        c.shift(); p.box = own; p.run = 2.2; p.runX = x; p.runZ = s * (F.HL - z); p.sup = 0;
+        c.shift(); p.box = own; p.rk = 'box'; p.cue = 0; p.run = 2.2; p.runX = x; p.runZ = s * (F.HL - z); p.sup = 0;
       }
     } else for (const p of field) if (p.box) { p.box = null; if (p.runZ != null) { p.run = 0; p.runZ = null; } }
     // 持っている選手（パスの途中なら受ける場所）のまわりに、前・内・外のひし形でパスコースを作る
@@ -145,22 +172,32 @@ export function thinkTeam(m, t, dt) {
         for (const p of c) { if (p.sup) continue; const d = hyp(p.x - sx, p.z - sz) - (old.get(p) === k ? 2 : 0) + (k === 1 && p.role === 'DF' ? 2 : 0) + p.y0.sup[k - 1]; if (d < bd) { bd = d; best = p; } }
         if (best && bd < 20) { best.sup = k; if (old.get(best) !== k) best.spotT = 0; }
       }
+      // 幅を取る: 球と逆のタッチライン際に、いつも1人が開いて待つ。寄せられたら、大きく振れる
+      tm.wide = null; let wd = 26; if (oz * s > -20) for (const p of c) { if (p.sup || p.y0.keep || p.y0.goal || p.y0.post || p.sr === 'CB') continue; const d = hyp(p.x + side * (F.HW - 2.5), p.z - oz) + (p.y0.lane === 'out' || p.sr === 'WG' || p.sr === 'SB' ? 0 : 5); if (d < wd) { wd = d; tm.wide = p; } }
     }
-    // 出したら動く: 短いパスを出した選手はその場に残らず、受け手から離れながら前へ抜ける（ワンツーの受け手になる）。疲れているときは走らない
-    const pp = m.prevPass;
-    if (live && own && pp && pp !== own && pp !== tm.gone && pp.team === t && !pp.gk && pp.run <= 0 && pp.en > 0.55 && hyp(pp.x - own.x, pp.z - own.z) < 7) { tm.gone = pp; if (!pp.y0.keep && pp.y0.run > 0.4 && (pp.role !== 'DF' || bz * s > -4)) { pp.run = 1.2; pp.sup = 0; pp.runZ = null; pp.runX = clamp(pp.x + (Math.sign(pp.x - own.x) || 1) * 5, -F.HW + 3, F.HW - 3); } }
-    if (!own) tm.gone = null;
-    // 相手の最終ライン（キーパー除く）
-    let line = -99;
-    for (const q of m.players) if (q.team !== t && !q.gk && !q.out) line = Math.max(line, q.z * s);
+    // 出したら動く: 蹴った瞬間に、寄せてきた相手の裏へ抜ける（壁パスの受け手になる）。引きつけてから出すほど、相手は振り向くぶん遅れる。疲れているときは走らない
+    const pp = own ? m.prevPass : m.passFrom, to = own || m.passTo;
+    if (live && pp && to && pp !== to && pp.team === t && to.team === t && !pp.gk && tm.gone !== m.passAt) {
+      const d = hyp(pp.x - to.x, pp.z - to.z), up = (to.z - pp.z) * s; tm.gone = m.passAt;
+      if (d < (up > -3 ? 15 : 7) && pp.run <= 0 && pp.en > 0.5 && !pp.y0.keep && pp.y0.run > 0.4 && (pp.role !== 'DF' || bz * s > -4)) { pp.rk = 'wall'; pp.cue = 0; pp.sup = 0; pp.runZ = null; pp.run = 1.3 + (own ? 0 : 0.3); pp.runX = freeLane(m, pp, s, (Math.sign(pp.x - to.x) || 1) * 3, to); }
+      // 3人目: 縦の球が前の味方へ入る間に、出した人でも受ける人でもない選手が、後ろから追い抜きはじめる。落としても、そのまま裏へ出してもよい
+      if (up > 5 && to.role !== 'DF' && !to.gk && m.rng.chance(to.y0.post ? 0.9 : 0.6)) {
+        const c = field.filter((p) => p !== pp && p !== to && p.run <= 0 && p.en > 0.3 && !p.y0.keep && (p.role !== 'DF' || p.y0.lap) && (p.z - to.z) * s < 2 && (p.z - to.z) * s > -15 && hyp(p.x - to.x, p.z - to.z) < 17), q = c.length ? pickRun(m, c) : null;
+        if (q) { startRun(m, q, s, line, true, to); q.rk = 'third'; }
+      }
+    }
     for (const p of field) {
       if (p === own) continue;
       p.presser = false;
       p.run -= dt;
       if (p === chaser) { m.chase(p, 1); if (interceptOf(m, p).d < 2.5) p.sprint = false; continue; } // 守る側と同じ勢いで球へ寄る（手前で緩めると先に触られる）
       if (p.run > 0 && live) {
-        const tz = p.runZ ?? Math.min(F.HL - 5, Math.max(line, bz * s) + 5) * s;
+        if (p.cue > 0) { p.cue -= dt; goTo(m, p, p.cx, p.cz, 0.85, false); if (p.cue <= 0) p.runX = freeLane(m, p, s, p.want); continue; } // 走り出す瞬間に、守備のずれを見て道を決める
+        const tz = p.runZ ?? Math.min(F.HL - 5, Math.max(line, bz * s) + 7) * s;
         goTo(m, p, p.runX ?? p.x, tz, 1, true);
+        // 抜けきったのに球が来なければ、折り返して戻る。裏で待ちつづけない
+        if (p.runZ == null && p.z * s > Math.max(line, bz * s) + 3) p.run = Math.min(p.run, 0.15);
+        if (p.run <= dt && p.runZ == null && p.z * s > line) { p.run = 0; p.spotT = 0.9; p.supOf = -1; p.tx = clamp(p.x + (Math.sign(p.x) || 1) * 2.5, -F.HW + 2, F.HW - 2); p.tz = (line - 1) * s; }
         continue;
       }
       // 受けやすい場所を探す
@@ -170,6 +207,7 @@ export function thinkTeam(m, t, dt) {
         const d = hyp(p.tx - p.x, p.tz - p.z); goTo(m, p, p.tx, p.tz, d > 2 ? 1 : 0.7, d > 7 && p.en > 0.45); // 体力は、受けてから走る分を残しておく
         continue;
       }
+      if (p === tm.wide && o && p.spotT <= 0.3) { p.supOf = -1; p.tx = -(Math.sign(ox) || 1) * (F.HW - 2.5); p.tz = clamp(oz * s + 5, -F.HL + 12, Math.max(-F.HL + 12, line - 1)) * s; const d = hyp(p.tx - p.x, p.tz - p.z); goTo(m, p, p.tx, p.tz, d > 3 ? 1 : 0.7, d > 9 && p.en > 0.45); continue; }
       if (p.spotT <= 0) {
         p.spotT = m.rng.range(0.4, 0.7); p.supOf = -1;
         baseSpot(m, p, t, bx, bz, spot); taste(p, s, bx, bz, line, spot);
@@ -341,7 +379,7 @@ export function carrierAI(m, p, dt) {
       const back = q.gk ? -0.45 : q.y0.hub;
       let v = safe * (0.4 + 0.3 * open + adv) - (1 - safe) * 0.85 + back - Math.max(0, d - 20) * 0.02 + (1 - clamp01(press / 3)) * 0.2 * safe;
       // 走り込みへのスルーパス
-      if (q.run > 0.25 && !q.box && (q.z - p.z) * s > 0 && d < 24) { const tz = lz + s * 6, sf = m.laneSafety(p.x, p.z, lx, tz, p.team); const vt = sf * (0.62 + adv + 0.2 + fx.through) - (1 - sf) * 0.4; if (vt > v) { v = vt; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'through'; } continue; } }
+      if (q.run > 0.25 && !q.box && !(q.cue > 0) && q.rk !== 'come' && (q.z - p.z) * s > 0 && d < 24) { const tz = lz + s * 6, sf = m.laneSafety(p.x, p.z, lx, tz, p.team); const vt = sf * (0.62 + adv + 0.2 + fx.through) - (1 - sf) * 0.4; if (vt > v) { v = vt; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'through'; } continue; } }
       if (d > 16 && safe < 0.4 && open > 0.85) { const vl = 0.16 + open * 0.22 + adv * 0.42; if (vl > v) { v = vl; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'lob'; } continue; } }
       if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'ground'; }
     }
