@@ -7,7 +7,7 @@ const NONE = { run: 1, tire: 1, carry: 0, perr: 1, slip: 0, passG: 1, power: 1, 
 // 以下は自動で動く相手の好み: far 遠めから打つ / bold 打ちたがり / deep 引いて守る / through 裏へ出す / short つなぐ（負なら自分で運ぶ） / runs 裏へ走る回数 / press 高い所から寄せる
 const FX = {
   all: { run: 1.02, perr: 0.85, sig: 0.9, gauge: 1.12, steal: 1.12, hold: 0.9, gk: 3 },
-  speed: { run: 1.1, tire: 0.6, carry: 0.03, through: 0.2, runs: 1.7 },
+  speed: { run: 1.1, tire: 0.6, carry: 0.03, through: 0.14, runs: 1.35 },
   pass: { perr: 0.45, slip: 0.16, passG: 2.6, short: 0.22, press: 0.25 },
   cannon: { power: 1.13, sig: 0.66, range: 4.5, far: 12, bold: 0.25 },
   dribble: { carry: 0.06, feint: 0.25, wide: 0.7, dizzy: 1.6, beatG: 2, hold: 0.5, short: -0.08 },
