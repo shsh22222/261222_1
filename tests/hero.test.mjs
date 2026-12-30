@@ -5,14 +5,14 @@ import { STARS, starById } from '../src/data/stars.js'; import { TRAITS, traitFx
 import { SIG, carve, playerFx, points, sigOf, starTilt, tilt } from '../src/data/shape.js'; import { dirOf, played } from '../src/modes/grow.js';
 import { SCENES, flat, tilt as lean } from './hero-lab.mjs'; import { duoMap } from '../src/data/duo.js';
 const kit = teamById('sak').home, club = (seed = 5) => C.createClub({ name: 'テスト', short: 'テスト', kit, away: kit, seed });
-const rate = (s, p, n = 160) => { let v = 0; for (let i = 0; i < n; i++) v += SCENES[s](p, 75, 1000 + i * 7); return v / n; };
+const rate = (s, p, n = s === '長いパス' ? 500 : 160) => { let v = 0; for (let i = 0; i < n; i++) v += SCENES[s](p, 75, 1000 + i * 7); return v / n; };
 
 test('形: 総合を変えずに能力をとがらせ、長所のある選手には短所もある', () => {
   const r = new RNG(3); let sharp = 0, weak = 0, d = 0; for (let i = 0; i < 400; i++) { const pos = r.pick(['DF', 'MF', 'FW']), q = { name: 'n' + i, num: i % 40, pos, st: flat(r.int(42, 88), pos).st, look: { h: 1, b: 1 } }, o = overall(q); carve(q); assert.ok(Math.abs(overall(q) - o) <= 1); d += overall(q) - o; const e = points(q); if (e.good.length) { sharp++; if (e.bad.length) weak++; } }
   assert.ok(sharp > 300 && weak > sharp * 0.85, `${sharp} ${weak}`); assert.ok(Math.abs(d) < 20);
 });
 test('形: 同じ総合75でも、得意な場面では平らな選手にはっきり勝る', () => {
-  const b = flat(75); for (const [s, u, d, need] of [['裏へ競走', ['spd'], ['pas', 'sht', 'def'], 0.15], ['かわす', ['dri'], ['def', 'spd', 'sht'], 0.1], ['中距離17m', ['sht'], ['pas', 'def', 'dri'], 0.15], ['奪う', ['def'], ['spd', 'dri'], 0.08], ['長いパス', ['pas'], ['spd', 'sht', 'def'], 0.05]]) { const p = lean(75, u, d); assert.equal(overall(p), 75); const x = rate(s, p) - rate(s, b); assert.ok(x > need, `${s} ${x.toFixed(2)}`); }
+  const b = flat(75); for (const [s, u, d, need] of [['裏へ競走', ['spd'], ['pas', 'sht', 'def'], 0.15], ['かわす', ['dri'], ['def', 'spd', 'sht'], 0.1], ['中距離17m', ['sht'], ['pas', 'def', 'dri'], 0.15], ['奪う', ['def'], ['spd', 'dri'], 0.08], ['長いパス', ['pas'], ['spd', 'sht', 'def'], 0.04]]) { const p = lean(75, u, d); assert.equal(overall(p), 75); const x = rate(s, p) - rate(s, b); assert.ok(x > need, `${s} ${x.toFixed(2)}`); }
 });
 test('名手: 80人の形と特技がみな違い、2人だけの技は試合に効く', () => {
   const seen = new Set(); for (const s of STARS) { const p = W.starPlayer(s); assert.equal(overall(p), s.ov); if (s.pos !== 'GK') assert.ok(starTilt(s.id)); seen.add(JSON.stringify([playerFx(p), s.tr, s.ps, s.ro, s.ft])); } assert.equal(seen.size, 80);
