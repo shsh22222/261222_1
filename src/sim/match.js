@@ -14,6 +14,7 @@ import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 import { atkInfo, finishOf, freshAtk } from './finish.js';
 import { note } from './log.js';
+import { studySee } from './study.js';
 import { SPOTS, cornerAimed, cornerGap, crash, freshTell, whyNot } from './duel.js';
 
 export { F, BR };
@@ -119,7 +120,7 @@ export class Match {
   mates(p) { return this.players.filter((q) => q.team === p.team && q !== p && !q.out); }
   opps(t) { return this.players.filter((q) => q.team !== t && !q.out); }
   gkOf(t) { return this.players[t * 7]; }
-  ev(type, o = {}) { this.events.push({ type, ...o }); note(this, type, o); }
+  ev(type, o = {}) { this.events.push({ type, ...o }); note(this, type, o); studySee(this, type, o); }
   isUser(p) { return p && p.team === this.user; }
   nearestOpp(x, z, t, skipGk) {
     let best = null, bd = 99;

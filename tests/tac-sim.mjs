@@ -6,10 +6,11 @@ import { Bot } from './bot.mjs';
 import { HANDS, Thumb } from './thumb.mjs';
 import { hyp } from '../src/core/math.js';
 import { shotValue } from '../src/sim/ai.js';
-export const WAYS = { mid: {}, right: { side: 1 }, left: { side: -1 }, far: { far: 1 }, zone: { zone: 1 }, chip: { chip: 1 }, beat: { beat: 1 }, plain: { plain: 1 } };
+export const WAYS = { mid: {}, right: { side: 1 }, left: { side: -1 }, far: { far: 1 }, zone: { zone: 1 }, chip: { chip: 1 }, beat: { beat: 1 }, plain: { plain: 1 }, back: { back: 1 } };
 // 癖つきの親指。同じ腕前のまま、持って運ぶ向きと、打ち方だけを変える
 export class Fan extends Thumb {
   constructor(m, o, w) { super(m, w.zone ? { ...o, zone: 1 } : w.plain ? { ...o, zone: 0.03 } : w.far ? { ...o, shootD: 28 } : o); this.w = w; }
+  tap(a, t) { super.tap(this.w.back && a === 'pass' && this.m.phase === 'play' && this.m.ctrl?.z * this.m.dir(0) > -8 ? 'through' : a, t); }
   step(dt) {
     const m = this.m, w = this.w, p = m.ctrl, s = m.dir(0), r = this.r;
     if (this.hold?.fl) { if (m.time >= this.hold.t) { m.releaseBtn(this.hold.a, this.hold.fl); this.hold = null; } return; }
@@ -25,15 +26,16 @@ export class Fan extends Thumb {
 }
 
 export function playFan(level, hand, n, c = {}, seed = 7000) {
-  const X = { w: 0, d: 0, l: 0, gf: 0, ga: 0, xg: 0, xa: 0, sh: 0, sa: 0 }, S = [0, 1].map(() => ({ line: 0, block: 0, wide: 0, n: 0, win: 0, wn: 0, pass: 0, poss: 0, side: 0, own: 0, far: 0, head: 0, fast: 0, up: 0, un: 0 }));
+  const X = { w: 0, d: 0, l: 0, gf: 0, ga: 0, xg: 0, xa: 0, sh: 0, sa: 0, st: [{}, {}], tn: 0 }, S = [0, 1].map(() => ({ line: 0, block: 0, wide: 0, n: 0, win: 0, wn: 0, pass: 0, poss: 0, side: 0, own: 0, far: 0, head: 0, fast: 0, up: 0, un: 0 }));
   for (let i = 0; i < n; i++) {
     const tm = (id, st, f) => { const t = mk(id); return { ...t, style: st || 'all', form: f || t.form }; };
-    const m = new Match({ teams: [tm('jpn', c.me, c.mf), tm(c.id || 'usa', c.op, c.of)], user: 0, level, seed: seed + i * 13, halfSec: 90, kickTeam: i % 2, ...(c.adapt === '0' ? { noAdapt: true } : {}) }); m.recording = false; m.mental[0] = +(c.mn || 0);
+    const m = new Match({ teams: [tm('jpn', c.me, c.mf), tm(c.id || 'usa', c.op, c.of)], user: 0, level, seed: seed + i * 13, halfSec: 90, kickTeam: i % 2, ...(c.adapt === '0' ? { noAdapt: true } : {}) }); m.recording = false; m.mental[0] = +(c.mn || 0); if (c.force) m.tm[1].st = { list: [], kind: c.force, w: 0.9 };
     const H = HANDS[hand], w = c.way || 'mid', b = new Fan(m, H, WAYS[w === 'mix' ? ['mid', 'right', 'left', 'far', 'zone', 'chip', 'beat'][i % 7] : w]), hb = new Bot(m, { save: H.save }); m.start();
     let ot = -1, at = -99;
     for (let g = 0; g < 60 * 900; g++) {
       if (m.special?.mode === 'save') hb.hand(m.special, 1 / 60); else b.step(1 / 60);
       m.advance(1 / 60);
+      if (g % 30 === 0) { X.tn++; for (const t of [0, 1]) { const q = m.tm[t].st; if (q?.w > 0.3) X.st[t][q.kind] = (X.st[t][q.kind] || 0) + 1; } }
       const o = m.owner; if (o && o.team !== ot) { ot = o.team; at = m.time; S[ot].poss++; }
       if (o && m.phase === 'play' && g % 6 === 0) {
         const D = S[1 - o.team], A = S[o.team], sd = m.dir(1 - o.team), L = m.players.filter((p) => p.team !== o.team && !p.gk && !p.out).map((p) => p.z * sd + F.HL).sort((a, b) => a - b), a = m.players.filter((p) => p.team === o.team && !p.gk && !p.out);
@@ -59,5 +61,5 @@ export function playFan(level, hand, n, c = {}, seed = 7000) {
 if (process.argv[1]?.endsWith('tac-sim.mjs')) {
   const [, , lv = 2, hand = 'better', n = 20, ...kv] = process.argv; let L = [{}];
   for (const x of kv) { const [k, v] = x.split('='); L = L.flatMap((c) => v.split(',').map((y) => ({ ...c, [k]: y }))); }
-  for (const c of L) { const r = playFan(+lv, hand, +n, c), f = (s) => Object.entries(s).map(([k, v]) => k + v.toFixed(k === '前の人数' || k === '続くパス' ? 1 : 0)).join(' '); console.log(`強さ${lv} ${JSON.stringify(c).replace(/["{}]/g, '')}`.padEnd(30), `${r.w}-${r.d}-${r.l} 点${r.pts.toFixed(2)} 得失${r.gf.toFixed(2)}/${r.ga.toFixed(2)} 好機${r.xg.toFixed(2)}/${r.xa.toFixed(2)} 打${r.sh.toFixed(1)}/${r.sa.toFixed(1)}\n   自 ${f(r.s[0])}\n   敵 ${f(r.s[1])}`); }
+  for (const c of L) { const r = playFan(+lv, hand, +n, c), f = (s) => Object.entries(s).map(([k, v]) => k + v.toFixed(k === '前の人数' || k === '続くパス' ? 1 : 0)).join(' '); console.log(`強さ${lv} ${JSON.stringify(c).replace(/["{}]/g, '')}`.padEnd(30), `${r.w}-${r.d}-${r.l} 点${r.pts.toFixed(2)} 得失${r.gf.toFixed(2)}/${r.ga.toFixed(2)} 好機${r.xg.toFixed(2)}/${r.xa.toFixed(2)} 打${r.sh.toFixed(1)}/${r.sa.toFixed(1)} 相手の備え ${Object.entries(r.st[1]).map(([k, v]) => k + Math.round((100 * v) / r.tn)).join(' ')}\n   自 ${f(r.s[0])}\n   敵 ${f(r.s[1])}`); }
 }

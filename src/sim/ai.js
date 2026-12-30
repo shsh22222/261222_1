@@ -1,6 +1,7 @@
 // フィールドプレーヤーのAI。位置取り・マーク・プレス・保持時の判断。
 import { clamp, clamp01, lerp, hyp, invLerp, wrapAngle, segDist } from '../core/math.js';
 import { F } from './ball.js';
+import { studyCover, studyLoose, studyPair, studyPress, studySpot, studyStep } from './study.js';
 import { breakers, laneBias, near2, wayNow } from './tactic.js';
 import { dodgeKeeper, nearOpen, pickFinish } from './duel.js';
 
@@ -123,7 +124,7 @@ export function thinkTeam(m, t, dt) {
   const att = pos === t;
   const bx = own ? own.x : b.x + clamp(b.vx * 0.4, -5, 5), bz = own ? own.z : b.z + clamp(b.vz * 0.4, -7, 7);
   const field = m.players.filter((p) => p.team === t && !p.gk && !p.out);
-  const live = m.phase === 'play', way = wayNow(m, t);
+  const live = m.phase === 'play', way = wayNow(m, t), st = studyStep(m, t, own, dt); // st: 相手の攻め方の癖と、それへの備え
 
   // ルーズボールへの一番手
   let chaser = null, second = null;
@@ -253,13 +254,13 @@ export function thinkTeam(m, t, dt) {
   for (const p of field) {
     if (p === presser) continue;
     baseSpot(m, p, 1 - t, bx, bz, spot);
-    p.bx = spot.x; p.bz = spot.z;
+    p.bx = spot.x; p.bz = spot.z; studySpot(st, p, s, bz);
   }
   // 1人が寄せたら、もう1人がその後ろの、空いた側を埋める。残りがゴールに近い相手から順につかまえる
   let cover = null; const cv = m.tm[t].cv || (m.tm[t].cv = { x: 0, z: 0, p: null });
   if (own && !own.gk && presser && live) {
     const gx = -own.x, gz = goalZ - own.z, gd = hyp(gx, gz) || 1, back = Math.min(5, gd * 0.4), open = clamp((own.x - presser.x) * 0.6, -1.6, 1.6);
-    cv.x = own.x + (gx / gd) * back + open; cv.z = own.z + (gz / gd) * back; let bd = 11;
+    cv.x = own.x + (gx / gd) * back + open; cv.z = own.z + (gz / gd) * back; studyCover(st, s, own, cv); let bd = 11;
     for (const p of field) { if (p === presser || (user && m.isCtrl(p)) || rest(p)) continue; const d = hyp(p.x - cv.x, p.z - cv.z) - (cv.p === p ? 1.5 : 0) + ((own.z - p.z) * s < 0 ? 4 : 0); if (d < bd) { bd = d; cover = p; } }
     if (cover) taken.add(cover);
   }
@@ -278,7 +279,7 @@ export function thinkTeam(m, t, dt) {
       if (!live) { guardSet(m, p, bx, bz, t); continue; }
       if (own) {
         const aggr = user ? (m.isCtrl(p) ? 0.35 : 0.3) : clamp01(lv.press * (own.z * s < -4 ? 0.85 : 0.35 + m.fx[t].press + Math.max(0, mood) * 0.5)); // 追いかけるときは高い所から寄せる
-        m.chase(p, aggr);
+        m.chase(p, studyPress(st, s, own, aggr));
         // AIのスライディング
         if (!m.isCtrl(p) && own.prot <= 0 && p.tackleCd <= 0) {
           const d = hyp(p.x - own.x, p.z - own.z), inBox = Math.abs(p.x) < F.BOXW && p.z * s < -F.HL + F.BOXL;
@@ -295,7 +296,7 @@ export function thinkTeam(m, t, dt) {
     let x = p.bx, z = p.bz, urgent = false;
     if (mk) {
       const q = mk[1], gx = goalX - q.x, gz = goalZ - q.z, gd = hyp(gx, gz) || 1;
-      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2); // やさしい相手ほど、離れてついてくる
+      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2) + studyLoose(st, s, q); // やさしい相手ほど、離れてついてくる
       const mx = q.x + (gx / gd) * tight + q.vx * 0.25 + (bx - q.x) * 0.06, mz = q.z + (gz / gd) * tight + q.vz * 0.25 + (bz - q.z) * 0.06;
       const w = clamp01(1.15 - hyp(q.x - p.bx, q.z - p.bz) / (13 + way.man * 14));
       x = lerp(x, mx, w); z = lerp(z, mz, w);
@@ -308,6 +309,7 @@ export function thinkTeam(m, t, dt) {
     if (p.y0.hunt && own && !own.gk && live && hyp(p.x - own.x, p.z - own.z) < p.y0.hunt) { m.chase(p, 0.5); continue; }
     // 負けている終盤は、2人目も奪いに来る
     if (mood > 0.4 && own && !own.gk && live && p === nearestExcept(field, own, presser) && hyp(p.x - own.x, p.z - own.z) < 11) { m.chase(p, 0.5 * mood); continue; }
+    if (p === cover && live && studyPair(st, s, own, p)) { m.chase(p, 0.45); continue; }
     if (p === cover) { x = cv.x; z = cv.z; urgent = hyp(x - p.x, z - p.z) > 2.5; }
     // 抜かれたら全力で戻る
     if ((bz - p.z) * s < -2 && live) urgent = true;
