@@ -95,10 +95,10 @@ export class Play {
         case 'back': if (mine) this.say('戻した球は、キーパーも手で取れない。早めに出そう'); break;
         case 'mood': H.popup(e.k === 'chase' ? '相手が総攻撃に出た！' : '相手が守りを固めた', e.k === 'chase' ? 'bad' : ''); break;
         case 'net': audio.play('net'); break;
-        case 'save': audio.play('save'); audio.play(mine ? 'ooh' : 'sigh'); H.popup(mine ? 'ナイスセーブ！' : '止められた', mine ? '' : 'bad'); this.say(`${m.teams[e.p.team].short}の${e.p.name}、${e.k === 'catch' ? 'がっちりつかむ' : 'はじき出す'}`); buzz(35); if (mine && (m.special?.mode === 'save' || this.wasSave)) this.extra.save = (this.extra.save || 0) + 1; break;
+        case 'save': audio.play('save'); audio.play(mine ? 'ooh' : 'sigh'); H.popup(mine ? 'ナイスセーブ！' : m.why?.save || '止められた', mine ? '' : 'bad'); this.say(`${m.teams[e.p.team].short}の${e.p.name}、${e.k === 'catch' ? 'がっちりつかむ' : 'はじき出す'}`); buzz(35); if (mine && (m.special?.mode === 'save' || this.wasSave)) this.extra.save = (this.extra.save || 0) + 1; break;
         case 'block': audio.play('tackle'); if (mine) { H.popup('体で止めた！'); buzz(25); } else if (m.user >= 0) { audio.play('sigh'); H.popup(`${e.p.num}番に当たった`, 'bad'); buzz(30); } break;
         case 'read': if (mine) H.popup('読まれた！', 'bad'); break;
-        case 'miss': audio.play('sigh'); if (e.near) H.popup('惜しい！', mine ? 'bad' : ''); break;
+        case 'miss': audio.play('sigh'); if (e.near) H.popup(mine && m.why?.miss ? `惜しい！ ${m.why.miss}` : '惜しい！', mine ? 'bad' : ''); break;
         case 'gauge': if (e.team === u) { audio.play('gauge'); H.hint('一蹴がたまった！ 相手ゴールへ近づけ', 2.6); buzz(20); } break;
         case 'whistle': audio.play('whistle', e.k); break;
         case 'out': this.chain = 0; break;

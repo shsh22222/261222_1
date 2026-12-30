@@ -1,6 +1,7 @@
 // フィールドプレーヤーのAI。位置取り・マーク・プレス・保持時の判断。
 import { clamp, clamp01, lerp, hyp, invLerp, wrapAngle, segDist } from '../core/math.js';
 import { F } from './ball.js';
+import { dodgeKeeper, nearOpen, pickFinish } from './duel.js';
 
 // p がフリーのボールに追いつける最短地点
 export function interceptOf(m, p) {
@@ -221,6 +222,7 @@ export function thinkTeam(m, t, dt) {
   }
   for (const p of field) {
     if (p.wall > m.time) { p.dx = p.dz = 0; continue; }
+    if (p.follow > m.time && !own && live && m.time - (m.parryAt?.[t] ?? -9) < 1.3) { m.chase(p, 1); continue; } // シュートに詰めた選手は、こぼれ球へ走りきる
     if (p === presser) {
       if (!live) { guardSet(m, p, bx, bz, t); continue; }
       if (own) {
@@ -311,7 +313,7 @@ export function carrierAI(m, p, dt) {
       let side = g.x > p.x * 0.3 + 0.2 ? -1 : g.x < p.x * 0.3 - 0.2 ? 1 : r.pick([-1, 1]);
       if (r.chance(0.25)) side = -side;
       const pw = clamp(0.32 + D / 38 + r.range(-0.1, 0.12), 0.2, 0.86);
-      p.pend = { t: 0.08, fn: () => m.shoot(p, pw, 0, 0, { x: side * (F.GW - r.range(0.5, 1.2)), curl: undefined }) };
+      p.pend = { t: 0.08, fn: () => m.shoot(p, pw, 0, 0, { x: side * (F.GW - r.range(0.5, 1.2)), curl: undefined, ...pickFinish(m, p, g) }) };
       return;
     }
     const v0 = value(p.x, p.z, s), ahead1 = 1 + up * 0.4 - hold * 0.6, nz = 0.15 * lv.err * lv.err; // やさしい相手ほど、塞がれた味方へ出してしまう
@@ -328,6 +330,8 @@ export function carrierAI(m, p, dt) {
       if (d > 16 && safe < 0.4 && open > 0.85) { const vl = 0.16 + open * 0.22 + adv * 0.42; if (vl > v) { v = vl; if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'lob'; } continue; } }
       if (v * r.range(1 - nz, 1 + nz) > bestV) { bestV = v; act = 'pass'; arg = q; kind = 'ground'; }
     }
+    // サイドの深い所: キーパーが折り返しを消しに出ていれば、空いたニアへ打つ
+    if (nearOpen(m, p, m.gkOf(1 - p.team)) && r.chance(0.55)) { p.pend = { t: 0.08, fn: () => m.shoot(p, 0.45, 0, 0, { x: Math.sign(p.x) * (F.GW - r.range(0.5, 1)) }) }; return; }
     // サイド深くからのクロス
     if (Math.abs(p.x) > 9 && p.z * s > F.HL - 13) {
       const c = m.players.filter((q) => q.team === p.team && !q.gk && q !== p && !q.out && Math.abs(q.x) < 7 && q.z * s > F.HL - 14);
@@ -336,6 +340,7 @@ export function carrierAI(m, p, dt) {
     // 自陣で囲まれたら蹴り出す
     if (p.z * s < -F.HL + 14 && press < 1.6 && act === 'drib') { act = 'pass'; kind = 'lob'; arg = null; }
     if (act === 'pass') { const q = arg; p.pend = { t: 0.05, fn: () => { if (kind === 'lob' && q && m.cross !== false && Math.abs(p.x) > 9 && p.z * s > F.HL - 13) m.cross = true; m.pass(p, q ? 0 : -Math.sign(p.x) * 0.3, q ? 0 : s, kind, q); } }; return; }
+    if (dodgeKeeper(m, p, m.gkOf(1 - p.team))) { const a = p.h + (r.chance(0.5) ? 0.8 : -0.8); m.feint(p, Math.sin(a), Math.cos(a)); } // 出てきたキーパーを切り返す
     // かわす
     if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.1 + p.st.dri / 350 + fx.feint)) { const a = Math.atan2(no.p.x - p.x, no.p.z - p.z) + (r.chance(0.5) ? 0.9 : -0.9); m.feint(p, Math.sin(a), Math.cos(a)); }
     steer(m, p, s);

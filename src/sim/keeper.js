@@ -3,6 +3,7 @@ import { clamp, clamp01, lerp, hyp, segDist } from '../core/math.js';
 import { F, BR } from './ball.js';
 import { interceptOf } from './ai.js';
 import { finishSave } from './save.js';
+import { bite, leanOf, stance, tell, wide, wingStance } from './duel.js';
 
 const go = (m, g, x, z, k) => { const ex = x - g.x, ez = z - g.z, d = hyp(ex, ez); if (d < 0.08) { g.dx = g.dz = 0; return; } const v = Math.min(m.vmax(g) * k, d * 7); g.dx = (ex / d) * v; g.dz = (ez / d) * v; };
 
@@ -13,9 +14,12 @@ const skill = (m, g) => clamp01((g.st.gk + lerp(g.team === m.user ? m.mine : m.l
 // 自分のチームは、決定力の高い選手のシュートほど、相手キーパーに読まれにくい（決定力72を基準にする）
 const edge = (m, g) => (m.shotBy && m.shotBy.team === m.user && g.team !== m.user ? clamp((m.shotBy.st.sht - 72) * 0.008, -0.05, 0.16) + m.shotBy.k.edge + (m.shotTrick || 0) : 0) - (g.k.rush && m.time - m.shotAt < 1 && (m.shotD || 99) < 10 ? 0.1 : 0);
 // 打たれた瞬間に呼ばれる。構えて読めていれば蹴ると同時に動き、読めなければ見てから動く（至近距離はこの読みで決まる）
-export function keeperReact(m, g) {
-  const gs = clamp01(skill(m, g) - edge(m, g)), see = lerp(0.3, 0.17, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);
-  g.react = { at: m.time + (m.rng.chance(clamp01(gs - 0.35) * 0.65) ? 0.04 : see) };
+export function keeperReact(m, g, o = null) {
+  const gs = clamp01(skill(m, g) - edge(m, g)), see = lerp(0.283, 0.153, gs) + m.lv(g.team).react * (1 - far(m)) + m.rng.range(0, 0.06);
+  // 見慣れた側へ来れば早く、逆なら遅れる
+  const side = o ? Math.sign(o.x - g.x) * leanOf(m, g) * gs : 0;
+  g.react = { at: m.time + (m.rng.chance(clamp01((gs - 0.33) * 0.7 + side * 0.22)) ? 0.04 : see - Math.min(0, side) * 0.12) };
+  if (o) tell(m, 1 - g.team, m.shotInfo?.fl === 'chip' ? 'chip' : o.x > 0 ? 'R' : 'L');
 }
 
 export function keeperAI(m, g, dt) {
@@ -50,7 +54,7 @@ export function keeperAI(m, g, dt) {
       if (m.time < g.react.at) return;
       const c = crossing(m, g.z, -s) || L, need = Math.abs(c.x - g.x);
       // 早く飛ぶと、球が来る前に落ちてしまう。時間があるうちは足を運び、高い球はゴール前まで下がる
-      if (c.t > 0.42) { go(m, g, c.x, c.y > 2 ? gz + s * 0.5 : g.z, 0.6); return; }
+      if (c.t > 0.42) { const back = c.y > 2 && Math.abs(g.z - gz) > 2.2; go(m, g, c.x, c.y > 2 ? gz + s * 0.5 : g.z, back ? 0.42 : 0.6); return; } // 出ていたときは、下がりながらになるので遅い
       if (need > 0.62 || c.y > 2.0 || (c.y < 0.5 && need > 0.35)) {
         // 速い球ほど、見ている時間が短いほど、来る所を読み違える
         const e = lerp(0.6, 0.2, clamp01(gs - edge(m, g))) * clamp((hyp(b.vx, b.vz) - 10) / 14, 0.1, 1.5) * clamp(1.3 - (m.time - m.shotAt), 0.3, 1);
@@ -76,14 +80,17 @@ export function keeperAI(m, g, dt) {
       if (it.t < opp - 0.08 + (g.y0.out - 1) * 0.3 || (it.d < 3 && it.t < opp + 0.1)) { go(m, g, it.x, it.z, 1.15); return; }
     }
   }
+  if (m.passFrom && m.passFrom.team !== g.team && m.passAt !== g.sawPass) { g.sawPass = m.passAt; const f = m.passFrom, q = m.passTo; if (q && wide(f.x, f.z, -s) && Math.abs(q.x) < 7) tell(m, f.team, 'wing'); }
+  if (own && own.team !== g.team && wide(b.x, b.z, -s)) { const [x, d] = wingStance(m, g, own, gs); go(m, g, Math.sign(b.x) * x, gz + s * d, 0.8); return; } // ニアを消すか、折り返しを消すか
   // 1対1で間合いを詰める
   const D = hyp(b.x, b.z - gz);
   let out = clamp(D * 0.11 * g.y0.out, 0.7, 4.2 * g.y0.out);
   if (own && own.team !== g.team && D < 15 && Math.abs(b.x) < 11) {
     let cover = false;
     for (const q of m.players) if (q.team === g.team && !q.gk && !q.out && hyp(q.x - b.x, q.z - b.z) < 2.4 && (q.z - b.z) * -s > -0.3) cover = true;
-    if (!cover) out = clamp(D * 0.42 * lerp(1, g.y0.out, 0.5), 1, 5);
+    if (!cover) out = stance(m, g, own, D, gs);
     const d = hyp(g.x - b.x, g.z - b.z);
+    if (bite(m, g, own, d)) return;
     if (d < 1.35 && own.prot <= 0 && own.feint <= 0 && m.rng.chance(dt * 5 * (0.5 + gs))) {
       own.stun = 0.6; own.cd = 0.8; own.pend = null; take(m, g); m.setLast(g); m.passTo = null; m.prevPass = null;
       g.s.sv++; m.stats[g.team].save++; m.ev('save', { p: g, k: 'smother' });
@@ -91,7 +98,8 @@ export function keeperAI(m, g, dt) {
     }
   }
   const ux = b.x / (D || 1), uz = (b.z - gz) / (D || 1);
-  go(m, g, clamp(ux * out * 1.05, -F.GW + 0.4, F.GW - 0.4), gz + uz * out, 0.75);
+  const lean = own && own.team !== g.team && D < 24 ? leanOf(m, g) * gs * 0.6 : 0;
+  go(m, g, clamp(ux * out * 1.05 + lean, -F.GW + 0.4, F.GW - 0.4), gz + uz * out, g.plan === 'rush' && out > 2 ? 1 : 0.75);
 }
 
 function crossing(m, z, s) {

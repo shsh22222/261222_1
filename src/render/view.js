@@ -180,7 +180,7 @@ export class MatchView {
   // 手前のスタンドがカメラを遮るときは消す
   nearSide() { const p = this.rig.cam.position, s = this.st.sides; const near = p.z > F.HL + 5.5 && p.y < 34, far = p.z < -F.HL - 5.5; s.near.visible = !near; s.far.visible = !far; s.right.visible = !(p.x > F.HW + 6 && p.y < 34); s.left.visible = !(p.x < -F.HW - 6 && p.y < 34); for (const q of this.st.nearBoards) q.visible = !(p.z > F.HL + 4 && p.y < 6); }
   keepCam(dt, b) { const s = this.m.goalInfo ? Math.sign(b.z) : -1; if (this.m.goalInfo.late != null || this.m.goalInfo.zone || this.m.goalInfo.kind === 'pk' || this.m.goalInfo.kind === 'fk') { this.rig.apply(dt, 1); } else this.playCam(dt, b, this.m); }
-  playCam(dt, b, m) { this.rig.zoom = damp(this.rig.zoom, Math.abs(b.z) > 20 ? 1.1 : 1, 1.4, dt); this.rig.play(dt, b, 0); }
+  playCam(dt, b, m) { this.rig.zoom = damp(this.rig.zoom, Math.abs(b.z) > 20 ? 1.1 : 1, 1.4, dt); this.rig.play(dt, m.boxLook ? { x: b.x > 0 ? 1.6 : -1.6, z: Math.sign(b.z) * (F.HL - 7) } : b, 0); } // コーナーは、球が届くまでゴール前を映す（どこが空いているかを見て選べる）
   marks(dt, m, b) {
     const k = this.k, c = m.ctrl; if (m.user < 0) return;
     if (c && !c.out && m.phase !== 'goal') {
@@ -192,7 +192,7 @@ export class MatchView {
       if (this.pick && !this.pick.out) { const s = this.s[this.pick.id]; k.place(k.next, s.x, s.z); }
       const ch = m.charge(); if (ch > 0) { const s = m.dir(c.team); k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(m.shotAim(c, m.stick.x, m.stick.z), m.shotRise(Math.max(0.18, ch), F.HL - c.z * s), s * F.HL); k.aim.rotation.set(this.rig.side ? 0 : -0.5, this.rig.side ? Math.PI / 3 : 0, 0); k.aim.scale.setScalar(2); k.aim.material.color.set(ch > 0.88 ? '#ff5a3c' : '#ffffff'); }
     } else this.pick = null;
-    if (m.phase === 'set' && m.set?.type === 'corner' && m.isUser(m.set.taker) && m.set.aim) { k.place(k.land, m.set.aim.x, m.set.aim.z); k.land.rotation.set(0, 0, 0); k.land.scale.setScalar(1 + Math.sin(this.time * 6) * 0.1); k.land.material.color.set('#ffffff'); }
+    if (m.phase === 'set' && m.set?.type === 'corner' && m.isUser(m.set.taker) && m.set.aim) { k.place(k.land, m.set.aim.x, m.set.aim.z); k.land.rotation.set(0, 0, 0); k.land.scale.setScalar(1 + Math.sin(this.time * 6) * 0.1); k.land.material.color.set(m.set.free ? '#f2c22b' : '#ffffff'); }
     else if (!m.owner && b.y > 1.4 && m.pred.length && m.phase === 'play') { const P = m.pred; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 0.35) { k.place(k.land, P[i], P[i + 2]); k.land.rotation.set(0, 0, 0); k.land.scale.setScalar(clamp(0.45 + b.y * 0.16, 0.5, 1.3)); k.land.material.color.set('#ffffff'); k.land.material.depthTest = true; break; } }
   }
   replay(dt) {
