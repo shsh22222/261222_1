@@ -122,7 +122,7 @@ function tabSquad({ app, c, body, go }) {
   put(box, top, pitch, info, bench, more); put(body, box); draw();
 }
 // 先発の中の、かみ合う2人。黄色い線でも結ぶ
-const duoList = (l, nm) => h('ul', { class: 'hdu' }, l.length ? l.map((x) => h('li', null, h('b', null, `${nm(x.a)} → ${nm(x.b)}`), h('span', null, `${DUO[x.k].name}。${DUO[x.k].t}`))) : h('li', null, h('span', null, '出す人と走る人、かわす人と打つ人、奪う人と出す人。長所のかみ合う2人が先発にそろうと、総合に出ない力になる')));
+const duoList = (l, nm) => h('ul', { class: 'hdu' }, l.length ? l.map((x) => h('li', null, h('b', null, `${nm(x.a)} → ${nm(x.b)}`), h('span', null, `${DUO[x.k].name}。${DUO[x.k].t}`))) : h('li', null, h('span', null, 'パスが長所の人と、快足の人を先発にそろえると、出す人が持ったときに走り出しが増える')));
 // クラブの持ち味を、説明を読みくらべて選ぶ
 function pickStyle(app, c, done) {
   const close = dialog({ title: 'クラブの持ち味', cls: 'tall', body: h('div', { class: 'stylist' }, Object.entries(STYLES).map(([k, v]) => h('button', { type: 'button', class: k === (c.style || 'all') ? 'on' : '', onclick: () => { c.style = k; app.save(); audio.play('ok'); close(); done(); } }, h('b', null, v.name), h('span', null, v.play)))), actions: act([]) });

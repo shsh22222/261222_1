@@ -110,7 +110,7 @@ export function thinkTeam(m, t, dt) {
   if (att) {
     // 裏への飛び出し。奪った直後はすぐに走り出し、空いている縦の通り道を選ぶ
     if (tm.had !== t) { tm.had = t; if (t === m.user || m.fx[t].runs > 1 || m.mood[t] > 0.3) tm.runT = Math.min(tm.runT, 0.35); }
-    if (own !== tm.own) { tm.own = own; if (own?.y0.post) tm.runT = Math.min(tm.runT, 0.2); } // くさびに入ったら、まわりがすぐに走り出す
+    if (own !== tm.own) { tm.own = own; if (own?.y0.post || (own?.team === t && m.duo[t].from.has(own.idx))) tm.runT = Math.min(tm.runT, 0.2); } // くさびに入るか、かみ合う相手のいる人が持ったら、まわりがすぐに走り出す
     tm.runT -= dt;
     if (own && own.team === t && tm.runT <= 0 && live && bz * s > -14) {
       // 外を追い越す: サイドで持ったら、後ろの味方が外側を駆け上がる

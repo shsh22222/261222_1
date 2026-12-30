@@ -11,18 +11,7 @@ export const starTilt = (id) => STAR[id];
 // 上位の名手だけの技。どれも、いつもの操作の中で他の人にできないことが1つできる
 export const SIG = {
   ven: { name: '全開', note: 'シュートを最後まで押しても、浮かず、ぶれない', k: { full: 1 } },
-  por: { name: '空の大砲', note: '浮いた球を、頭でも足でも、地上と同じ強さで打つ', k: { air: 1 } },
-  adu: { name: '底なし', note: '「かわす」を続けて使っても、読まれにくくならない', k: { fresh: 1 } },
-  sah: { name: 'まとめて2人', note: '「かわす」1回で、2人まで置き去りにする', k: { two: 1 } },
-  cas: { name: '背中の目', note: '体の向きと逆へ出しても、ダイレクトでも、パスがぶれない', k: { back: 1 } },
-  ser: { name: '鉄の門', note: 'タックルで取った球が、そのまま足元に残る', k: { keep: 1 } },
-  kan: { name: '寝ない壁', note: 'タックルのあと、半分の時間で起き上がる', k: { rise: 0.45 } },
-  orl: { name: '大曲がり', note: 'シュートを横へはじくと、1.6倍曲がる', k: { swerve: 1.6 } },
-  gal: { name: '抜けたら独走', note: '見切りのあと、3秒のあいだ足が速い', k: { burst: 1.7 } },
-  min: { name: '早めのぴたり', note: '球が届くだいぶ前に押しても「ぴたり」になる', k: { just: 0.16 } },
-  tho: { name: '霧の中から', note: '25mからのシュートでも、キーパーの出足が遅れる', k: { range: 8 } },
-  cam: { name: '10手先', note: '「一蹴」の線を1.6倍長く描けて、よく決まる', k: { limit: 1.6, line: 0.9 } },
-  nor: { name: '氷の手', note: '指で止めるとき、手の輪がひと回り大きい', k: { hand: 1.18 } },
+  por: { name: '空の大砲', note: '頭で合わせるシュートが、足と同じ強さで飛ぶ', k: { air: 1 } },
 };
 export const sigOf = (p) => (p.star ? SIG[p.star] : null);
 // 体が大きいほど「強さ」、軽いほど「読み」で守る
@@ -36,14 +25,14 @@ const ex = (v, c) => Math.exp(v * c);
 // 試合での効き目。特技の表に、形と名手だけの技を重ねる
 export function playerFx(p) {
   const t = traitFx(p.tr), g = sigOf(p)?.k, e = tilt(p); if (!e && !g) return t; const r = { ...t };
-  if (g) for (const n in g) r[n] = ['limit', 'hand', 'swerve'].includes(n) ? r[n] * g[n] : (r[n] || 0) + g[n];
+  if (g) for (const n in g) r[n] = (r[n] || 0) + g[n];
   if (!e) return r; const w = bulk(p), d = e.def;
   // 形の平均で、だれにも得も損もない大きさになるよう、頭の係数でそろえる
   r.run *= 1 + e.spd * 0.001;
   r.hold *= 0.93 * ex(e.dri, -0.045) * ex(d * w, -0.03); r.ride = Math.max(0, r.ride + e.dri * 0.028); r.feint += e.dri * 0.006; r.carry += e.dri * 0.0015;
-  r.perr *= 0.88 * ex(e.pas, -0.045); r.slip += e.pas * 0.014; r.zing *= 1 + e.pas * 0.006;
+  r.perr *= 0.85 * ex(e.pas, -0.045); r.slip += 0.03 + e.pas * 0.014; r.zing *= 1.01 + e.pas * 0.006;
   r.sig *= 0.98 * ex(e.sht, -0.02); r.range += e.sht * 0.15; r.power *= 1 + e.sht * 0.004;
-  r.steal *= 0.965 * ex(d * (0.4 + w), 0.03); r.cut += d * (1 - w) * 0.012; r.read = clamp(r.read + d * (1.5 - w) * 0.03, -0.4, 0.6); r.head += d * w * 0.012 + ((p.look?.h || 1) - 1) * 1.2;
+  r.steal *= 0.965 * ex(d * (0.4 + w), 0.03); r.cut += d * (1 - w) * 0.012; r.read = clamp(r.read - 0.03 + d * (1.5 - w) * 0.03, -0.4, 0.6); r.head += d * w * 0.012 + ((p.look?.h || 1) - 1) * 1.2;
   return r;
 }
 // 画面に出す長所と短所。[名前, 使い方]
