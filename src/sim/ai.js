@@ -12,7 +12,7 @@ export function interceptOf(m, p) {
   if (m.owner) { r.x = b.x; r.z = b.z; r.d = hyp(p.x - b.x, p.z - b.z); r.t = r.d / m.vmax(p); return r; }
   const v = m.vmax(p) * 1.15, P = m.pred, n = P.length / 3;
   // 相手のパスには一瞬遅れて反応する
-  const lag = m.last && m.last.team !== p.team && m.passFrom ? Math.max(0, m.lv(p.team).lag - (m.time - m.passAt)) : 0;
+  const lag = m.last && m.last.team !== p.team && m.passFrom ? Math.max(0, m.lv(p.team).lag * (1 - (p.k.read || 0)) - (m.time - m.passAt)) : 0;
   const wait = Math.max(0, p.stun, p.cd, lag), head = m.passKind === 'cross' && m.passFrom && m.passTo && (m.passTo === p || (p.team !== m.passTo.team && ((m.passAt * 60 + p.idx * 7) | 0) % 5 < 3 && hyp(p.x - m.passTo.x, p.z - m.passTo.z) < 3.2)); // 受け手は頭の高さで合わせる
   for (let i = 0; i < n; i++) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], t = (i + 1) / 30;
@@ -84,7 +84,7 @@ function freeLane(m, p, s) {
   return best;
 }
 // 裏へ走る選手を、プレースタイルの走りたがり具合で選ぶ
-function pickRun(m, c) { const w = c.reduce((a, p) => a + p.y0.run, 0); let u = m.rng.next() * w; for (const p of c) { u -= p.y0.run; if (u < 0) return p; } return null; }
+function pickRun(m, c, own) { const y = (p) => p.y0.run * (m.duo[p.team][`${own.idx}-${p.idx}`] ? 4 : 1), w = c.reduce((a, p) => a + y(p), 0); let u = m.rng.next() * w; for (const p of c) { u -= y(p); if (u < 0) return p; } return null; }
 // 外を追い越す。any なら誰でも、そうでなければサイドバックなど追い越す役の選手だけが、決まった割合で出ていく
 function lap(m, field, own, s, any) {
   const sd = Math.sign(own.x); let best = null, bd = any ? 15 : 18;
@@ -111,14 +111,14 @@ export function thinkTeam(m, t, dt) {
   if (att) {
     // 裏への飛び出し。奪った直後はすぐに走り出し、空いている縦の通り道を選ぶ
     if (tm.had !== t) { tm.had = t; if (t === m.user || m.fx[t].runs > 1 || m.mood[t] > 0.3) tm.runT = Math.min(tm.runT, 0.35); }
-    if (own !== tm.own) { tm.own = own; if (own?.y0.post) tm.runT = Math.min(tm.runT, 0.2); } // くさびに入ったら、まわりがすぐに走り出す
+    if (own !== tm.own) { tm.own = own; if (own?.y0.post || (own?.team === t && m.duo[t].from.has(own.idx))) tm.runT = Math.min(tm.runT, 0.2); } // くさびに入るか、かみ合う相手のいる人が持ったら、まわりがすぐに走り出す
     tm.runT -= dt;
     if (own && own.team === t && tm.runT <= 0 && live && bz * s > -14) {
       // 外を追い越す: サイドで持ったら、後ろの味方が外側を駆け上がる
       const wide = Math.abs(own.x) > 7;
       if (!(wide && lap(m, field, own, s))) {
         const c = field.filter((p) => p !== own && p.role !== 'DF' && p.run <= 0 && p.en > 0.2 && (p.z - own.z) * s > -p.y0.from - own.y0.post * 6);
-        const r = c.length ? pickRun(m, c) : null;
+        const r = c.length ? pickRun(m, c, own) : null;
         if (r) { r.run = m.rng.range(1.3, 2.1) + (r.y0.from > 5 ? 0.6 : 0); r.runX = freeLane(m, r, s); r.runZ = null; } else if (wide) lap(m, field, own, s, true);
       }
       tm.runT = m.rng.range(1.0, 2.6) / (m.fx[t].runs + Math.max(0, m.mood[t]) * 0.6 + Math.max(0, m.mood[1 - t]) * 0.8); // 相手が前がかりなら、空いた裏へ何度も走る

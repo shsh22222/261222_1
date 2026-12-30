@@ -1,4 +1,5 @@
 // クラブ経営の画面
+import { DUO, duos } from '../data/duo.js';
 import { h, btn, icon, coin, shirt, dialog, toast, clear, add } from './dom.js';
 import { audio } from '../audio/audio.js';
 import { FORMATIONS, FORM_LABEL, STAT_LABEL, STYLES, overall, teamById, mainColor, luma } from '../data/teams.js';
@@ -105,12 +106,12 @@ function tabSquad({ app, c, body, go }) {
       const a = apt(s, role); pitch.append(card(p, { role, a, n: diff(val(s, role) - val(p, role) + (srole ? val(p, srole) - val(s, srole) : 0)), style, cls: a > 1 ? 'can' : 'dim' }));
     });
     // 絆で結ばれた2人を線でつなぐ。太いほど深い
-    const at = form.map(([pos, x, z]) => [50 + x * 44, ROWY[pos][0] - (z - ROWY[pos][1]) * (innerHeight < 700 ? 12 : 45)]); let bl = ''; for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) { const v = C.bondLv(C.bondPt(c, c.order[i], c.order[j])); if (v) bl += `<path vector-effect="non-scaling-stroke" d="M${at[i][0]} ${at[i][1]}L${at[j][0]} ${at[j][1]}" class="b${v}"/>`; } pitch.querySelector('.bline').innerHTML = bl;
+    const at = form.map(([pos, x, z]) => [50 + x * 44, ROWY[pos][0] - (z - ROWY[pos][1]) * (innerHeight < 700 ? 12 : 45)]); let bl = ''; for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) { const v = C.bondLv(C.bondPt(c, c.order[i], c.order[j])); if (v) bl += `<path vector-effect="non-scaling-stroke" d="M${at[i][0]} ${at[i][1]}L${at[j][0]} ${at[j][1]}" class="b${v}"/>`; } const du = duos(c.order.map(byId)); for (const x of du) bl += `<path vector-effect="non-scaling-stroke" d="M${at[x.a][0]} ${at[x.a][1]}L${at[x.b][0]} ${at[x.b][1]}" class="bd"/>`; pitch.querySelector('.bline').innerHTML = bl;
     // 選んだ選手の内訳。慣れない位置なら、あと何試合で覚えるかも出す
     const left = (p, r) => { const a = r ? apt(p, r) : 3; return a > 2 || p.pos === 'GK' || p.r2.length > 2 ? '' : h('p', { class: 'sqlearn' }, `あと${Math.ceil(LEARN_AT[a] - (p.rx?.[r] || 0))}試合で、この位置を覚える`); };
     const eq = (l, v) => (v ? h('span', null, l, h('b', null, signed(v))) : '');
     put(clear(info), s ? h('button', { type: 'button', class: 'sqwho', 'aria-label': `${s.name}のページへ`, onclick: () => { audio.play('tap'); app.go('player', { id: s.id, back: { tab: 'squad' } }); } }, face(s, 46, { kit: c.kit.c1 }), h('div', null, h('p', null, h('b', null, short(s)), tag(s), srole && !PLAY[s.ps].ro.includes(srole) ? h('small', { class: 'off' }, `${PLAY[s.ps].name}は出ない`) : h('small', null, PLAY[s.ps].name)), h('p', { class: 'sqeq' }, h('span', null, '総合', h('b', null, overall(s))), eq('調子', condUp(s)), srole ? eq('位置', aptUp(s, srole)) : '', condUp(s) || (srole && aptUp(s, srole)) ? h('span', { class: 'sum' }, 'いま', h('b', null, val(s, srole))) : ''), left(s, srole)), icon('next', 20, 3.4))
-      : [h('div', { class: 'fitkey' }, [3, 2, 1, 0].map((a) => h('span', { class: 'fitchip fit' + a }, fitMark(a, 13), FIT_NAME[a], APT_UP[a] ? h('span', null, signed(APT_UP[a])) : ''))), h('p', { class: 'mu sm' }, hot.size ? '黄色い数字の控えは、入れるとその分だけ強くなる' : '選手を押すと、置ける場所が光り、入れ替えたときの増減が出る')]);
+      : [h('div', { class: 'fitkey' }, [3, 2, 1, 0].map((a) => h('span', { class: 'fitchip fit' + a }, fitMark(a, 13), FIT_NAME[a], APT_UP[a] ? h('span', null, signed(APT_UP[a])) : ''))), h('p', { class: 'mu sm' }, hot.size ? '黄色い数字の控えは、入れるとその分だけ強くなる' : '選手を押すと、置ける場所が光り、入れ替えたときの増減が出る'), duoList(du, (i) => short(byId(c.order[i])))]);
     const bv = (p) => (CX(srole, p.pos) ? -99 : val(p, srole)), list = srole ? rest.sort((x, y) => bv(y) - bv(x)) : rest.sort((x, y) => (hot.get(y) || 0) - (hot.get(x) || 0) || val(y) - val(x)), sx = bench.scrollLeft;
     put(clear(bench), h('span', { class: 'sqlab' }, srole ? '合う順' : '控え'), list.map((p) => (!srole ? card(p, { label: SHORT[p.ro], n: num(val(p), 0, hot.get(p)), cls: s === p ? 'on' : moved?.ids.includes(p.id) ? 'hit' : hot.has(p) ? 'hot' : '' }) : CX(srole, p.pos) ? card(p, { label: SHORT[p.ro], n: h('b', { class: 'sqno' }, '不可'), cls: 'no' }) : card(p, { role: srole, a: apt(p, srole), n: diff(val(p, srole) - val(s, srole)), cls: apt(p, srole) > 1 ? 'can' : 'dim' }))));
     bench.scrollLeft = srole ? 0 : sx; const st = STYLES[c.style || 'all'];
@@ -120,6 +121,8 @@ function tabSquad({ app, c, body, go }) {
   };
   put(box, top, pitch, info, bench, more); put(body, box); draw();
 }
+// 先発の中の、かみ合う2人。黄色い線でも結ぶ
+const duoList = (l, nm) => h('ul', { class: 'hdu' }, l.length ? l.map((x) => h('li', null, h('b', null, `${nm(x.a)} → ${nm(x.b)}`), h('span', null, `${DUO[x.k].name}。${DUO[x.k].t}`))) : h('li', null, h('span', null, 'パスが長所の人と、快足の人を先発にそろえると、出す人が持ったときに走り出しが増える')));
 // クラブの持ち味を、説明を読みくらべて選ぶ
 function pickStyle(app, c, done) {
   const close = dialog({ title: 'クラブの持ち味', cls: 'tall', body: h('div', { class: 'stylist' }, Object.entries(STYLES).map(([k, v]) => h('button', { type: 'button', class: k === (c.style || 'all') ? 'on' : '', onclick: () => { c.style = k; app.save(); audio.play('ok'); close(); done(); } }, h('b', null, v.name), h('span', null, v.play)))), actions: act([]) });
@@ -205,7 +208,7 @@ function review(app, c, col) {
 
 // ---- 試合を始める ----
 const moneyList = (l) => h('ul', { class: 'lst', style: 'margin-top:8px' }, l.map(([n, v]) => h('li', null, h('span', null, n), h('b', { class: v < 0 ? 'neg' : '' }, (v > 0 ? '+' : '−') + yen(Math.abs(v))))), h('li', null, h('span', null, 'クラブの収支'), h('b', null, ((s) => (s < 0 ? '−' : '+') + yen(Math.abs(s)))(l.reduce((a, x) => a + x[1], 0)))));
-const upList = (ups, roles = []) => (ups.length + roles.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, roles.map((x) => h('li', null, h('b', null, x.name), h('span', { class: 'upn' }, `${ROLES[x.role].name}を覚えた`))), ups.map((u) => h('li', null, h('b', null, `${u.p.name}　`, h('span', { class: u.to > u.from ? 'upn' : 'mu' }, u.to > u.from ? `${u.from} → ${u.to}` : u.to)), h('span', null, u.pick ? '新しい特技を選べる' : Object.entries(u.got).map(([k, v]) => `${STAT_LABEL[k]}+${v}`).join(' '))))) : '');
+export const upList = (ups, roles = []) => (ups.length + roles.length ? h('ul', { class: 'lst', style: 'margin-bottom:8px' }, roles.map((x) => h('li', null, h('b', null, x.name), h('span', { class: 'upn' }, `${ROLES[x.role].name}を覚えた`))), ups.map((u) => h('li', null, h('b', null, `${u.p.name}　`, h('span', { class: u.to > u.from ? 'upn' : 'mu' }, u.to > u.from ? `${u.from} → ${u.to}` : u.to)), h('span', null, u.pick ? '新しい特技を選べる' : Object.entries(u.got).map(([k, v]) => h('i', { class: u.by?.includes(k) ? 'hgd' : 'hgn' }, `${STAT_LABEL[k]}+${v}`))))), ups.some((u) => !u.pick && u.by?.length) ? h('li', { class: 'mu' }, h('span', null, '黄色は、試合でしたプレーから伸びた能力')) : '') : '');
 function after(app, out) { const c = app.data.club; let crown = null; if (out.done) { const e = C.endSeason(c); if (e.champ) app.data.rec.title++; crown = e.world && e; for (const id of c.rv.dream) app.data.coins += C.DREAMS.find((x) => x.id === id).coins; audio.play(e.move < 0 || e.champ || (isFar(e.from) && e.rank === 1) ? 'win' : 'up'); } app.save(); news(app); const home = () => app.go(out.wd.rep && !out.done ? 'report' : 'club'), go = crown ? () => app.go('crown', { season: c.rv.season, next: home }) : home; out.wake && c.squad.some((p) => p.id === out.wake.id) ? app.go('reveal', { id: out.wake.id, kind: 'wake', wake: out.wake, next: go }) : go(); }
 const aimLine = (o) => { const a = o.wd.aim; if (!a || a.to === a.from) return ''; const s = starById(a.id); return h('div', { class: 'aimm in' }, face(W.starPlayer(s), 40), h('span', null, h('small', { class: 'mu' }, a.to >= 100 ? '心は決まった' : '本命の気持ち'), h('b', null, s.name), h('i', { class: 'mtr hot' }, h('u', { style: { width: a.to + '%' } }))), h('strong', null, `+${a.to - a.from}`)); };
 const derbyLine = (c, o) => (o.derby ? h('p', { style: 'font-weight:700;margin-bottom:8px' }, `宿敵${nm(c, c.foe.id)}との通算　${o.derby.w}勝${o.derby.d}分${o.derby.l}敗`) : '');

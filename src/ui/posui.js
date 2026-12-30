@@ -2,6 +2,7 @@
 import { h } from './dom.js';
 import { overall } from '../data/teams.js';
 import { APT, FOOT, LEARN_AT, PLAY, ROLES, WEAK, apt, aptUp } from '../data/roles.js';
+import { points } from '../data/shape.js';
 import { slotsOf } from '../modes/career.js';
 
 // 画面に出す短い名前。DM・OM・AT は日本では通じにくい（ATは追加時間とも読める）ので、言いなれた呼び名にする
@@ -49,7 +50,9 @@ export function feet(p, s = 38) {
 export const footLine = (p) => (p.wf === 4 ? `${FOOT[p.ft]}利き　両足で蹴れる` : `${FOOT[p.ft]}利き　逆足は${WEAK[p.wf]}`);
 
 // 位置の地図・スタイル・利き足を1つにまとめた札。full は△まで出す
-export const about = (p, full) => { const y = PLAY[p.ps]; return h('div', { class: 'abouts' + (full ? ' full' : '') }, roleMap(p), h('div', { class: 'aboutr' }, h('div', null, fitRow(p, 3), fitRow(p, 2), full ? fitRow(p, 1) : ''), h('div', { class: 'aboutl' }, styleArt(p.ps), h('span', null, h('b', null, y.name), h('small', null, y.note), full && p.ro !== 'GK' ? h('small', { class: 'playat' }, `${y.ro.map((k) => SHORT[k]).join('・')}で効く`) : '')), p.ro === 'GK' ? '' : h('div', { class: 'aboutl' }, feet(p), h('span', null, h('b', null, FOOT[p.ft] + '利き'), h('small', null, p.wf === 4 ? '両足とも正確' : `逆足は${WEAK[p.wf]}`), full && p.ro === 'WG' && !y.k.lane ? h('small', null, `右では${p.ft === 'R' ? '縦へ' : '中へ'}、左では${p.ft === 'R' ? '中へ' : '縦へ'}行く`) : '')))); };
+// 長所と短所。同じ総合でも、ここが違えば使い道が変わる
+export const pointList = (p) => { const e = points(p), l = [...e.good.map((x) => ['g', x]), ...e.bad.map((x) => ['b', x])]; return p.pos === 'GK' ? '' : h('ul', { class: 'hpt' }, l.length ? l.map(([k, [n, t]]) => h('li', { class: k }, h('b', null, n), h('span', null, t))) : h('li', null, h('b', null, '万能'), h('span', null, 'とがった所はないが、どこに置いても困らない'))); };
+export const about = (p, full) => { const y = PLAY[p.ps]; return [pointList(p), h('div', { class: 'abouts' + (full ? ' full' : '') }, roleMap(p), h('div', { class: 'aboutr' }, h('div', null, fitRow(p, 3), fitRow(p, 2), full ? fitRow(p, 1) : ''), h('div', { class: 'aboutl' }, styleArt(p.ps), h('span', null, h('b', null, y.name), h('small', null, y.note), full && p.ro !== 'GK' ? h('small', { class: 'playat' }, `${y.ro.map((k) => SHORT[k]).join('・')}で効く`) : '')), p.ro === 'GK' ? '' : h('div', { class: 'aboutl' }, feet(p), h('span', null, h('b', null, FOOT[p.ft] + '利き'), h('small', null, p.wf === 4 ? '両足とも正確' : `逆足は${WEAK[p.wf]}`), full && p.ro === 'WG' && !y.k.lane ? h('small', null, `右では${p.ft === 'R' ? '縦へ' : '中へ'}、左では${p.ft === 'R' ? '中へ' : '縦へ'}行く`) : ''))))]; };
 // 覚えかけの位置。近いものから2つ
 export const learning = (p) => Object.entries(p.rx || {}).filter(([k]) => apt(p, k) < 3).map(([k, n]) => [k, n, LEARN_AT[apt(p, k)]]).sort((a, b) => b[1] / b[2] - a[1] / a[2]).slice(0, 2).map(([k, n, m]) => h('div', { class: 'learnrow' }, h('span', null, ROLES[k].name), h('i', { class: 'mtr xp' }, h('u', { style: { width: (n / m) * 100 + '%' } })), h('b', null, `あと${Math.ceil(m - n)}試合`)));
 
