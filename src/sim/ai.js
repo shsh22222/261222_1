@@ -77,8 +77,8 @@ function support(m, p, o, ox, oz, s, field) {
   p.tx = bx; p.tz = bz; p.supOf = o.id;
 }
 // 走る先を選ぶ。球から見て道が通っていて、守備の間が空いている所。want はその動き出しが向かいたい横のずれ
-function freeLane(m, p, s, want = 0) {
-  let best = p.x, bs = -99; const b = m.ball, z = Math.min(F.HL - 6, p.z * s + 9) * s;
+function freeLane(m, p, s, want = 0, b = m.ball) {
+  let best = p.x, bs = -99; const z = Math.min(F.HL - 6, p.z * s + 9) * s;
   for (const k of [0, -4, 4, -8, 8]) {
     const x = clamp(p.x + k, -F.HW + 3, F.HW - 3); let near = 6; for (const q of m.players) if (q.team !== p.team && !q.out && !q.gk) near = Math.min(near, hyp(q.x + q.vx * 0.35 - x, q.z + q.vz * 0.35 - z), segDist(q.x + q.vx * 0.25, q.z + q.vz * 0.25, p.x, p.z, x, z).d + 1.5); // 走る道の途中に立っている相手も避ける
     const v = near + m.laneSafety(b.x, b.z, x, z, p.team) * 3 - Math.abs(k - want) * 0.14 + m.rng.range(0, 1); if (v > bs) { bs = v; best = x; }
@@ -95,9 +95,9 @@ const MOVE = {
   fake: { cue: 0.6, back: 3, side: 3, to: 'gap', go: 7, dur: 1.3 }, // 大きく誘って、逆を取る
   goal: { cue: 0.3, back: 1.4, side: 0.8, to: 'in', go: 4, dur: 1.4 }, // ゴール前で小さく動き直す
 };
-function startRun(m, p, s, line, soon) {
+function startRun(m, p, s, line, soon, o) {
   const mv = MOVE[p.y0.mv === 'short' ? 'line' : p.y0.mv || (p.sr === 'WG' ? laneOf(p, s) : '')] || MOVE.late, side = Math.sign(p.x) || 1, late = p.z * s < line - 9, dir = mv.to === 'in' ? -side : mv.to === 'out' ? side : 0;
-  p.rk = p.y0.mv || 'late'; p.sup = 0; p.runZ = null; p.runX = freeLane(m, p, s, dir * mv.go); p.want = dir * mv.go; const w = Math.sign(p.runX - p.x) || -side;
+  p.rk = p.y0.mv || 'late'; p.sup = 0; p.runZ = null; p.runX = freeLane(m, p, s, dir * mv.go, o); p.want = dir * mv.go; const w = Math.sign(p.runX - p.x) || -side;
   p.cue = late || soon ? 0 : mv.cue; p.cx = clamp(p.x - w * mv.side, -F.HW + 1.5, F.HW - 1.5); p.cz = p.z - s * mv.back; p.run = p.cue + mv.dur * m.rng.range(0.9, 1.15) + (late ? 0.5 : 0);
 }
 // 足元へ寄って受ける。守備を連れ出して、裏へ走る味方の道を空ける
@@ -174,10 +174,17 @@ export function thinkTeam(m, t, dt) {
       // 幅を取る: 球と逆のタッチライン際に、いつも1人が開いて待つ。寄せられたら、大きく振れる
       tm.wide = null; let wd = 26; if (oz * s > -20) for (const p of c) { if (p.sup || p.y0.keep || p.y0.goal || p.y0.post || p.sr === 'CB') continue; const d = hyp(p.x + side * (F.HW - 2.5), p.z - oz) + (p.y0.lane === 'out' || p.sr === 'WG' || p.sr === 'SB' ? 0 : 5); if (d < wd) { wd = d; tm.wide = p; } }
     }
-    // 出したら動く: 短いパスを出した選手はその場に残らず、受け手から離れながら前へ抜ける（ワンツーの受け手になる）。疲れているときは走らない
-    const pp = m.prevPass;
-    if (live && own && pp && pp !== own && pp !== tm.gone && pp.team === t && !pp.gk && pp.run <= 0 && pp.en > 0.55 && hyp(pp.x - own.x, pp.z - own.z) < 7) { tm.gone = pp; if (!pp.y0.keep && pp.y0.run > 0.4 && (pp.role !== 'DF' || bz * s > -4)) { pp.run = 1.2; pp.rk = 'wall'; pp.cue = 0; pp.sup = 0; pp.runZ = null; pp.runX = clamp(pp.x + (Math.sign(pp.x - own.x) || 1) * 5, -F.HW + 3, F.HW - 3); } }
-    if (!own) tm.gone = null;
+    // 出したら動く: 蹴った瞬間に、寄せてきた相手の裏へ抜ける（壁パスの受け手になる）。引きつけてから出すほど、相手は振り向くぶん遅れる。疲れているときは走らない
+    const pp = own ? m.prevPass : m.passFrom, to = own || m.passTo;
+    if (live && pp && to && pp !== to && pp.team === t && to.team === t && !pp.gk && tm.gone !== m.passAt) {
+      const d = hyp(pp.x - to.x, pp.z - to.z), up = (to.z - pp.z) * s; tm.gone = m.passAt;
+      if (d < (up > -3 ? 15 : 7) && pp.run <= 0 && pp.en > 0.5 && !pp.y0.keep && pp.y0.run > 0.4 && (pp.role !== 'DF' || bz * s > -4)) { pp.rk = 'wall'; pp.cue = 0; pp.sup = 0; pp.runZ = null; pp.run = 1.3 + (own ? 0 : 0.3); pp.runX = freeLane(m, pp, s, (Math.sign(pp.x - to.x) || 1) * 3, to); }
+      // 3人目: 縦の球が前の味方へ入る間に、出した人でも受ける人でもない選手が、後ろから追い抜きはじめる。落としても、そのまま裏へ出してもよい
+      if (up > 5 && to.role !== 'DF' && !to.gk && m.rng.chance(to.y0.post ? 0.9 : 0.6)) {
+        const c = field.filter((p) => p !== pp && p !== to && p.run <= 0 && p.en > 0.3 && !p.y0.keep && (p.role !== 'DF' || p.y0.lap) && (p.z - to.z) * s < 2 && (p.z - to.z) * s > -15 && hyp(p.x - to.x, p.z - to.z) < 17), q = c.length ? pickRun(m, c) : null;
+        if (q) { startRun(m, q, s, line, true, to); q.rk = 'third'; }
+      }
+    }
     for (const p of field) {
       if (p === own) continue;
       p.presser = false;
