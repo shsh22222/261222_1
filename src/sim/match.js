@@ -14,6 +14,7 @@ import { fireRelay, relaySim, joinRelay } from './relay.js';
 import { watchShot, saveReal, saveSim, finishSave } from './save.js';
 import { atkInfo, finishOf, freshAtk } from './finish.js';
 import { note } from './log.js';
+import { carry, feintOdds, goUp, sway, touchLen } from './dribble.js';
 import { SPOTS, cornerAimed, cornerGap, crash, freshTell, whyNot } from './duel.js';
 
 export { F, BR };
@@ -384,9 +385,10 @@ export class Match {
     if (hasBall && !p.gk) {
       const f = lerp(0.84, 0.96, p.st.dri / 100) + this.fx[p.team].carry + p.k.carry;
       dx *= f; dz *= f;
-      acc = lerp(17, 27, p.st.dri / 100);
+      acc = 23 * carry(this, p, dx, dz, dt); { const g = goUp(this, p); dx *= g; dz *= g; }
       if (p.feint > 0) { acc = 60; dx *= 1.12; dz *= 1.12; }
     }
+    acc *= sway(this, p); // 逆を突かれて足が流れている
     if (st === 'slide') {
       const u = p.t;
       if (u < 0.5) { const s = lerp(10.5, 3.5, u / 0.5); p.vx = Math.sin(p.h) * s; p.vz = Math.cos(p.h) * s; } else { p.vx *= 0.86; p.vz *= 0.86; }
@@ -461,7 +463,7 @@ export class Match {
       }
       // 足元のボール。走る歩調に合わせて前後させる
       const r = clamp01(o.spd / 8), tap = Math.max(0, Math.sin(o.phase * 1.0));
-      let ahead = 0.5 + r * (0.32 + tap * 0.42), side = 0.13;
+      let ahead = 0.5 + r * (0.32 + tap * touchLen(o)), side = 0.13;
       if (o.feint > 0) { const u = 1 - o.feint / 0.45; ahead = 0.42; side = Math.sin(u * Math.PI * 2) * 0.42; }
       const tx = o.x + Math.sin(o.h) * ahead + Math.cos(o.h) * side, tz = o.z + Math.cos(o.h) * ahead - Math.sin(o.h) * side;
       const nx = damp(b.x + o.vx * dt, tx, 16, dt), nz = damp(b.z + o.vz * dt, tz, 16, dt);
@@ -884,7 +886,7 @@ export class Match {
     if (!o || o !== this.owner || o.gk || o.prot > 0 || o.feint > 0) return;
     const bare = this.bare(o);
     for (const p of this.players) {
-      if (p.team === o.team || p.out || p.gk || p.stun > 0 || p.state !== 'run' || p.tackleCd > 0) continue;
+      if (p.team === o.team || p.out || p.gk || p.stun > 0 || p.swayT > this.time || p.state !== 'run' || p.tackleCd > 0) continue;
       const d = hyp(p.x - b.x, p.z - b.z), lv = this.lv(p.team);
       // 触れる距離に入った瞬間には奪えない。体を寄せ続けるほど奪いやすくなるので、持つ側は気づいてから逃げられる
       if (d > 0.92) { p.duel = Math.max(0, (p.duel || 0) - dt * 2); continue; }
@@ -1014,7 +1016,7 @@ export class Match {
     // 抜けるのは一番近い相手（かわし屋は2人まで）。続けて使うほど読まれる
     const near = this.players.filter((q) => q.team !== p.team && !q.out && !q.gk && q.stun <= 0).map((q) => ({ q, d: hyp(q.x - p.x, q.z - p.z) })).filter((e) => e.d < 2.3 + fx.wide).sort((a, c) => a.d - c.d).slice(0, fx.wide > 0.3 ? 2 : 1);
     let hit = false;
-    for (const { q, d } of near) if (this.rng.chance(clamp((this.isUser(p) ? 0.5 + this.aid * 0.2 : 0.55) + fx.feint + p.k.feint + (p.st.dri - q.st.def) / 110 + (1.6 - d) * 0.2 + this.rash(q, p) * 0.24 - 0.06, 0.15, 0.95) * fresh)) { q.stun = 0.75 * fx.dizzy; hit = true; this.atk[p.team].beats++; }
+    for (const { q, d } of near) if (this.rng.chance(feintOdds(this, p, q, d, dx, dz, fx.feint + p.k.feint + (this.isUser(p) ? this.aid * 0.12 : 0)) * fresh)) { q.stun = 0.75 * fx.dizzy; hit = true; this.atk[p.team].beats++; }
     if (hit) { this.addGauge(p.team, 0.05 * fx.beatG * p.k.beatG * fresh); this.ev('beat', { p }); }
     else if (near.length) { const q = near[0].q; p.feint = 0; p.vx *= 0.5; p.vz *= 0.5; p.stun = 0.35; q.duel = 1; q.tackleCd = 0; this.ev('read', { p, from: q }); } // 読まれると足が止まり、足元が空く
     return true;
