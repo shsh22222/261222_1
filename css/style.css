@@ -307,7 +307,7 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .sqmid .sqdiff{font-size:17px;letter-spacing:-.05em}.sqplus{color:#007a45}.sqminus{color:var(--red2)}.sqmid .sqno{font:900 13px/1 "Zen Kaku Gothic New",sans-serif;color:var(--sub)}
 .sqcard.on{box-shadow:0 0 0 4px var(--yel),0 6px 14px rgba(0,0,0,.4);z-index:3}.sqpitch .sqcard.on{scale:1.08}.sqcard.can{animation:sqglow .8s infinite alternate}@keyframes sqglow{from{box-shadow:0 0 0 2px #fff,0 0 4px 2px rgba(255,210,62,.5)}to{box-shadow:0 0 0 3px #fff,0 0 14px 7px var(--yel)}}.sqbench .sqcard.can{animation:none;box-shadow:0 0 0 3px var(--yel)}
 .sqcard.dim>*{opacity:.72}.sqcard.no>*{opacity:.45}.sqcard.no{background:#d9ddd6}.sqcard.hit{animation:sqhit .5s .15s cubic-bezier(.2,1.5,.4,1)}@keyframes sqhit{40%{scale:1.16;box-shadow:0 0 0 4px #fff,0 0 18px 6px var(--yel)}}
-.sqmid b .squp{background:var(--yel);color:var(--ink);border-radius:5px;padding:1px 4px;display:block;width:max-content;margin:1px auto 0}.sqbench .sqcard.hot{box-shadow:0 0 0 3px var(--yel)}
+.sqrole .squp{background:var(--yel);color:var(--ink);border-radius:5px;padding:0 4px;margin-left:3px;font:900 12px/14px "Zen Kaku Gothic New",sans-serif}.sqmid b small.sqplus{color:#007a45}.sqmid b small.sqov{color:var(--sub);letter-spacing:-.04em;margin-top:1px}.sqov i{font-style:normal}.sqbench .sqcard.hot{box-shadow:0 0 0 3px var(--yel)}
 .sqlab{flex:none;writing-mode:vertical-rl;text-align:center;font-size:13px;font-weight:900;line-height:16px;color:var(--sub);letter-spacing:.06em}
 .sqinfo{min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:4px}.sqwho{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:10px;background:#fff6d6;border-radius:12px;padding:7px 10px;min-height:64px;text-align:left}.sqwho p{line-height:1.4}.sqwho p>b{font-size:16px;font-weight:900;margin-right:7px}.sqwho p>small{font-size:13px;white-space:nowrap}.sqwho .off{color:var(--sub)}
 .sqwho .sqlearn{font-size:13px;font-weight:900;color:#0b6b40}
@@ -421,3 +421,4 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .st1 .g5{color:#c8230a}.st1 .g4{color:#b06a00}.st1 .g3{color:#17713f}.st1 .g2{color:#33363b}.st1 .g1{color:#7d8086}
 .trn{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:9px 11px;margin:7px 0 4px}.trn b{font-size:15px}.trn small{display:block;font-size:12.5px;line-height:1.4}.trn .btn{min-width:104px}
 .trn .btn small{font:700 13px/1.2 'Zen Kaku Gothic New',sans-serif;color:inherit;display:inline;margin-right:6px}
+@media (orientation:landscape) and (max-height:560px){.sqpitch .sqov i{display:none}}
