@@ -79,6 +79,7 @@ export class Match {
     this.stick = { x: 0, z: 0, m: 0, lx: 0, lz: 0, lt: -9 };
     this.held = {};
     this.queue = null; // 先行入力（ダイレクトプレー）
+    this.slid = [{ v: 0, at: 0 }, { v: 0, at: 0 }]; // 続けて滑った度合い
     this.ctrl = null;
     this.ctrlT = 0;
     this.combo = [0, 0]; // 続けてつないだ本数
@@ -961,7 +962,7 @@ export class Match {
     const tx = b.x + (o ? o.vx : b.vx) * 0.22, tz = b.z + (o ? o.vz : b.vz) * 0.22, d = hyp(tx - p.x, tz - p.z);
     if (d < 5.5) a = Math.atan2(tx - p.x, tz - p.z);
     else if (this.isCtrl(p) && this.stick.m > 0.2) a = Math.atan2(this.stick.x, this.stick.z);
-    p.h = a; p.hit = false; p.tackleCd = 1.3;
+    p.h = a; p.hit = false; p.tackleCd = 1.3; const n = this.slid[p.team], w = n.v = Math.max(0, n.v - (this.time - n.at) / 5); n.at = this.time; n.v = Math.min(3, w + 1); p.wild = clamp01(w); // wild: 続けて滑るほど、相手に読まれる
     this.setState(p, 'slide');
     this.ev('slide', { p });
     return true;
@@ -971,23 +972,24 @@ export class Match {
     const db = hyp(b.x - fx, b.z - fz);
     if (db < 0.85 && b.y < 0.8) {
       if (o && o.team === p.team) return;
-      p.hit = true;
+      p.hit = true; let neat = false;
       if (o) {
         if (o.gk || o.prot > 0.9) return;
         // フェイントでかわされた
         if (o.feint > 0) { this.beaten(o, p); return; }
         if (o.k.ride > 0 && this.rng.chance(Math.min(0.55, o.k.ride))) { this.beaten(o, p); return; } // 技巧の選手は、足を出されても引いて残す
         const fromBack = Math.cos(p.h - o.h) > 0.5;
-        if (!fromBack && this.rng.chance(clamp(0.6 + (o.st.dri - p.st.def) / 200, 0.3, 0.8) * (1 - this.bare(o)))) { this.beaten(o, p); return; } // 足元に収まった球へ滑ると、ひょいとかわされる
+        if (!fromBack && this.rng.chance(Math.max(clamp(0.6 + (o.st.dri - p.st.def) / 200, 0.3, 0.8) * (1 - this.bare(o)), p.wild * 0.8))) { this.beaten(o, p); return; } // 足元に収まった球へ滑ると、ひょいとかわされる
+        if (fromBack && this.rng.chance(p.wild * 0.6)) { this.beaten(o, p); return; }
         if (fromBack && this.rng.chance(0.4)) { this.foul(p, o); return; }
-        this.stats[p.team].tackle++; p.s.tk++;
+        this.stats[p.team].tackle++; p.s.tk++; neat = !fromBack && p.wild < 0.3 && this.bare(o) > 0.5; // 空いた球を1回で狙った: 球を近くに残し、すぐ起き上がる
         this.addGauge(p.team, 0.08);
         o.stun = 0.5; o.cd = 0.7; o.pend = null;
         if (this.rng.chance(0.5)) this.setState(o, 'fall', 0.8);
       }
       this.owner = null; this.prevPass = null; this.passTo = null; this.passFrom = null; this.setLast(p); this.won(p);
-      const a = p.h + this.rng.range(-0.5, 0.5), v = this.rng.range(5, 9);
-      b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = 1.2; b.path = null; this.predTick = 0; p.cd = 0.5;
+      const a = p.h + this.rng.range(-0.5, 0.5), v = neat ? 3.2 : this.rng.range(5, 9);
+      b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = neat ? 0 : 1.2; b.path = null; this.predTick = 0; p.cd = neat ? 0.1 : 0.5; if (neat) { p.t = Math.max(p.t, 0.8); o.stun = 0.9; if (this.isUser(p)) this.jolt(0.1, 0.3); }
       this.ev('tackle', { p, from: o });
       return;
     }
@@ -996,13 +998,14 @@ export class Match {
       if (hyp(q.x - fx, q.z - fz) < 0.5) {
         p.hit = true;
         if (q.feint > 0) { this.beaten(q, p); return; }
+        if (q === o && this.rng.chance(p.wild * 0.75)) { this.beaten(q, p); return; } // 何度も滑る相手は、跳んでかわす
         if (q === o && this.rng.chance(Math.cos(p.h - q.h) > 0.3 ? 0.85 : 0.45)) this.foul(p, q);
         else { this.setState(q, 'fall', 0.7); if (q === o) { this.owner = null; b.vx = q.vx * 0.6; b.vz = q.vz * 0.6; q.cd = 0.8; this.predTick = 0; } }
         return;
       }
     }
   }
-  beaten(o, p) { p.stun = 0.9; this.atk[o.team].beats++; this.addGauge(o.team, 0.1 * this.fx[o.team].beatG); this.ev('beat', { p: o, from: p }); }
+  beaten(o, p) { p.stun = p.state === 'slide' ? 1.1 + (p.wild || 0) * 0.5 : 0.9; this.atk[o.team].beats++; this.addGauge(o.team, 0.1 * this.fx[o.team].beatG); this.ev('beat', { p: o, from: p }); }
   feint(p, dx, dz) {
     if (this.owner !== p || p.feint > -0.55 || p.state !== 'run') return false;
     const fx = this.fx[p.team], fresh = 1 / (1 + this.trick[p.team] ** 2 * 0.9);

@@ -22,7 +22,7 @@ export function carry(m, p, dx, dz, dt) {
     for (const q of m.players) {
       if (q.team === p.team || q.gk || q.out || q.state !== 'run' || hidden(q)) continue; const x = q.x - p.x, z = q.z - p.z, d = hyp(x, z); if (d > 3.6) continue;
       const w = Math.max(wrong(q, p, ux, uz), invLerp(0.2, 0.9, -(q.vx * ux + q.vz * uz) / Math.max(4.5, hyp(q.vx, q.vz))) * 0.9); // 逆へ流れている、または、こちらの新しい向きと逆へ走っている
-      if (w > 0.35) fool(m, q, (0.16 + 0.42 * w) * clamp(1 + (p.st.dri - q.st.def) / 110, 0.55, 1.5));
+      if (w > 0.35) fool(m, q, (0.14 + 0.34 * w) * clamp(1 + (p.st.dri - q.st.def) / 110, 0.55, 1.5));
     }
   }
   if (m.time - (p.cutAt ?? -9) < 0.3) a *= lerp(1, 1.5, dri);

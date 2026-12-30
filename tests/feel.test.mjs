@@ -31,3 +31,7 @@ test('踏みこみが見えてから球を引く、体で隠す、かわすと�
   const c = {}; for (const k of ['none', 'hide', 'turn', 'feint']) { c[k] = {}; for (let i = 0; i < 40; i++) { const r = lunge(i + 1, k) || 'なし'; c[k][r] = (c[k][r] || 0) + 1; } } console.log('# 踏みこみ', JSON.stringify(c));
   assert.ok(c.none.steal > 28); assert.ok((c.hide.steal || 0) < 10 && c.hide.beat > 25); assert.ok((c.turn.steal || 0) < 18); assert.ok(c.feint.dodge > 30);
 });
+test('続けて滑るとかわされて起き上がりも遅れ、空いた球を1回で狙うときれいに奪える', () => {
+  const slide = (n, bare, seed) => { const { m, p, q } = face(seed, { d: 1.9 }); m.setCtrl(null); m.bare = () => bare; m.slid[1] = { v: n, at: m.time }; m.slide(q); for (let i = 0; i < 40; i++) { m.advance(1 / 60); for (const e of m.events.splice(0)) if (e.p === q && e.type === 'tackle') return 1; } return 0; };
+  const r = [0, 0]; for (let i = 0; i < 50; i++) { r[0] += slide(0, 1, i + 1); r[1] += slide(2, 1, i + 1); } console.log('# 滑る 1回目', r[0], '連打', r[1]); assert.ok(r[0] > 40 && r[1] < 20, r.join());
+});
