@@ -192,6 +192,8 @@ export class MatchView {
       if (this.pick && !this.pick.out) { const s = this.s[this.pick.id]; k.place(k.next, s.x, s.z); }
       const ch = m.charge(); if (ch > 0) { const s = m.dir(c.team); k.gloves.visible = false; k.aim.visible = true; k.aim.position.set(m.shotAim(c, m.stick.x, m.stick.z), m.shotRise(Math.max(0.18, ch), F.HL - c.z * s), s * F.HL); k.aim.rotation.set(this.rig.side ? 0 : -0.5, this.rig.side ? Math.PI / 3 : 0, 0); k.aim.scale.setScalar(2); k.aim.material.color.set(ch > 0.88 ? '#ff5a3c' : '#ffffff'); }
     } else this.pick = null;
+    // 守り: 間合いにいる相手の足元が空いたら、球のまわりに輪が出て、空くほどはっきりする。短く押す合図
+    const o = m.owner; if (m.phase === 'play' && c && o && o.team !== c.team && !o.gk && hyp(c.x - b.x, c.z - b.z) < 3 && o.prot <= 0) { const w = m.bare(o); if (w > 0.45) { k.place(k.rec, b.x, b.z); k.rec.scale.setScalar(w > 0.6 ? 0.85 : 0.62); k.rec.material.color.set(w > 0.6 ? '#ffd23e' : '#ffffff'); } }
     if (m.phase === 'set' && m.set?.type === 'corner' && m.isUser(m.set.taker) && m.set.aim) { k.place(k.land, m.set.aim.x, m.set.aim.z); k.land.rotation.set(0, 0, 0); k.land.scale.setScalar(1 + Math.sin(this.time * 6) * 0.1); k.land.material.color.set(m.set.free ? '#f2c22b' : '#ffffff'); }
     else if (!m.owner && b.y > 1.4 && m.pred.length && m.phase === 'play') { const P = m.pred; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 0.35) { k.place(k.land, P[i], P[i + 2]); k.land.rotation.set(0, 0, 0); k.land.scale.setScalar(clamp(0.45 + b.y * 0.16, 0.5, 1.3)); k.land.material.color.set('#ffffff'); k.land.material.depthTest = true; break; } }
   }

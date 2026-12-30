@@ -9,7 +9,8 @@ function watch(form, i, ps, n = 5) {
     const m = new Match({ teams: [side('jpn', form, i, ps), side('usa', form, i, ps)], user: -1, seed: 40 + g, halfSec: 60, kickTeam: g % 2 }), was = [0, 0]; m.recording = false; m.start();
     for (let f = 0; f < 60 * 300; f++) {
       m.advance(1 / 60); for (const e of m.events.splice(0)) if (e.type === 'passok' && e.p.idx === i) r.rec++;
-      if (m.phase === 'play') for (const t of [0, 1]) { const p = m.players[t * 7 + i], s = m.dir(t), o = m.owner; if (p.run > 0 && was[t] <= 0) r.run++; was[t] = p.run; if (!o || o === p) continue; if (o.team === t) { r.a++; r.az += p.z * s; r.wide += Math.abs(p.x); } else { r.d++; r.prs += !!p.presser; } r.out += p.z * s + F.HL; }
+      if (m.phase === 'play') for (const t of [0, 1]) { const p = m.players[t * 7 + i], s = m.dir(t), o = m.owner; const dash = p.run > 0 && p.rk !== 'come'; if (dash && !was[t]) r.run++; was[t] = dash; // 足元へ寄る動きは数えない
+        if (!o || o === p) continue; if (o.team === t) { r.a++; r.az += p.z * s; r.wide += Math.abs(p.x); } else { r.d++; r.prs += !!p.presser; } r.out += p.z * s + F.HL; }
       if (m.phase === 'goal' && m.pt > 1) m.afterGoal(); if (m.phase === 'break') { if (m.half === 1) m.nextHalf(); else break; }
     }
   }

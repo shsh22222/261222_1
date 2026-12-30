@@ -392,6 +392,16 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .dlh{margin:8px 0 2px;padding:8px 12px;background:#fff6d6;border-radius:8px;font-size:13px;line-height:1.45}.dlh b{display:block;font-size:14.5px}
 .offr .dls{grid-column:1/-1;flex-basis:100%;order:9}
 
+/* 選手の長所と短所（hero） */
+.hpt{list-style:none;margin:10px 0 8px;padding:0;flex:1 0 100%;grid-column:1/-1;display:grid;gap:4px}
+.hpt li{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;font-size:13px;line-height:1.35;font-weight:700}
+.hpt b{font-size:13px;padding:2px 8px;border-radius:6px;background:#e7e8e2;white-space:nowrap}
+.hpt .g b{background:var(--yel);color:#17181c}.hpt .b b{background:#dfe3e8;color:#4a5560}
+.rolel .hgd,.hgd{background:var(--yel);color:#17181c;border-radius:5px;padding:0 5px;font-size:12.5px;white-space:nowrap}
+.trs.note .hsig{border:2px solid #ef4123}
+.hrd{font-style:normal;font-size:12.5px;background:var(--yel);color:#17181c;border-radius:5px;padding:1px 6px;margin-left:6px;white-space:nowrap}.pkt span+.mu{display:block;margin-top:3px}.hhb{margin:6px 0;font-weight:700}.hhb .hgd{margin:0 4px}
+.bline .bd{stroke:var(--yel);stroke-width:4;stroke-opacity:.95}.hdu{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;font-size:13px;line-height:1.4;text-align:left}.hdu b{background:var(--yel);color:#17181c;border-radius:5px;padding:1px 7px;margin-right:6px;white-space:nowrap}
+.lst i.hgd,.lst i.hgn{font-style:normal;margin-left:5px;display:inline-block;white-space:nowrap}
 /* やり込み: 縛り、この先の目標、重さの記録 */
 .qs{border-top:1px solid var(--line);margin-top:4px}.qsr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:7px 0;border-bottom:1px solid var(--line);text-align:left;color:inherit;font:inherit}.qsk{font-size:12.5px;font-weight:900;color:var(--sub)}.qst{font-size:14.5px;font-weight:700;line-height:1.45}.qst small{font-size:12.5px;font-weight:500;color:var(--sub);margin-left:8px;white-space:nowrap}
 .qsy{display:inline-block;font-size:13px;font-weight:900;line-height:1.3;border-radius:7px;padding:3px 8px;margin:2px 5px 2px 0;background:#17181c;color:#fff}.qsy.off{background:#e5e7e2;color:#6a6c74;text-decoration:line-through}.qsy.ng{background:#ef4123}.qsng{color:#c62a10}

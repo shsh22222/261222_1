@@ -1,6 +1,7 @@
 // 海外の選手: スカウトの派遣、世界の名手、本命を口説く
 import { RNG, clamp, hashStr } from '../core/math.js';
-import { STAT_KEYS, makePlayer, overall } from '../data/teams.js';
+import { BIAS, STAT_KEYS, makePlayer, overall } from '../data/teams.js';
+import { starTilt } from '../data/shape.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import { detail } from '../data/roles.js';
 import { TRAITS } from '../data/traits.js';
@@ -33,7 +34,8 @@ const cache = new Map();
 // 名手の選手データ。総合がちょうど ov になるようにそろえる
 export function starPlayer(s) {
   if (!cache.has(s.id)) {
-    const r = new RNG(hashStr('star-' + s.id)), p = makePlayer(r, { pos: s.pos, str: s.ov, name: s.name, num: { GK: 1, DF: 4, MF: 8, FW: 9 }[s.pos] });
+    const r = new RNG(hashStr('star-' + s.id)), p = makePlayer(r, { pos: s.pos, str: s.ov, name: s.name, num: { GK: 1, DF: 4, MF: 8, FW: 9 }[s.pos] }), v = starTilt(s.id);
+    if (v) ['spd', 'sht', 'pas', 'dri', 'def'].forEach((k, i) => { p.st[k] = clamp(s.ov + BIAS[s.pos][i] + v[i], 12, 99); }); // 名手1人ごとの形
     for (let i = 0; i < 40 && overall(p) !== s.ov; i++) { const d = Math.sign(s.ov - overall(p)); for (const k of STAT_KEYS) if (k !== 'gk' || s.pos === 'GK') p.st[k] = clamp(p.st[k] + d, 12, 99); }
     cache.set(s.id, { ...p, age: s.age, pot: s.pot, gt: s.gt, c: s.c, star: s.id, look: s.look, ro: s.ro, ft: s.ft, wf: s.wf, ps: s.ps });
   }

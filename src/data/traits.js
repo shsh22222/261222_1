@@ -11,7 +11,7 @@ export const TRAITS = {
   trick: { name: '魔術師', note: '「かわす」が決まりやすい', pos: A, k: { feint: 0.2, beatG: 1.8 } },
   eye: { name: '司令塔', note: 'パスが正確で切られにくい', pos: ['GK', ...A], k: { perr: 0.5, slip: 0.14 } },
   hunt: { name: '狩人', note: 'ボールを奪う力が強い', pos: A, k: { steal: 1.45 } },
-  wall: { name: '壁', note: 'パスやシュートを体で止める', pos: ['DF', 'MF'], k: { cut: 0.16 } },
+  wall: { name: '壁', note: 'パスやシュートを体で止める', pos: ['DF', 'MF'], k: { cut: 0.16, read: 0.3 } },
   zone: { name: '一蹴の達人', note: '「一蹴」が決まりやすい', pos: ['MF', 'FW'], k: { line: 0.9, limit: 1.3 } },
   clutch: { name: '土壇場', note: '終盤、勝っていないと力が増す', pos: A, k: { clutch: 1 } },
   hand: { name: '神の手', note: '手の届く範囲が広い', pos: ['GK'], k: { gk: 7, hand: 1.1 } },
@@ -30,8 +30,8 @@ export const TRAITS = {
   idol: { name: '人気者', note: '先発すると、入場料が増える', pos: ['GK', ...A], k: {} },
   cap: { name: '兄貴分', note: '先発すると、22歳以下が早く育つ', pos: ['GK', ...A], k: {} },
 };
-const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0, snap: 0, acro: 0, just: 0, cross: 0, turn: 0, first: 0, slow: 0, fk: 0, rush: 0, feed: 0 };
-const MUL = new Set(['power', 'sig', 'run', 'tire', 'hold', 'beatG', 'perr', 'steal', 'limit', 'hand']);
+const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0, snap: 0, acro: 0, just: 0, cross: 0, turn: 0, first: 0, slow: 0, fk: 0, rush: 0, feed: 0, ride: 0, read: 0, zing: 1 };
+const MUL = new Set(['power', 'sig', 'run', 'tire', 'hold', 'beatG', 'perr', 'steal', 'limit', 'hand', 'zing']);
 const cache = new Map();
 export function traitFx(list) {
   const key = list?.length ? list.join() : ''; if (cache.has(key)) return cache.get(key);
