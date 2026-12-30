@@ -182,7 +182,7 @@ export function thinkTeam(m, t, dt) {
       if (d < (up > -3 ? 15 : 7) && pp.run <= 0 && pp.en > 0.5 && !pp.y0.keep && pp.y0.run > 0.4 && (pp.role !== 'DF' || bz * s > -4)) { pp.rk = 'wall'; pp.cue = 0; pp.sup = 0; pp.runZ = null; pp.run = 1.3 + (own ? 0 : 0.3); pp.runX = freeLane(m, pp, s, (Math.sign(pp.x - to.x) || 1) * 3, to); }
       // 3人目: 縦の球が前の味方へ入る間に、出した人でも受ける人でもない選手が、後ろから追い抜きはじめる。落としても、そのまま裏へ出してもよい
       if (up > 5 && to.role !== 'DF' && !to.gk && m.rng.chance(to.y0.post ? 0.9 : 0.6)) {
-        const c = field.filter((p) => p !== pp && p !== to && p.run <= 0 && p.en > 0.3 && !p.y0.keep && (p.role !== 'DF' || p.y0.lap) && (p.z - to.z) * s < 2 && (p.z - to.z) * s > -15 && hyp(p.x - to.x, p.z - to.z) < 17), q = c.length ? pickRun(m, c) : null;
+        const c = field.filter((p) => p !== pp && p !== to && p.run <= 0 && p.en > 0.3 && !p.y0.keep && (p.role !== 'DF' || p.y0.lap) && (p.z - to.z) * s < 2 && (p.z - to.z) * s > -15 && hyp(p.x - to.x, p.z - to.z) < 17), q = c.length ? pickRun(m, c, to) : null;
         if (q) { startRun(m, q, s, line, true, to); q.rk = 'third'; }
       }
     }

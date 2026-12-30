@@ -889,7 +889,7 @@ export class Match {
       // 触れる距離に入った瞬間には奪えない。体を寄せ続けるほど奪いやすくなるので、持つ側は気づいてから逃げられる
       if (d > 0.92) { p.duel = Math.max(0, (p.duel || 0) - dt * 2); continue; }
       p.duel = Math.min(1, (p.duel || 0) + dt / lv.grip);
-      const press = this.isCtrl(p) ? (this.held.press ? 0.9 : this.stick.m < 0.12 ? 1 + this.aid : 1) : p.presser ? 0.9 : 0.45;
+      const press = this.isCtrl(p) ? (this.held.press ? 1.15 : this.stick.m < 0.12 ? 1 + this.aid : 1) : p.presser ? 0.9 : 0.45;
       // 指を離して構えているときは、やさしい難度ほど自然に足が出る（任せていて勝手に失点しないように）
       const back = Math.cos(p.h - o.h) > 0.55 ? 0.45 : 1; // 後ろからは奪いにくい
       const rate = 2.1 * press * back * lerp(0.55, 1.5, clamp01(0.5 + (p.st.def - o.st.dri) / 90)) * (o.sprint ? 1.25 : 1) * lv.steal * p.duel * lerp(BARE[0], BARE[1], bare) * this.fx[p.team].steal * p.k.steal * this.fx[o.team].hold * o.k.hold;

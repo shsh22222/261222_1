@@ -31,7 +31,7 @@ export function playerFx(p) {
   r.run *= 1 + e.spd * 0.001;
   r.hold *= 0.93 * ex(e.dri, -0.045) * ex(d * w, -0.03); r.ride = Math.max(0, r.ride + e.dri * 0.028); r.feint += e.dri * 0.006; r.carry += e.dri * 0.0015;
   r.perr *= 0.85 * ex(e.pas, -0.045); r.slip += 0.03 + e.pas * 0.014; r.zing *= 1.01 + e.pas * 0.006;
-  r.sig *= 0.98 * ex(e.sht, -0.02); r.range += e.sht * 0.15; r.power *= 1 + e.sht * 0.004;
+  r.sig *= 0.94 * ex(e.sht, -0.02); r.range += e.sht * 0.15; r.power *= 1 + e.sht * 0.004;
   r.steal *= 0.965 * ex(d * (0.4 + w), 0.03); r.cut += d * (1 - w) * 0.012; r.read = clamp(r.read - 0.03 + d * (1.5 - w) * 0.03, -0.4, 0.6); r.head += d * w * 0.012 + ((p.look?.h || 1) - 1) * 1.2;
   return r;
 }
