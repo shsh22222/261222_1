@@ -45,8 +45,8 @@ export const condUp = (p) => COND[p.cond ?? 0].up;
 // 成長タイプ
 export const GROW = {
   std: { name: 'ふつう', note: '年相応に育つ' },
-  early: { name: '早熟', note: '20歳までに一気に伸びる' },
-  late: { name: '晩成', note: '23歳から伸び、衰えるのも遅い' },
+  early: { name: '早熟', note: '頂点が2年早い' },
+  late: { name: '晩成', note: '頂点が2年遅く、衰えるのも遅い' },
   gen: { name: '天才', note: 'いつでも早く育つ' },
 };
 // 性格: 名前と背番号のもとから決まり、ずっと変わらない。試合の外（育ち方、調子、絆）に効く

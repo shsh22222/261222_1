@@ -420,3 +420,4 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .st1 i{grid-column:1/-1;position:relative;height:4px;border-radius:4px;background:#d5d8d2;margin-top:3px;display:block;overflow:hidden}.st1 u{position:absolute;inset:0 auto 0 0;background:#3a3d42}.st1 u.mx{background:#f0a898}
 .st1 .g5{color:#c8230a}.st1 .g4{color:#b06a00}.st1 .g3{color:#17713f}.st1 .g2{color:#33363b}.st1 .g1{color:#7d8086}
 .trn{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:9px 11px;margin:7px 0 4px}.trn b{font-size:15px}.trn small{display:block;font-size:12.5px;line-height:1.4}.trn .btn{min-width:104px}
+.trn .btn small{font:700 13px/1.2 'Zen Kaku Gothic New',sans-serif;color:inherit;display:inline;margin-right:6px}

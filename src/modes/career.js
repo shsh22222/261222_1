@@ -7,7 +7,8 @@ import { STARS, starById } from '../data/stars.js';
 import { album, canAim, newWorld, ready, rivalStar, tickWorld, tripCost } from './world.js';
 import { FAR, LEAGUES, edgeOf, farIds, farNow, farSquad, farStr, inFinals, isFar, isFarClub, meet, moveOn, newFinals, otherChamp, shuffleFar, stages, takeFar } from './far.js';
 import { FAC, FAC_MAX, addBond, coachLv, endDeep, facGate, facGrow, facHeal, facName, fanGate, fanRank, fillDeep, formLv, inProj, bonds, kitOut, matchDeep, plus, projCost, projSeats, coachPool, coachFee, coachSeats, styleLv, tidyDeep, toCoach, yearDeep } from './deep.js';
-import { FAM, PARENT, STEP, famsOf, keysOf, move as moveSt, own, raise, roomOf, shown, stepOf, sync } from '../data/stat.js';
+import { FAM, PARENT, STEP, famsOf, keysOf, capNow, move as moveSt, own, raise, roomOf, shown, stepOf, sync } from '../data/stat.js';
+import { fading, later, peakAt, ripe, ripen, rising, speed, yearly } from '../data/age.js';
 import { ceil, choose, gainOf, lateBy, offerPick, played, prime, remember, roadPick } from './grow.js';
 import { FORM, FORM_AT, formOf, benchRt, condLow, shape, schooled, sold, thinRole, wayCond, wayGate, wayGrow, waySell, wayUp, mainWay } from './way.js';
 import { dealRate, sellRate, swapFor } from './deal.js';
@@ -33,8 +34,9 @@ const r10 = (v) => Math.round(v / 10) * 10;
 
 // ---- 選手 ----
 function potOf(r, p) { const o = overall(p), a = p.age; return Math.min(96, o + (a <= 18 ? r.int(9, 24) : a <= 21 ? r.int(5, 17) : a <= 24 ? r.int(3, 11) : a <= 28 ? r.int(0, 5) : 0)); }
+const grownUp = (p) => ripen(p, overall(p));
 export function dress(r, p) { // 経営に使う項目を足す
-  p.age ??= r.int(18, 32); p.pot ??= potOf(r, p); if (!p.star) p.look.h = Math.round(p.look.h * 1000) / 1000; return gift(p);
+  p.age ??= r.int(18, 32); if (p.pot == null) { p.pot = potOf(r, p); grownUp(p); } if (!p.star) p.look.h = Math.round(p.look.h * 1000) / 1000; return gift(p);
 }
 // 位置がなかったころに迎えた名手には、名鑑どおりの位置や利き足を付ける
 const known = (p) => { const s = p.star && !p.ro && starById(p.star); return s ? Object.assign(p, { ro: s.ro, r2: s.r2.slice(), ft: s.ft, wf: s.wf, ps: s.ps }) : p; };
@@ -46,7 +48,7 @@ function gift(p) {
   p.gt ??= v < 0.2 ? 'early' : v < 0.42 ? 'late' : v > 0.96 && p.pot - overall(p) > 9 ? 'gen' : 'std'; if (p.gt === 'late' && p.age > 22 && p.age < 30) p.pot = Math.min(96, p.pot + r.int(3, 8)); return p;
 }
 const mine = (r, p) => { dress(r, p); p.xp ??= 0; p.con ??= 2; delete p.fit; p.cond ??= 0; p.s ??= { ap: 0, g: 0, a: 0, r: 0 }; p.tot ??= { ap: 0, g: 0, a: 0 }; p.lv ??= 0; own(p); p.o0 ??= overall(p); p.log ??= []; return p; };
-export const room = (p) => { const d = ceil(p) - overall(p); return d >= 13 ? '特大' : d >= 7 ? '大' : d >= 3 ? '中' : d > 0 ? '小' : 'なし'; };
+export const room = (p) => { const d = Math.max(ceil(p) - overall(p), rising(p) ? 1 : 0); return d >= 13 ? '特大' : d >= 7 ? '大' : d >= 3 ? '中' : d > 0 ? '小' : 'なし'; };
 const peak = (v) => 1 + Math.max(0, v - 84) * 0.15; // 世界の頂点に近い選手ほど、急に高くなる
 export const price = (p) => Math.max(80, r10(Math.pow(Math.max(1, overall(p) - 38), 1.95) * 1.5 * (p.age < 21 ? 1.2 : p.age > 29 ? 0.7 : 1) * (p.pot && p.age < 25 ? 1 + Math.max(0, p.pot - overall(p)) * 0.02 : 1) * (1 + (p.tr?.length || 0) * 0.06) * peak(overall(p))));
 export const sellPrice = (p) => r10(price(p) * 0.4);
@@ -68,6 +70,7 @@ const place = (c) => slotsOf(c).forEach((role, i) => { const p = byId(c, c.order
 // あとから増えた項目。どの版のセーブでも、足りなければ初期値を入れる
 function fill(c) { c.heat ??= 0; c.foe ??= null; c.ev ??= null; c.vow ??= null; c.hall ??= []; c.dream ??= {}; c.crown ??= {}; c.lvs ??= []; c.hw ??= 0; c.sold ??= []; c.far ??= { open: c.dream.first || c.honor.some((h) => h.t === '日本一') || Object.keys(c.crown).length ? 1 : 0, n: 0 }; place(c); const older = (c.season > 1 || c.day > 0) && c.squad.some((p) => !p.cap); for (const p of c.squad) mine(null, p); if (older) say(c, '選手の能力が13項目に分かれた。数字の見せ方が変わり、99は特別な長所にだけ付く。総合と強さはそのまま', 1); for (const id in c.w.sq) c.w.sq[id].forEach((p, i) => gift(detail(known(p), roleIn(id, i)))); c.scout?.forEach((p) => p && gift(p)); c.rv?.youth?.forEach(gift); for (const t of CLUBS) if (!(t.id in c.w.div)) { const r = new RNG(hashStr(`new${c.seed}-${t.id}`)); c.w.div[t.id] = 5; c.w.sq[t.id] = squadOf(t).map((p, i) => { const q = detail(dress(r, { ...p, st: { ...p.st }, look: { ...p.look } }), roleIn(t.id, i)); q.id = 'w' + c.w.uid++; return q; }); if (t.div < 5) { const d = BASE[5] + 1 - mean(c.w.sq[t.id]); for (const p of c.w.sq[t.id]) shift(p, d); } } // 5部ができる前のセーブには、新しいクラブを足す
   if (!c.far.out) { c.far.out = Object.fromEntries(FAR.map((d) => [d, farIds(d).slice(7)])); if (c.far.n && c.far.open === 3) { c.far.open = 4; say(c, '世界一のクラブだけが招かれる「天空リーグ」から、招待状が届いた', 1); } }
+  if (!c.ag) { c.ag = 1; for (const p of [...c.squad, ...Object.values(c.w.sq).flat(), ...(c.scout || []), ...(c.rv?.youth || [])]) if (p) grownUp(p); if (older || c.season > 1 || c.day > 0) say(c, '選手の育ち方を見直した。26〜29歳ごろに頂点が来て、若い選手は毎年少しずつ伸びる', 1); } // 年齢なりの伸びしろ
   fillDeep(c); fillQ(c); if (!c.wd) newWorld(c); c.wd.rep?.list.forEach((x) => x.p && detail(x.p)); return c; }
 export function upgrade(c) {
   if (!c) return c; if (c.v >= 2) return fill(c);
@@ -286,12 +289,13 @@ export function simulate(c) {
 // どのまとめを伸ばすか。「体」は毎回べつに1つ伸びる
 const POOL = { GK: ['gk', 'gk', 'gk', 'pas'], DF: ['def', 'def', 'spd', 'pas'], MF: ['pas', 'pas', 'dri', 'spd', 'sht'], FW: ['sht', 'sht', 'spd', 'dri'] }, FADD = { all: [], atk: ['sht', 'dri', 'sht'], def: ['def', 'def', 'pas'], run: ['spd', 'spd', 'spd'] };
 function levelUp(r, p, focus = 'all') { const w = p.pos === 'GK' ? POOL.GK : [...POOL[p.pos], ...FADD[focus]], before = overall(p), got = {}, by = []; 
+  const pick = () => { let u = r.next() * w.reduce((a, f) => a + ripe(p, f), 0); for (const f of w) if ((u -= ripe(p, f)) < 0) return f; return w[0]; };
   // まとめの中では、伸びしろの残っている項目ほど選ばれやすい。上限に届いていたら、ほかのまとめへ回す
   const up = (f, v, q) => { const l = FAM[f].filter((k) => roomOf(p, k) > 0); if (!l.length) return false; let u = r.next() * l.reduce((a, k) => a + roomOf(p, k), 0), k = l.at(-1); for (const x of l) if ((u -= roomOf(p, x)) < 0) { k = x; break; } for (const [x, n] of v > 1 && l.length > 1 ? l.map((x) => [x, v]) : [[k, v * FAM[f].length]]) { const g = raise(p, x, n); if (g) { got[x] = (got[x] || 0) + g; if (q) by.push(x); } } return true; };
-  for (let k = 0; k < 4; k++) { const q = k < 2 ? roadPick(r, p) : null, s = q || r.pick(w); if (!up(s, q ? gainOf(p, q) : 1, q)) for (const f of r.shuffle([...new Set(w)])) if (up(f, 1)) break; } if (p.pos !== 'GK') up('phy', 1);
+  for (let k = 0; k < 4; k++) { const q = k < 2 ? roadPick(r, p) : null, s = q || pick(); if (!up(s, q ? gainOf(p, q) : 1, q)) for (const f of r.shuffle([...new Set(w)])) if (up(f, 1)) break; } if (p.pos !== 'GK') up('phy', 1);
   return { p, got, by, from: before, to: overall(p) }; }
 // 成長タイプごとの育つ速さ
-const pace = (p) => ({ early: p.age < 21 ? 1.45 : p.age < 25 ? 1 : 0.6, late: p.age < 23 ? 0.75 : 1.7, gen: 1.35 }[p.gt] || 1);
+const pace = (p) => (p.gt === 'gen' ? 1.35 : 1) * speed(p) * (overall(p) >= ceil(p) - later(p) ? 0.3 : 1); // 年齢の上限に着くと、その年はゆっくりになる
 export const needXp = (p) => 22 + Math.max(0, overall(p) - 45) * 1.3;
 const LEARN = [6, 16, 30]; // 特技を覚える、成長の回数の節目
 export const learnable = (p) => canLearn(p);
@@ -308,7 +312,7 @@ function growth(c, r, ratings, goals, log) {
     }
     if (act && i >= 0) remember(p, act[i]); // 試合でしたプレーが、伸びる能力を決める
     if (o >= ceil(p)) continue;
-    p.xp += Math.max(4, (rt - 4.5) * 11) * (p.age < 20 ? 1.45 : p.age < 24 ? 1.15 : p.age < 29 ? 0.85 : 0.5) * (facGrow(c.fac.tr) + 0.07 * (coachLv(c, { FW: 'atk', MF: 'mid', DF: 'def', GK: 'gk' }[p.pos]) + (p.age <= 22 ? coachLv(c, 'yth') : 0))) * (mindOf(p) === 'lone' ? 1.1 : 1) * (mindOf(p) === 'proud' ? 1 + 0.25 * Math.min(2, goals.filter((g) => g.i === i).length) : 1) * pace(p) * (cap && p.age <= 22 ? 1.25 : 1) * wayGrow(c, p);
+    p.xp += Math.max(4, (rt - 4.5) * 11) * (facGrow(c.fac.tr) + 0.07 * (coachLv(c, { FW: 'atk', MF: 'mid', DF: 'def', GK: 'gk' }[p.pos]) + (p.age <= 22 ? coachLv(c, 'yth') : 0))) * (mindOf(p) === 'lone' ? 1.1 : 1) * (mindOf(p) === 'proud' ? 1 + 0.25 * Math.min(2, goals.filter((g) => g.i === i).length) : 1) * pace(p) * (cap && p.age <= 22 ? 1.25 : 1) * wayGrow(c, p);
     const need = needXp(p); if (p.xp >= need) { p.xp -= need; const u = levelUp(r, p, p.foc || c.focus); ups.push({ ...u, p: { id: p.id, name: p.name } }); p.lv++; if (LEARN.includes(p.lv) && p.tr.length < 3 && !p.pick) { const l = offerPick(c, p, r); if (l.length) { p.pick = l; ups.at(-1).pick = 1; } } }
   }
   if (c.woke !== c.season) c.dry = Math.min(8, (c.dry || 0) + (ratings ? 1 : 0.3)); return { ups, wake };
@@ -339,7 +343,9 @@ export function endSeason(c) {
   c.peak = Math.min(c.peak, c.div);
   // 年を取る: 衰え、引退、契約切れ
   const gone = [], old = [], best = c.squad.map((p) => ({ name: p.name, d: overall(p) - (p.log.at(-1)?.[1] ?? p.o0), to: overall(p) })).sort((a, b) => b.d - a.d)[0];
-  for (const p of c.squad) { p.log.push([c.season, overall(p)]); if (p.log.length > 16) p.log.shift(); p.age++; p.con--; const lim = (p.pos === 'GK' ? 34 : 31) + (p.gt === 'late' ? 2 : p.gt === 'early' ? -1 : 0) + lateBy(p), best3 = prime(p); if (p.age >= lim && !(p.age < lim + 4 && r.chance(Math.min(0.65, facHeal(c.fac.md) + 0.07 * coachLv(c, 'vet'))))) { const n = p.age - lim + 1; const b = overall(p); moveSt(p, -(best3.includes('spd') ? 1 : Math.min(5, 1 + n)), 'spd'); for (const k of famsOf(p)) if (k !== 'spd' && k !== 'phy' && !(best3.includes(k) && n < 4)) moveSt(p, -(n > 2 ? 2 : 1), k); if (p.pos !== 'GK') { p.st.sta = Math.max(12, p.st.sta - 2 - Math.min(2, n)); sync(p); } p.pot = Math.min(p.pot, overall(p)); if (overall(p) < b) old.push(p.id); } }
+  for (const p of c.squad) { p.log.push([c.season, overall(p)]); if (p.log.length > 16) p.log.shift(); p.age++; p.con--; const o = overall(p), best = prime(p), ok = r.chance(Math.min(0.65, facHeal(c.fac.md) + 0.07 * coachLv(c, 'vet')));
+    for (const k of keysOf(p)) { let d = yearly(p, k); if (d < 0) { if (ok) d = Math.ceil(d / 2); if (best.includes(PARENT[k])) d = Math.max(d, -1); } p.st[k] = clamp(p.st[k] + d, 8, 115); } sync(p); // 脚から落ち、読みは残る。医務室と調整役のコーチが半分に抑える
+    if (fading(p)) p.pot = Math.min(p.pot, overall(p)); else grownUp(p); if (overall(p) < o) old.push(p.id); }
   c.squad = c.squad.filter((p) => { const q = p.age - lateBy(p), out = q >= (p.pos === 'GK' ? 39 : 36) || (q >= (p.pos === 'GK' ? 37 : 34) && r.chance(0.35)); if (out && p.star) (c.wd.st[p.star] ||= { h: 0 }).gone = 1; if (out && p.tot.ap >= 40) toCoach(c, p); if (out) gone.push({ name: p.name, age: p.age, pos: p.pos, ap: p.tot.ap, g: p.tot.g }); return !out; });
   for (const p of gone) if (p.ap >= 50) c.hall.push({ ...p, s: c.season }); c.hall.sort((a, b) => b.ap + b.g * 2 - a.ap - a.g * 2); c.hall.length = Math.min(c.hall.length, 10);
   const youth = Array.from({ length: (c.fac.yt >= 6 ? 3 : c.fac.yt >= 3 ? 2 : 1) + (shape(c, 'yt', 'b') ? 1 : 0) }, (_, i) => { const role = shape(c, 'yt', 'a') ? (i ? short(c) : thinRole(c, apt)) : null, pos = role ? ROLES[role].pos[0] : r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW']), age = r.int(16, 18), p = makePlayer(r, { pos, str: (BASE[from] || BASE[1] + 1) - 9 + c.fac.yt * 1.6 + r.gauss() * 2.5, num: r.int(20, 39) }); p.age = age; p.home = 1; p.pot = Math.min(97, overall(p) + r.int(10, 18) + c.fac.yt * 2); if (role) detail(p, role); return shape(c, 'yt', 'a') ? schooled(c, gift(p)) : gift(p); });
@@ -372,8 +378,8 @@ const shift = (p, d) => moveSt(p, d);
 function ageWorld(c, r) {
   for (const id in c.w.sq) {
     const l = c.w.sq[id], t = teamById(id), d1 = c.w.div[id] === 1, usual = mean(l) * 0.55 + (BASE[c.w.div[id]] + (t.str - BASE[t.div]) * 0.6 + (d1 ? c.heat * 1.1 : 0)) * 0.45, goal = id === c.foe?.id ? clamp(usual * 0.4 + (strength(c) + 2) * 0.6, usual - 6, 95) : usual;
-    l.forEach((p, i) => { if (p.star) { p.wy = (p.wy || 0) + 1; if (p.wy >= 3) { l[i] = rookie(c, r, id, i); say(c, `${p.name}が${nameOf(c, id)}を離れ、${starById(p.star)?.g === 'jp' ? '次の町へ旅立った' : '海外へ戻った'}`); } return; } p.age++; if (p.age > 33 && r.chance(0.4 + (p.age - 34) * 0.2)) l[i] = rookie(c, r, id, i); else if (p.age < 25 && overall(p) < p.pot) { levelUp(r, p); if (p.age < 22) levelUp(r, p); } else if (p.age > 30) shift(p, -1); });
-    const d = goal - mean(l); for (const p of l) if (!p.star) { shift(p, d); p.pot = Math.max(p.pot, overall(p)); }
+    l.forEach((p, i) => { if (p.star) { p.wy = (p.wy || 0) + 1; if (p.wy >= 3) { l[i] = rookie(c, r, id, i); say(c, `${p.name}が${nameOf(c, id)}を離れ、${starById(p.star)?.g === 'jp' ? '次の町へ旅立った' : '海外へ戻った'}`); } return; } p.age++; if (p.age > 33 && r.chance(0.4 + (p.age - 34) * 0.2)) l[i] = rookie(c, r, id, i); else if (p.age < peakAt(p) && overall(p) < p.pot) { levelUp(r, p); if (p.age < 22) levelUp(r, p); } else if (fading(p)) shift(p, -1); });
+    const d = goal - mean(l); for (const p of l) if (!p.star) { shift(p, d); p.pot = Math.max(p.pot, overall(p)); grownUp(p); }
   }
 }
 function aiMarket(c, r) { // 力をつけた選手が、上の部のクラブに引き抜かれる
@@ -404,7 +410,7 @@ export function tip(c) {
   const of = offerCount(c); if (of) return { t: `放出リストの選手に、${of}件のオファーが届いている`, tab: 'market', arg: { view: 'sale' } };
   const nf = Object.keys(FORM).find((k) => c.fac[k] >= FORM_AT && !formOf(c, k)); if (nf) return { t: `${FAC[nf].name}の形を選べる。「${FORM[nf].a.name}」か「${FORM[nf].b.name}」か`, tab: 'office', arg: { sub: 'build' } };
   if (c.coach.length < coachSeats(c) && coachPool(c).some((x) => coachFee(x) * 2.5 <= c.money)) return { t: `コーチの席が${coachSeats(c) - c.coach.length}つ空いている。先生を1人迎えよう`, tab: 'office', arg: { sub: 'staff' } };
-  const pj = c.season > 1 && c.proj.length < projSeats(c) && at.find((p) => p.pot - overall(p) <= 1 && p.age < 30 && !inProj(c, p.id) && (p.lim || 0) < 3 && projCost(p, 'pot') * 2.5 <= c.money); if (pj) return { t: `${pj.name}は伸びきっている。特別特訓で限界を超えさせよう`, tab: 'grow', arg: { sub: 'proj' } };
+  const pj = c.season > 1 && c.proj.length < projSeats(c) && at.find((p) => p.pot - overall(p) <= 1 && p.age >= peakAt(p) - 1 && p.age < peakAt(p) + 4 && !inProj(c, p.id) && (p.lim || 0) < 3 && projCost(p, 'pot') * 2.5 <= c.money); if (pj) return { t: `${pj.name}は伸びきっている。特別特訓で限界を超えさせよう`, tab: 'grow', arg: { sub: 'proj' } };
   const k = Object.keys(FAC).filter((q) => c.fac[q] < FAC_MAX && FAC[q].cost[c.fac[q]] * 2 <= c.money).sort((a, b) => FAC[a].cost[c.fac[a]] - FAC[b].cost[c.fac[b]])[0]; if (k) return { t: `資金に余裕がある。${FAC[k].name}を広げよう`, tab: 'office', arg: { sub: 'build' } };
   return null;
 }
@@ -464,7 +470,7 @@ export const canRelease = (c, p) => !c.order.includes(p.id) && canLeave(c, p);
 
 // ---- 特訓・契約・施設 ----
 export const trainCost = (p, k) => { const v = p.st[k]; return stepOf(p, k) <= 0 ? 0 : r10((40 + Math.pow(Math.max(0, v - 35), 1.72) * 0.9) * (PARENT[k] === 'phy' ? 0.5 : 0.7) * (p.pot != null && overall(p) >= p.pot ? 2 : 1) * (1 + Math.max(0, v - 84) * 0.12)); };
-export function train(p, k) { return raise(p, k, STEP); }
+export function train(p, k) { return raise(p, k, STEP, capNow(p, k)); }
 export function extend(c, p) { const v = renewCost(p); if (c.money < v || p.con >= 3) return false; c.money -= v; p.con = Math.min(3, p.con + 2); return true; }
 export function build(c, k) { const lv = c.fac[k], v = FAC[k].cost[lv]; if (lv >= FAC_MAX || c.money < v) return false; c.money -= v; c.fac[k]++; say(c, c.fac[k] >= FAC_MAX ? `${FAC[k].name}が「${FAC[k].top}」に生まれ変わった` : `${FAC[k].name}をレベル${c.fac[k]}に広げた`, c.fac[k] >= FAC_MAX); return true; }
 export { FAC, FAC_MAX, STAT_KEYS, stages };

@@ -1,5 +1,6 @@
 // 細かい能力。まとめの値（速さ、シュート、パス、ドリブル、守備、体、GK）の下に、試合の別々の場面で効く項目がある
 // 中の値(12〜115)と、画面の値(〜99)は目盛りが違う。70より上はゆるやかに上がるので、99は本当の長所だけに付く
+import { later } from './age.js';
 import { clamp, hashStr, RNG } from '../core/math.js';
 import { base, overall } from './teams.js';
 
@@ -41,6 +42,8 @@ export function matchSt(p, up = 0) { const o = {}; for (const f in FAM) if (f !=
 // 細かい値を実際に持たせ、伸びの上限を決める。上限は総合の伸びしろからの差で持つので、伸びしろが広がれば上限も上がる
 export const top = (p) => (p.star ? Math.max(p.pot, 96) : p.pot ?? overall(p));
 export const capOf = (p, k) => clamp(top(p) + (p.cap?.[keysOf(p).indexOf(k)] ?? 3), 12, MAX);
+// 特訓で伸ばせるのは、いまの年齢の上限まで。頂点の年齢に近づくほど上がる
+export const capNow = (p, k) => Math.min(capOf(p, k), Math.round(capOf(p, k) - later(p)));
 export const roomOf = (p, k) => Math.max(0, capOf(p, k) - p.st[k]);
 const MORE = [8, 7, 5, 4, 3, 2, 2, 1, 1, 0, 0, -1, -2], MORE_GK = [7, 5, 3, 2, 1, 0]; // 長所ほど上限が高く、短所はほとんど伸びない
 export function own(p) {
@@ -52,9 +55,9 @@ const LEAN = { GK: { gk: 6, pas: -6, spd: -14 }, DF: { spd: 0, sht: -9, pas: -3,
 // まとめの値を、細かい値の平均に合わせる
 export function sync(p) { for (const f of famsOf(p)) p.st[f] = Math.round((FAM[f].reduce((a, k) => a + p.st[k], 0) / FAM[f].length) * 10) / 10; return p; }
 // 1つを n だけ伸ばす。上限で止まる。返すのは画面の値で増えた分
-export function raise(p, k, n) { const a = p.st[k]; p.st[k] = Math.min(Math.max(a, capOf(p, k)), a + n); sync(p); return shown(p.st[k]) - shown(a); }
+export function raise(p, k, n, cap = capOf(p, k)) { const a = p.st[k]; p.st[k] = Math.min(Math.max(a, cap), a + n); sync(p); return shown(p.st[k]) - shown(a); }
 // まとめて上げ下げする。f は 'all' か、まとめの名前
 export function move(p, d, f = 'all') { if (p.st.sho == null) { for (const k in FAM) if ((f === 'all' || f === k) && p.st[k] != null) p.st[k] = clamp(Math.round(p.st[k] + d), 12, MAX); return p; } for (const g of famsOf(p)) if (f === 'all' || f === g) for (const k of FAM[g]) p.st[k] = clamp(Math.round(p.st[k] + d), 8, MAX); if (f === 'all') for (const k in FAM) if (!famsOf(p).includes(k) && p.st[k] != null) p.st[k] = clamp(Math.round(p.st[k] + d), 12, MAX); return sync(p); }
 // 特訓: 1回で画面の値がおよそ2上がる
 export const STEP = 3;
-export const stepOf = (p, k) => shown(Math.min(capOf(p, k), p.st[k] + STEP)) - shown(p.st[k]);
+export const stepOf = (p, k) => Math.max(0, shown(Math.min(capNow(p, k), p.st[k] + STEP)) - shown(p.st[k]));
