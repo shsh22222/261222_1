@@ -48,3 +48,14 @@ test('決まらなかった理由: 体勢、角度、読みが、そのとおり
   const why = (f) => { const m = newMatch({ level: 3, seed: 5 }), p = m.players[5], g = m.gkOf(1); clear(m, p); put(m, p, 0, 12); g.x = 0; g.z = 5 - F.HL; const o = f(m, p, g) || {}; m.shoot(p, o.pw ?? 0.5, 0, 0, { x: o.x ?? 2.5, fl: o.fl }); return m.why; };
   assert.equal(why(() => {}).save, ''); assert.equal(why((m, p) => { p.h = 0; }).miss, '体勢が悪い'); assert.equal(why((m, p) => put(m, p, 10, 5)).miss, '角度がない'); assert.equal(why((m, p, g) => { g.z = 1 - F.HL; return { fl: 'chip' }; }).save, '残られた'); assert.equal(why((m) => { for (let i = 0; i < 4; i++) tell(m, 0, 'R'); }).save, '同じ側を読まれた'); assert.equal(why(() => ({ pw: 1 })).miss, '力みすぎ');
 });
+test('こぼれ球: ゴール前のこぼれ球へ「シュート」を押すと、滑らずに、来た球をそのまま打つ', () => {
+  let shots = 0, slid = 0;
+  for (let i = 0; i < 20; i++) {
+    const m = newMatch({ seed: 70 + i, level: 2 }), P = m.players[5], g = m.players[7]; m.phase = 'play'; m.set = null; m.owner = null; m.setCtrl(P);
+    for (const q of m.players) if (q !== P && q !== g) { q.x = -14; q.z = 10; } P.x = 1; P.z = -F.HL + 9; P.vx = P.vz = 0; g.x = -2; g.z = -F.HL + 1;
+    m.last = g; m.passTo = null; m.shotBy = null; m.shotT = 0; m.shotAt = m.time - 0.4; m.ball.reset(0.5, -F.HL + 4); m.ball.vx = 0.6; m.ball.vz = 6; const n = m.stats[0].shots;
+    assert.ok(m.attacking); m.press('shoot'); for (let k = 0; k < 5; k++) m.advance(1 / 60); m.releaseBtn('shoot');
+    for (let k = 0; k < 60; k++) { m.advance(1 / 60); if (P.state === 'slide') slid++; if (m.stats[0].shots > n) { shots++; break; } }
+  }
+  assert.equal(slid, 0); assert.ok(shots >= 14, `${shots}/20`);
+});

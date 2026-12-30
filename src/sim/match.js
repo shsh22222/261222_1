@@ -818,7 +818,7 @@ export class Match {
     p.h = Math.atan2(w.vx, w.vz);
     this.passFrom = null; this.passTo = null;
     this.stats[p.team].shots++; p.s.sh++;
-    this.shotBy = p; this.shotAt = this.time; this.shotD = D - fx.range - p.k.range; this.shotTrick = (sweet ? 0.04 : 0) + (bend ? 0.07 : 0) + (chip ? 0.05 : 0); // 読まれにくさ
+    this.shotBy = p; this.shotT = p.team; this.shotAt = this.time; this.shotD = D - fx.range - p.k.range; this.shotTrick = (sweet ? 0.04 : 0) + (bend ? 0.07 : 0) + (chip ? 0.05 : 0); // 読まれにくさ
     this.shotInfo = { t: this.time, first: !!o.first, just: !!o.pin, sweet, weak: wk > 0.2, fl: o.fl, air: o.air || '', run: o.first ? 0 : hyp(p.x - (p.x0 ?? p.x), p.z - (p.z0 ?? p.z)), why: user ? whyNot(this, p, { x: tx, D, chip, over, press: this.pressure(p), facing: o.mul ? 0 : facing }) : null };
     const on = Math.abs(tx) < F.GW && ty < F.GH;
     if (on) { this.stats[p.team].on++; this.addGauge(p.team, 0.07); }
@@ -1472,9 +1472,11 @@ export class Match {
   aimDir(t0 = this.time) { const st = this.stick; return st.m > 0.15 ? { x: st.x, z: st.z } : st.lt >= t0 - 0.3 ? { x: st.lx, z: st.lz } : { x: 0, z: 0 }; }
   // 今パスを出したら誰に渡るか（足元の輪の表示と、実際のパスの両方で使う）
   nextTarget(k) { const h = this.held, a = this.aimDir(h.through || h.pass || this.time); k ||= h.through ? 'through' : h.pass && this.time - h.pass > 0.32 ? 'lob' : 'ground'; return this.owner ? this.pickTarget(this.owner, a.x, a.z, k) : null; }
+  // 自分のシュートのこぼれ球が、相手ゴール前で転がっている間。ボタンは攻撃のまま（「シュート」が滑りこみに化けない）
+  get rebound() { const u = this.user; return u >= 0 && this.phase === 'play' && !this.owner && this.shotT === u && this.time - this.shotAt < 3 && this.ball.z * this.dir(u) > F.HL - 16 && (!this.passTo || this.passTo.team === u); }
   // 攻撃側か（ボタン表示の切り替えに使う）
   get attacking() {
-    const u = this.user;
+    const u = this.user; if (this.rebound) return true;
     if (this.owner) return this.owner.team === u;
     if (this.set) return this.set.team === u;
     if (this.passTo) return this.passTo.team === u;
@@ -1510,7 +1512,7 @@ export class Match {
       return;
     }
     // ボールが来る前に押しておくとダイレクト
-    if (!this.owner && (a === 'shoot' || a === 'pass' || a === 'through') && this.passTo === p) { const d = this.aimDir(t0); this.queue = { k: a, power, t: this.time + 1.1, at: this.time, x: d.x, z: d.z, ...(a === 'shoot' && fl && Math.abs(fl.x) > 0.5 ? { fl: 'curve', fx: Math.sign(fl.x) } : {}) }; }
+    if (!this.owner && (a === 'shoot' || a === 'pass' || a === 'through') && (this.passTo === p || this.rebound)) { const d = this.aimDir(t0); this.queue = { k: a, power, t: this.time + 1.1, at: this.time, x: d.x, z: d.z, ...(a === 'shoot' && fl && Math.abs(fl.x) > 0.5 ? { fl: 'curve', fx: Math.sign(fl.x) } : {}) }; }
   }
   // 芯の幅。やさしい難度ほど広い
   sweetW() { return 0.055 + this.aid * 0.03; }
