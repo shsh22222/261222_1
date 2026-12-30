@@ -40,3 +40,9 @@ test('技の段: 1試合で決めた強さがそのまま段になり、負け�
   wazaStep(d, res(2, -1), 2); assert.equal(danOf(d, 'core'), 0); for (let i = 0; i < 5; i++) wazaStep(d, res(1), 2); assert.equal(danOf(d, 'core'), 0); const l = wazaStep(d, res(2), 3); assert.equal(danOf(d, 'core'), 4, '強い相手なら一気に上がる'); assert.equal(l.length, 1); assert.equal(d.coins, 300); assert.equal(wazaStep(d, res(2), 1).length, 0); assert.equal(wazaStep(d, res(2), 4).length, 1);
   setWaza(d, 'air'); assert.equal(wazaAim(d, 2).id, 'air'); for (const w of WAZA) d.wz.dan[w.id] = 3; assert.equal(wazaAim(d, 2), null); assert.ok(wazaAim(d, 3)); for (const c of CHALLENGES) assert.ok(kiwaLv(c) > c.lv && kiwaLv(c) < 6);
 });
+
+test('もう1つのクラブ: 日本一のあとに始められ、入れ替えても両方がそのまま残る', () => {
+  const a = second(20), d = { club: a, alt: null }, n = make(21); assert.ok(!C.newAlt(d, n, 'nobuy')); a.dream.first = 1; const was = JSON.stringify(a); assert.ok(C.newAlt(d, n, 'nobuy')); assert.equal(d.club, n); assert.deepEqual(C.kept(n), ['nobuy']); assert.ok(!C.newAlt(d, make(22), ''), '3つ目は作れない');
+  next(n); assert.deepEqual(n.q.on, ['nobuy'], '家訓は次の年も付く'); C.setYoke(n, ['nolose']); assert.deepEqual(n.q.on.slice().sort(), ['nobuy', 'nolose']); C.sign(n, 0); C.finishMatch(n, { my: 1, op: 0 }); assert.ok('nobuy' in n.q.y.bad);
+  const e = JSON.parse(JSON.stringify(d)); C.swapClub(e); assert.equal(JSON.stringify(e.club), was); assert.equal(e.alt.name, n.name); C.upgrade(e.club); C.upgrade(e.alt); next(e.club); assert.equal(e.alt.season, 2); C.swapClub(e); next(e.club); assert.equal(e.club.season, 3);
+});

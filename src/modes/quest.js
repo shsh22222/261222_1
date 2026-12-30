@@ -16,7 +16,7 @@ export const YOKE = {
   many: { name: '総力戦', t: 'リーグの先発は、1人4試合まで', w: 3, x: 'same', bad: (c, l) => count(l, (p) => (c.q.y.ap[p.id] || 0) >= 4) > 0, like: (c, p) => ((c.q.y.ap[p.id] || 0) >= 4 ? -9 : -0.12 * (c.q.y.ap[p.id] || 0)), on: (c) => c.squad.length >= 13, no: '登録が13人いると選べる' },
   form: { name: (c) => `陣形 ${c.q.f}`, t: '年ごとに決まる陣形で、1年を戦う', w: 1, bad: (c) => c.form !== c.q.f },
   style: { name: (c) => `持ち味「${STYLES[c.q.s].name}」`, t: '年ごとに決まる持ち味で、1年を戦う', w: 1, bad: (c) => (c.style || 'all') !== c.q.s },
-  nobuy: { name: '補強なし', t: '開幕から、新しい選手を迎えない', w: 1, bad: (c) => c.uid > c.q.y.u },
+  nobuy: { name: '補強なし', t: '選んでから1年、新しい選手を迎えない', w: 1, bad: (c) => c.uid > c.q.y.u },
   nolose: { name: '無敗', t: 'リーグと世界一決定戦で、1度も負けない', w: 4, bad: (c, l, m) => !!m && !m.win && m.my <= m.op && !(m.my === m.op && !m.cup) },
   nozone: { name: '一蹴を封じる', t: '自分の「一蹴」のゲージがたまらない', w: 4, hand: 1 },
   one: { name: '1点を追う', t: 'どの試合も、0−1から始まる', w: 4, hand: 1 },
@@ -35,10 +35,11 @@ function turn(c) {
   const F = Object.keys(FORMATIONS).filter((f) => f !== top(c.mas?.f || {}, c.form) && f !== c.q.f), S = Object.keys(STYLES).filter((s) => s !== 'all' && s !== top(c.mas?.s || {}, c.style || 'all') && s !== c.q.s);
   c.q.f = F[h('f') % F.length]; c.q.s = S[h('s') % S.length];
 }
-export function openQ(c, again) { fillQ(c); c.q.y = year(c); if (!again) { c.q.on = []; turn(c); } }
+export function openQ(c, again) { fillQ(c); c.q.y = year(c); if (!again) { turn(c); c.q.on = law(c); suit(c); } }
+const law = (c) => (c.q.law && yokeOk(c, c.q.law) ? [c.q.law] : []), suit = (c) => { if (c.q.on.includes('form')) c.form = c.q.f; if (c.q.on.includes('style')) c.style = c.q.s; };
 export const canYoke = (c) => !c.rv && c.season > 1 && c.day === 0 && !c.results.length;
 export const yokeOk = (c, k) => !YOKE[k].on || YOKE[k].on(c);
-export function setYoke(c, l) { if (!canYoke(c)) return false; c.q.on = YOKES.filter((k) => l.includes(k) && yokeOk(c, k) && !l.some((x) => YOKE[k].x === x && YOKES.indexOf(x) < YOKES.indexOf(k))); c.q.last = c.q.on.slice(); if (c.q.on.includes('form')) c.form = c.q.f; if (c.q.on.includes('style')) c.style = c.q.s; return true; }
+export function setYoke(c, l) { if (!canYoke(c)) return false; l = [...law(c), ...l]; if (l.includes('nobuy') && c.q.law !== 'nobuy') c.q.y.u = c.uid; c.q.on = YOKES.filter((k) => l.includes(k) && yokeOk(c, k) && !l.some((x) => YOKE[k].x === x && YOKES.indexOf(x) < YOKES.indexOf(k))); c.q.last = c.q.on.slice(); suit(c); return true; }
 export const kept = (c) => c.q.on.filter((k) => !(k in c.q.y.bad));
 export const yokeW = (l) => l.reduce((a, k) => a + YOKE[k].w, 0);
 export const levelW = (c) => (c.lvs.length >= 4 ? LVW[Math.min(...c.lvs)] : 0);
@@ -93,3 +94,10 @@ export const FEATS = [
   ['qways', '4つの道それぞれを2段以上にして、日本一か世界一', (c) => ways(c) >= 4, 8000, (c) => [ways(c), 4]], ['qw8', '重さ8で日本一', (c) => best(c, 1) >= 8, 2000, (c) => [best(c, 1), 8]], ['qw12', '重さ12で世界一', (c) => best(c, 'w') >= 12, 6000, (c) => [best(c, 'w'), 12]], ['qw20', '重さ20で天空リーグ優勝', (c) => best(c, -3) >= 20, 15000, (c) => [best(c, -3), 20]],
 ];
 const ways = (c) => Object.values(c.q.ways).filter((v) => v >= 2).length;
+
+// ---- もう1つのクラブ ----
+// 日本一になると、違う方針で2つ目を始められる。家訓は毎年かならず付く縛りで、賞金の上乗せと記録に数える
+export const LAW = { home: '生え抜きの家', nostar: '名もなき家', nobuy: '買わない家', form: '流れる家' };
+export const lawOk = (d) => !d.alt && !!d.club && !d.club.rv && !!(d.club.dream.first || d.club.honor.some((h) => h.t === '日本一'));
+export function newAlt(d, club, law) { if (!lawOk(d)) return false; if (LAW[law]) { club.q.law = law; club.q.on = yokeOk(club, law) ? [law] : []; if (law === 'form') club.form = club.q.f; } d.alt = d.club; d.club = club; return true; }
+export function swapClub(d) { if (!d.alt || !d.club) return false; [d.club, d.alt] = [d.alt, d.club]; return true; }

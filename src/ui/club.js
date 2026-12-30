@@ -15,7 +15,7 @@ import { COND, condUp } from '../data/traits.js';
 import { aceRow, face, fullName, roleLine, statBars, traits, welcome, worldView, xpBar } from './player.js';
 import { bondView, buildView, deepList, mindLine, projView, staffView, townView, typeView } from './deep.js';
 import { finishById } from '../sim/finish.js';
-import { offLine, questRows, questWay, skipNote, yearCard } from './quest.js';
+import { altView, offLine, questRows, questWay, skipNote, yearCard } from './quest.js';
 import { FIT_NAME, SHORT, about, bestSlot, compare, fitMark, gainBadge, shortOf, signed, tag } from './posui.js';
 import { HOT_SELL, dealRate, hotRole, why } from '../modes/deal.js';
 import { seg, lvBtn, settle, resultPanel, titleOf, news } from './screens.js';
@@ -175,13 +175,13 @@ function tabOffice(X) {
   const { c, body, a, go } = X, V = { town: townView, build: buildView, staff: staffView, way: wayView }, sub = V[a.sub] ? a.sub : 'town';
   put(body, seg([['town', ['運営', c.spon.k ? '' : h('i', { class: 'lackdot' }, '！')]], ['build', '施設'], ['staff', 'コーチ'], ['way', '歩み']], sub, (v) => go('office', { sub: v })), h('div', { style: 'height:10px' })); V[sub](X);
 }
-function wayView({ c, body }) {
+function wayView({ app, c, body }) {
   put(body, h3('世界への道'), roadMap(c),
     questWay(c),
     c.heat ? [h3(`王者の重圧 ${c.heat}/8`), mu(`日本一や世界一になるほど上がる。国内の1部と海外のライバルが強くなり、年俸とは別に手当が${c.heat * 6}%かかる。優勝を逃すと下がる`)] : '',
     c.hall.length ? [h3('クラブの殿堂'), h('ul', { class: 'lst' }, c.hall.map((p) => h('li', null, h('b', null, `${p.name}（${p.pos}）`), h('span', null, `${p.ap}試合${p.g}点　${p.s}年目に引退`))))] : '',
     h3('栄光'), c.honor.length ? h('ul', { class: 'lst' }, c.honor.slice().reverse().map((x) => h('li', null, h('b', null, x.t), h('span', null, `${x.s}年目`)))) : mu('まだない。最初のタイトルを取ろう'),
-    c.history.length ? [h3('これまでの歩み'), h('ul', { class: 'lst' }, c.history.slice(-12).reverse().map((x) => h('li', null, h('span', null, `${x.s}年目　${C.DIV_NAME[x.div]}`), h('b', null, `${x.rank}位　${x.w}勝${x.d}分${x.l}負`))))] : '');
+    c.history.length ? [h3('これまでの歩み'), h('ul', { class: 'lst' }, c.history.slice(-12).reverse().map((x) => h('li', null, h('span', null, `${x.s}年目　${C.DIV_NAME[x.div]}`), h('b', null, `${x.rank}位　${x.w}勝${x.d}分${x.l}負`))))] : '', altView(app));
 }
 
 // ---- 1年のまとめ ----

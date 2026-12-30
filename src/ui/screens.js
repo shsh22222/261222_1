@@ -98,7 +98,7 @@ export const SCREENS = {
       h('div', { class: 'foot' }, btn('btn', 'キックオフ', () => { app.save(); pk ? startPk(app) : startQuick(app); }, { snd: 'ok' })));
   },
   // ---- クラブ ----
-  create(app) {
+  create(app, o) {
     const COL = ['#ef4123', '#b3122b', '#e87a1e', '#ffd23e', '#1d8a54', '#7cc23b', '#1d58c9', '#4fb4e8', '#14274d', '#6a3fa0', '#e87a9b', '#ffffff', '#17181c'], PAT = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'sleeves', 'pin', 'check', 'band'];
     const A = ['青葉', '潮風', '夕凪', '白樺', '朝霧', '緑ヶ丘', '星見', '大手町', '川向', '桜坂'], B = ['ウイングス', 'ブレイズ', 'ファルコンズ', 'ドルフィンズ', 'イレブン', 'スパークス', 'タイガース', 'ロケッツ'], pick = (a) => a[(Math.random() * a.length) | 0];
     const k = { pat: 'sash', c1: '#ef4123', c2: '#ffffff' }, inp = h('input', { type: 'text', maxlength: 12, value: pick(A) + pick(B), 'aria-label': 'クラブ名', autocomplete: 'off', enterkeyhint: 'done', onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
@@ -107,7 +107,7 @@ export const SCREENS = {
     const sw = (key) => { const w = h('div', { class: 'sw' }, COL.map((c) => { const b = btn(k[key] === c ? 'on' : '', '', (e) => { k[key] = c; for (const x of w.children) x.classList.remove('on'); e.currentTarget.classList.add('on'); pats(); draw(); }, { aria: '色 ' + c }); b.style.background = c; return b; })); return w; };
     const pw = h('div', { class: 'pats' }), pats = () => { clear(pw); for (const p of PAT) pw.append(btn(k.pat === p ? 'on' : '', shirt({ ...k, pat: p }, 31), () => { k.pat = p; pats(); draw(); }, { aria: '柄 ' + p })); }; pats(); draw();
     return h('div', { class: 'scr' }, head(app, ''), h('div', { style: 'flex:1' }), h('div', { class: 'card side mk' }, h('div', { class: 'row' }, h('div', { class: 'g' }, inp), btn('btn sm sub', '別の名前', () => { inp.value = pick(A) + pick(B); })), h('label', { class: 'f' }, '柄'), pw, h('label', { class: 'f' }, 'メインの色'), sw('c1'), h('label', { class: 'f' }, 'もう1つの色'), sw('c2')),
-      h('div', { class: 'foot' }, btn('btn', 'このクラブではじめる', () => { const n = inp.value.trim().slice(0, 12); if (!n) { toast('クラブ名を入れてください'); inp.focus(); return; } if (colorDist(k.c1, k.c2) < 0.05 && k.pat !== 'plain') { toast('2つの色を変えてください'); return; } const m = mainColor(k), lt = luma(m) > 0.55; app.data.club = C.createClub({ name: n, short: n.slice(0, 5), kit: kit(), away: { pat: 'plain', c1: lt ? '#17181c' : '#f7f7f3', c2: m, shorts: lt ? '#17181c' : '#f7f7f3', socks: m, num: lt ? '#ffffff' : '#17181c' } }); app.data.last.me = 'me'; app.save(); audio.play('win'); app.go('club'); }, { snd: 'ok' })));
+      h('div', { class: 'foot' }, btn('btn', 'このクラブではじめる', () => { const n = inp.value.trim().slice(0, 12); if (!n) { toast('クラブ名を入れてください'); inp.focus(); return; } if (colorDist(k.c1, k.c2) < 0.05 && k.pat !== 'plain') { toast('2つの色を変えてください'); return; } const m = mainColor(k), lt = luma(m) > 0.55; const nc = C.createClub({ name: n, short: n.slice(0, 5), kit: kit(), away: { pat: 'plain', c1: lt ? '#17181c' : '#f7f7f3', c2: m, shorts: lt ? '#17181c' : '#f7f7f3', socks: m, num: lt ? '#ffffff' : '#17181c' } }); if (app.data.club) C.newAlt(app.data, nc, o?.law); else app.data.club = nc; app.data.last.me = 'me'; app.save(); audio.play('win'); app.go('club'); }, { snd: 'ok' })));
   },
   club: (app, a) => (app.data.club ? clubScreen(app, a) : SCREENS.create(app)),
   player: playerScreen, reveal: revealScreen, report: reportScreen, stage: stageScreen, crown: crownScreen,

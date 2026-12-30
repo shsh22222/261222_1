@@ -10,7 +10,7 @@ import { myTeam, upgrade } from './modes/career.js';
 
 export const VERSION = '2.0.0';
 class App {
-  constructor() { this.data = load(); upgrade(this.data.club); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
+  constructor() { this.data = load(); upgrade(this.data.club); upgrade(this.data.alt); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
   async boot() {
     const bar = document.getElementById('bar'), step = (x) => (bar.style.width = x + '%');
     try { await Promise.race([Promise.all([document.fonts.load('20px "Dela Gothic One"', '一蹴'), document.fonts.load('700 16px "Zen Kaku Gothic New"', 'あ'), document.fonts.load('900 16px "Zen Kaku Gothic New"', 'あ')]), new Promise((r) => setTimeout(r, 4000))]); } catch { /* 標準フォントで続行 */ }

@@ -404,3 +404,4 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .qso{margin-top:10px}.qso>b{font-size:14px;font-weight:900;display:block;margin-bottom:6px}.qso>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.qso button{min-height:44px;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font-weight:900;font-size:14px}.qso button.on{background:#ffd23e;color:#17181c}
 .qsx{font:400 14px/1 var(--d);background:#17181c;color:#ffd23e;border-radius:6px;padding:4px 6px;margin-left:6px}
 .qsd .dact{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qsd .dact .btn{margin:0;min-width:0}
+.qsa{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 0 14px}.qsa b{display:block;font-size:15.5px;font-weight:900}.qsa small{font-size:12.5px;color:var(--sub)}
