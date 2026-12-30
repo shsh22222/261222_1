@@ -1,5 +1,6 @@
 // 戦績・実績・報酬
 import { FINISH, finishById } from '../sim/finish.js';
+import { wazaStep } from './waza.js';
 export const starTotal = (s) => Object.values(s).reduce((a, b) => a + b, 0);
 const stars = (d) => starTotal(d.stars), fins = (d) => Object.keys(d.fin || {}).length;
 export const FIN_PAY = [0, 50, 100, 200]; // 新しい決まり手のごほうび（珍しさ別）
@@ -42,7 +43,7 @@ export function checkAch(d) { const out = []; for (const a of ACH) { if (d.ach[a
 
 // 試合結果を記録し、コインの内訳を返す
 export function book(d, res, level) {
-  const r = d.rec, [a, b] = res.score, my = res.goals.filter((g) => g.team === 0 && !g.own), k = LV_RATE[level] ?? 1, lines = [];
+  const up = wazaStep(d, res, level), r = d.rec, [a, b] = res.score, my = res.goals.filter((g) => g.team === 0 && !g.own), k = LV_RATE[level] ?? 1, lines = [];
   const pay = (n, v) => { v = Math.round((v * k) / 5) * 5; if (v > 0) { lines.push([n, v]); d.coins += v; } };
   r.match++; r.goal += a; r.against += b; r.zone += my.filter((g) => g.zone).length; r.head += my.filter((g) => g.kind === 'head').length; r.save += res.saves || 0; r.best = Math.max(r.best, a);
   if (res.diff > 0) { r.win++; r.streak++; r.maxStreak = Math.max(r.maxStreak, r.streak); for (let i = 3; i <= level; i++) r['lv' + i] = (r['lv' + i] || 0) + 1; if (b === 0) { r.clean++; } } else if (res.diff === 0) { r.draw++; } else { r.lose++; r.streak = 0; }
@@ -51,5 +52,5 @@ export function book(d, res, level) {
   pay(res.diff > 0 ? '勝利' : res.diff === 0 ? '引き分け' : '健闘', res.diff > 0 ? 180 : res.diff === 0 ? 90 : 50);
   pay('ゴール', Math.min(a, 8) * 25); if (b === 0) pay('無失点', 50); const z = my.filter((g) => g.zone).length; if (z) pay('一蹴ゴール', Math.min(z, 5) * 20);
   if (nw.length) { const v = nw.reduce((x, id) => x + FIN_PAY[finishById(id).r], 0); lines.push([`新しい決まり手 ${nw.length}つ`, v]); d.coins += v; }
-  return lines;
+  return [...lines, ...up];
 }

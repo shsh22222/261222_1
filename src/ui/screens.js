@@ -17,6 +17,8 @@ import { ACH, checkAch, book, starTotal, LV_RATE, FIN_PAY } from '../modes/recor
 import { FINISH } from '../sim/finish.js';
 import { reset, persistent } from '../core/save.js';
 import { PLAY } from '../data/roles.js';
+import { OVER, kiwaLv } from '../modes/waza.js';
+import { overPick, wazaCard, wazaLine } from './quest.js';
 
 const fg = (c) => (luma(c) > 0.55 ? '#17181c' : '#ffffff');
 const put = (e, ...k) => add(e, k);
@@ -53,7 +55,7 @@ const bars = (p, keys) => h('div', { class: 'bars' }, keys.map(([l, v]) => [h('s
 export function resultPanel(app, play, { title, res, lines = [], extra, actions }) {
   const g = (t) => res.goals.filter((x) => x.team === t).map((x) => h('li', null, h('span', null, x.own ? `${x.p.name}（オウンゴール）` : x.p.name), h('span', null, `${x.min}分`)));
   const T = play.m.teams; let tab = 0; const body = h('div'), sum = lines.reduce((a, l) => a + l[1], 0);
-  const draw = () => { clear(body); if (tab === 0) put(body, extra || '', res.goals.length ? h('ul', { class: 'lst' }, [0, 1].flatMap((t) => g(t).map((li) => { li.style.fontWeight = t ? 700 : 900; if (t) li.style.color = '#5b5d66'; return li; }))) : '', h('ul', { class: 'lst', style: 'margin-top:8px' }, h('li', null, h('span', null, 'この試合の主役'), h('b', null, `${res.mvp.name}　${res.mvp.s.r.toFixed(1)}`)), lines.map(([n, v]) => h('li', null, h('span', null, n), h('b', null, '+' + v))), sum ? h('li', null, h('span', null, 'もらったコイン'), coin(sum)) : '')); else put(body, play.statRows()); };
+  const draw = () => { clear(body); if (tab === 0) put(body, wazaLine(res), extra || '', res.goals.length ? h('ul', { class: 'lst' }, [0, 1].flatMap((t) => g(t).map((li) => { li.style.fontWeight = t ? 700 : 900; if (t) li.style.color = '#5b5d66'; return li; }))) : '', h('ul', { class: 'lst', style: 'margin-top:8px' }, h('li', null, h('span', null, 'この試合の主役'), h('b', null, `${res.mvp.name}　${res.mvp.s.r.toFixed(1)}`)), lines.map(([n, v]) => h('li', null, h('span', null, n), h('b', null, '+' + v))), sum ? h('li', null, h('span', null, 'もらったコイン'), coin(sum)) : '')); else put(body, play.statRows()); };
   draw(); play.open(h('div', { class: 'dlg res' }, h('h2', null, title), play.scoreline(), res.pens ? h('p', null, `PK戦　${res.pens[0]} − ${res.pens[1]}`) : '', h('div', { style: 'margin-bottom:10px' }, seg([[0, '結果'], [1, 'スタッツ']], 0, (v) => { tab = v; draw(); })), h('div', { class: 'rb' }, body), h('div', { class: 'dact' }, actions)));
   play.panel.classList.add('end'); if (sum) audio.play('coin');
 }
@@ -88,10 +90,11 @@ export const SCREENS = {
     const d = app.data, s = d.set, pk = mode === 'pk'; if (d.last.op === d.last.me) d.last.op = d.last.me === 'bra' ? 'arg' : 'bra'; const ids = [...ALL].filter((i) => i !== d.last.me), me = teamOf(app, d.last.me);
     const vs = h('div', { class: 'card' }), drawV = () => { const op = teamById(d.last.op), nm = (t) => h('b', null, t.short, h('small', null, styleOf(t).name)); put(clear(vs), h('div', { class: 'scl', style: 'margin:0 0 4px' }, shirt(me.home, 52), nm(me), h('strong', { style: 'font-size:24px' }, '対'), nm(op), shirt(op.home, 52)), bars(null, [['自分の戦力', me.str], ['相手の戦力', op.str]])); }; drawV();
     const tip = h('p', { class: 'tip' }), drawT = () => { const t = app.team(d.last.op), y = styleOf(t), p = aceOf(t.players); put(clear(tip), h('b', null, y.name), y.foe, h('br'), h('b', null, `要注意 ${p.name}`), PLAY[p.ps].note); }; drawT();
+    const over = h('div'), ov = () => put(clear(over), pk ? '' : overPick(app)); ov();
     const car = teamPick(app, ids, d.last.op, (id) => { d.last.op = id; drawV(); drawT(); });
     const ven = h('div', { class: 'venues' }, Object.entries(VENUES).map(([k, v]) => btn(d.last.venue === k ? 'on' : '', v.name, (e) => { d.last.venue = k; for (const c of ven.children) c.classList.remove('on'); e.currentTarget.classList.add('on'); }))); for (const [i, k] of Object.keys(VENUES).entries()) ven.children[i].style.background = VCSS[k];
     for (const v of ven.children) v.style.background = VCSS[Object.keys(VENUES)[[...ven.children].indexOf(v)]];
-    return flat('#17181c', head(app, pk ? 'PK戦の設定' : '試合の設定', pk ? 'pk' : 'quick'), h('div', { class: 'scroll' }, vs, h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => (s.level = v)), h('label', { class: 'f' }, '相手チーム'), car, tip, pk ? '' : [h('label', { class: 'f' }, '試合の長さ（前後半それぞれ）'), segD([[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], s.half, (v) => (s.half = v))], h('label', { class: 'f' }, '会場'), ven),
+    return flat('#17181c', head(app, pk ? 'PK戦の設定' : '試合の設定', pk ? 'pk' : 'quick'), h('div', { class: 'scroll' }, vs, h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => { s.level = v; ov(); }), over, h('label', { class: 'f' }, '相手チーム'), car, tip, pk ? '' : [h('label', { class: 'f' }, '試合の長さ（前後半それぞれ）'), segD([[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], s.half, (v) => (s.half = v))], h('label', { class: 'f' }, '会場'), ven),
       h('div', { class: 'foot' }, btn('btn', 'キックオフ', () => { app.save(); pk ? startPk(app) : startQuick(app); }, { snd: 'ok' })));
   },
   // ---- クラブ ----
@@ -119,7 +122,7 @@ export const SCREENS = {
   // ---- チャレンジ ----
   challenge(app) {
     const d = app.data, n = unlockedCount(d.stars), tot = starTotal(d.stars);
-    return flat('#1d8a54', head(app, '名場面チャレンジ'), h('div', { class: 'row', style: 'margin-top:6px' }, star(true), h('b', { style: 'font:400 18px var(--d)' }, `${tot} / 72`)), h('div', { class: 'scroll' }, h('button', { class: 'ch rly', type: 'button', onclick: () => { audio.play('ok'); startRelayMode(app); } }, h('span', null, h('em', null, '練習'), h('b', null, '一筆書きゴール'), h('small', null, '1本の線で味方を通し、そのままゴールまで決める')), h('span', null, h('small', null, `見つけた道 ${d.relay.found.length} / ${ROUTES.length}`))), h('div', { class: 'chs' }, CHALLENGES.map((c, i) => { const s = d.stars[c.id] || 0; return i < n ? h('button', { class: 'ch', type: 'button', onclick: () => { audio.play('tap'); challengeDialog(app, c); } }, h('span', null, h('b', null, c.name), h('small', null, c.desc)), h('span', null, [1, 2, 3].map((k) => star(s >= k, 20)))) : h('div', { class: 'ch lk' }, h('span', null, icon('lock', 22), h('small', null, `星${(i - 5) * 2}個で解放`))); }))));
+    return flat('#1d8a54', head(app, '名場面チャレンジ'), h('div', { class: 'row', style: 'margin-top:6px' }, star(true), h('b', { style: 'font:400 18px var(--d)' }, `${tot} / 72`)), h('div', { class: 'scroll' }, h('button', { class: 'ch rly', type: 'button', onclick: () => { audio.play('ok'); startRelayMode(app); } }, h('span', null, h('em', null, '練習'), h('b', null, '一筆書きゴール'), h('small', null, '1本の線で味方を通し、そのままゴールまで決める')), h('span', null, h('small', null, `見つけた道 ${d.relay.found.length} / ${ROUTES.length}`))), h('div', { class: 'chs' }, CHALLENGES.map((c, i) => { const s = d.stars[c.id] || 0; return i < n ? h('button', { class: 'ch', type: 'button', onclick: () => { audio.play('tap'); challengeDialog(app, c); } }, h('span', null, h('b', null, c.name), h('small', null, c.desc)), h('span', null, [1, 2, 3].map((k) => star(s >= k, 20)), d.kiwa?.[c.id] ? h('b', { class: 'qsx' }, '極') : '')) : h('div', { class: 'ch lk' }, h('span', null, icon('lock', 22), h('small', null, `星${(i - 5) * 2}個で解放`))); }))));
   },
   // ---- ショップ ----
   shop(app) {
@@ -130,7 +133,7 @@ export const SCREENS = {
   records(app, tab = 0) {
     const d = app.data, r = d.rec, f = d.fin || {}, nf = Object.keys(f).length, go = (n) => app.go('records', n), N = [[r.match, '試合'], [r.win, '勝利'], [r.match ? Math.round((r.win / r.match) * 100) + '%' : '−', '勝率'], [r.goal, 'ゴール'], [r.zone, '一蹴ゴール'], [r.save, '自力セーブ'], [r.maxStreak, '最多連勝'], [r.cup, '世界カップ優勝'], [r.title, '日本一']];
     if (tab === 1) return flat('#d9e4da', head(app, '記録'), seg([[0, '戦績'], [1, '決まり手図鑑']], 1, go), h('div', { class: 'scroll' }, h('div', { class: 'card' }, h('h3', null, `決まり手　${nf} / ${FINISH.length}`), h('p', { class: 'mu', style: 'font-size:14px' }, '点の取り方には名前がつく。初めて決めるとコインがもらえる。1点で、いくつも当てはまることがある'), h('div', { class: 'fins' }, FINISH.map((x) => h('div', { class: 'fin r' + x.r + (f[x.id] ? ' on' : '') }, h('b', null, f[x.id] ? x.name : '？'.repeat(Math.min(4, x.name.length))), h('small', null, x.note), h('i', null, f[x.id] ? `${f[x.id]}回` : `${FIN_PAY[x.r]}コイン`)))))));
-    return flat('#d9e4da', head(app, '記録'), seg([[0, '戦績'], [1, `決まり手図鑑 ${nf}/${FINISH.length}`]], 0, go), h('div', { class: 'scroll' }, h('div', { class: 'card' }, h('div', { class: 'nums' }, N.map(([v, l]) => h('div', null, h('b', null, v), h('span', null, l))))), h('div', { class: 'card' }, h('h3', null, `実績　${Object.keys(d.ach).length} / ${ACH.length}`), ACH.map((a) => { const [x, y] = a.fn(d), on = d.ach[a.id]; return h('div', { class: 'ach' + (on ? ' on' : '') }, star(on, 30), h('span', null, h('b', null, a.name), h('small', null, a.desc + (on ? '' : `　${Math.min(x, y)}/${y}　報酬 ${a.coins}コイン`)))); }))));
+    return flat('#d9e4da', head(app, '記録'), seg([[0, '戦績'], [1, `決まり手図鑑 ${nf}/${FINISH.length}`]], 0, go), h('div', { class: 'scroll' }, h('div', { class: 'card' }, h('div', { class: 'nums' }, N.map(([v, l]) => h('div', null, h('b', null, v), h('span', null, l))))), wazaCard(d), h('div', { class: 'card' }, h('h3', null, `実績　${Object.keys(d.ach).length} / ${ACH.length}`), ACH.map((a) => { const [x, y] = a.fn(d), on = d.ach[a.id]; return h('div', { class: 'ach' + (on ? ' on' : '') }, star(on, 30), h('span', null, h('b', null, a.name), h('small', null, a.desc + (on ? '' : `　${Math.min(x, y)}/${y}　報酬 ${a.coins}コイン`)))); }))));
   },
   // ---- 設定 ----
   settings(app) {
@@ -169,10 +172,11 @@ export function tutorial(app) {
   app.start({ teams: ['jpn', 'usa'], level: 0, half: 9999, venue: 'day', skipIntro: true, noReplay: true, tutorial: t, quitLabel: '練習をやめる', onQuit: () => end(false), match: { noClock: true, seed: 7 }, onDone: () => {} });
 }
 export function startQuick(app, lv) {
-  const l = app.data.last, level = lv ?? app.data.set.level, cfg = { teams: [l.me, l.op], level, venue: l.venue, label: 'クイックマッチ', retry: true, onQuit: () => app.go('home') };
-  // 勝ったら一段上、続けて負けたら一段下をすすめる
-  cfg.onDone = (res, play) => { const lines = settle(app, res, level), at = (n) => () => { app.data.set.level = n; app.save(); startQuick(app); }; app.lose = res.diff < 0 ? (app.lose || 0) + 1 : 0; const up = res.diff > 0 && level < LV.length - 1, down = app.lose > 1 && level > 0, again = () => app.start(cfg), other = () => app.go('versus', { mode: 'quick' }), home = () => app.go('home');
-    resultPanel(app, play, { title: titleOf(res), res, lines, actions: up || down ? [btn('btn', up ? `次は「${LV[level + 1]}」に挑む` : `「${LV[level - 1]}」で立て直す`, at(up ? level + 1 : level - 1), { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', 'もう一度', again), btn('btn sub', '相手を変える', other)), btn('btn ghost', 'ホームへ', home)] : [btn('btn', 'もう一度', again, { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', '相手を変える', other), btn('btn sub', 'ホームへ', home))] }); }; app.start(cfg);
+  const l = app.data.last, level = lv ?? app.data.set.level, top = level === 6 && app.data.rec.lv6 ? Math.min(app.over || 0, (app.data.rec.over || 0) + 1) : 0, cfg = { teams: [l.me, l.op], level, venue: l.venue, label: top ? `「神」に${OVER[top - 1][0]}` : 'クイックマッチ', retry: true, ...(top ? { match: { ...OVER[top - 1][1] } } : {}), onQuit: () => app.go('home') };
+  // 勝ったら一段上、続けて負けたら一段下をすすめる。「神」に勝ったら、その上の段へ
+  const climb = (n) => () => { app.over = n; startQuick(app); };
+  cfg.onDone = (res, play) => { const lines = settle(app, res, level), at = (n) => () => { app.data.set.level = n; app.save(); startQuick(app); }; app.lose = res.diff < 0 ? (app.lose || 0) + 1 : 0; const win6 = res.diff > 0 && level === 6 && top < OVER.length, up = res.diff > 0 && level < LV.length - 1, down = app.lose > 1 && level > 0, again = () => app.start(cfg); if (res.diff > 0 && top > (app.data.rec.over || 0)) { app.data.rec.over = top; app.data.coins += top * 1000; lines.push([`「神」に${OVER[top - 1][0]}勝った`, top * 1000]); } app.save(); const other = () => app.go('versus', { mode: 'quick' }), home = () => app.go('home');
+    resultPanel(app, play, { title: titleOf(res), res, lines, actions: win6 ? [btn('btn', `「神」に${OVER[top][0]}挑む`, climb(top + 1), { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', 'もう一度', again), btn('btn sub', '相手を変える', other)), btn('btn ghost', 'ホームへ', home)] : up || down ? [btn('btn', up ? `次は「${LV[level + 1]}」に挑む` : `「${LV[level - 1]}」で立て直す`, at(up ? level + 1 : level - 1), { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', 'もう一度', again), btn('btn sub', '相手を変える', other)), btn('btn ghost', 'ホームへ', home)] : [btn('btn', 'もう一度', again, { snd: 'ok' }), h('div', { class: 'two' }, btn('btn sub', '相手を変える', other), btn('btn sub', 'ホームへ', home))] }); }; app.start(cfg);
 }
 function startPk(app) {
   const l = app.data.last, level = app.data.set.level, cfg = { teams: [l.me, l.op], level, venue: l.venue, label: 'PK戦', half: 60, retry: true, noReplay: true, onQuit: () => app.go('home'), match: { noClock: true, setup: (m) => m.startShootout() } };
@@ -183,7 +187,7 @@ function startCup(app) {
   app.start({ teams: [c.me, K.opponent(c)], level, venue: ['day', 'sunset', 'night', 'night'][rd], label: K.ROUND[rd], knockout: true, forfeit: () => { fin(0, 3); app.go('cup'); }, onQuit: () => app.go('cup'), onDone: (res, play) => { const got = fin(res.score[0], res.score[1], res.pens), lines = settle(app, res, level); if (got) lines.push([c.champ ? '優勝賞金' : '大会の賞金', got]); resultPanel(app, play, { title: c.champ ? '世界の頂点' : res.diff > 0 ? `${K.ROUND[rd]}を突破` : `${K.ROUND[rd]}で敗退`, res, lines, actions: [btn('btn', c.champ || c.out ? '大会の結果へ' : '次の相手を見る', () => app.go('cup'), { snd: 'ok' })] }); } });
 }
 function challengeDialog(app, c) {
-  const s = app.data.stars[c.id] || 0; dialog({ title: c.name, body: [h('ul', { class: 'lst' }, [c.desc, starText(c.s2), starText(c.s3)].map((t, i) => h('li', { style: 'justify-content:flex-start' }, star(s > i, 24), t))), h('p', { class: 'mu', style: 'font-size:13.5px;margin-top:8px' }, `${teamById(c.t[0]).short} 対 ${teamById(c.t[1]).short}　${LV[c.lv]}${c.sec ? `　${c.sec}秒` : ''}`)], actions: [{ label: '挑戦する', snd: 'ok', fn: () => startChallenge(app, c) }, { label: '戻る', cls: 'ghost', snd: 'back' }] });
+  const s = app.data.stars[c.id] || 0, ki = app.data.kiwa?.[c.id]; dialog({ title: c.name, body: [h('ul', { class: 'lst' }, [c.desc, starText(c.s2), starText(c.s3)].map((t, i) => h('li', { style: 'justify-content:flex-start' }, star(s > i, 24), t))), h('p', { class: 'mu', style: 'font-size:13.5px;margin-top:8px' }, `${teamById(c.t[0]).short} 対 ${teamById(c.t[1]).short}　${LV[c.lv]}${c.sec ? `　${c.sec}秒` : ''}`)], actions: [...(s > 2 ? [{ label: ki ? '「極」にもう一度' : `「極」に挑む　相手は${LV[kiwaLv(c)]}`, snd: 'ok', fn: () => startChallenge(app, c, 1) }] : []), { label: '挑戦する', cls: s > 2 ? 'sub' : '', snd: 'ok', fn: () => startChallenge(app, c) }, { label: '戻る', cls: 'ghost', snd: 'back' }] });
 }
 // 練習: 一筆書きゴール
 export function startRelayMode(app) {
@@ -198,9 +202,14 @@ export function startRelayMode(app) {
   };
   run();
 }
-function startChallenge(app, c) {
-  const cfg = { teams: c.t, level: c.lv, half: c.sec || 60, venue: c.venue, skipIntro: true, noReplay: true, retry: true, onQuit: () => app.go('challenge'), match: { half: 2, score: c.score && c.score.slice(), gauge: [c.gauge || 0, 0], missing: c.missing, setup: c.setup, noClock: c.so } };
-  const run = () => { const j = new ChallengeJudge(c); app.start({ ...cfg, countdown: !c.so && !c.one && !c.pks, judge: j, onRetry: run, retry: false, onDone: (res, play) => { const d = app.data, old = d.stars[c.id] || 0, n = j.done ? j.stars : 0, add = Math.max(0, n - old), pay = add * 60; if (n > old) d.stars[c.id] = n; d.coins += pay; news(app); const i = CHALLENGES.indexOf(c), nx = CHALLENGES[i + 1], ok = nx && i + 1 < unlockedCount(d.stars); audio.play(n ? 'star' : 'no');
+function startChallenge(app, c, ki) {
+  const cfg = { teams: c.t, level: ki ? kiwaLv(c) : c.lv, half: c.sec || 60, venue: c.venue, skipIntro: true, noReplay: true, retry: true, onQuit: () => app.go('challenge'), match: { half: 2, score: c.score && c.score.slice(), gauge: [c.gauge || 0, 0], missing: c.missing, setup: c.setup, noClock: c.so } };
+  const run = () => { const j = new ChallengeJudge(c); app.start({ ...cfg, countdown: !c.so && !c.one && !c.pks, judge: j, onRetry: run, retry: false, onDone: (res, play) => { if (ki) return kiwaEnd(app, c, j, play, run); const d = app.data, old = d.stars[c.id] || 0, n = j.done ? j.stars : 0, add = Math.max(0, n - old), pay = add * 60; if (n > old) d.stars[c.id] = n; d.coins += pay; news(app); const i = CHALLENGES.indexOf(c), nx = CHALLENGES[i + 1], ok = nx && i + 1 < unlockedCount(d.stars); audio.play(n ? 'star' : 'no');
     play.open(h('div', { class: 'dlg res' }, h('h2', null, n ? '達成' : '失敗'), h('div', { class: 'big3' }, [1, 2, 3].map((k) => star(n >= k, 52))), h('ul', { class: 'lst' }, [c.desc, starText(c.s2), starText(c.s3)].map((t, k) => h('li', { style: 'justify-content:flex-start' }, star(n && j.got[k], 22), t)), pay ? h('li', null, h('span', null, 'もらったコイン'), coin(pay)) : ''), h('div', { class: 'dact' }, n && ok ? btn('btn', '次の名場面へ', () => startChallenge(app, nx), { snd: 'ok' }) : '', btn(n && ok ? 'btn sub' : 'btn', 'もう一度', run), btn('btn ghost', '一覧へ', () => app.go('challenge'))))); play.panel.classList.add('end'); } }); };
   run();
+}
+// 「極」の結果。3つの条件をいちどに満たしたときだけ残る
+function kiwaEnd(app, c, j, play, run) {
+  const d = app.data, ok = j.done && j.stars > 2, first = ok && !d.kiwa?.[c.id], pay = first ? 300 : 0; if (first) { (d.kiwa ||= {})[c.id] = 1; d.coins += pay; } news(app); audio.play(ok ? 'star' : 'no');
+  play.open(h('div', { class: 'dlg res' }, h('h2', null, ok ? '極めた' : 'あと少し'), h('ul', { class: 'lst' }, [c.desc, starText(c.s2), starText(c.s3)].map((t, k) => h('li', { style: 'justify-content:flex-start' }, star(!!(j.done && j.got[k]), 22), t)), pay ? h('li', null, h('span', null, 'もらったコイン'), coin(pay)) : ''), h('div', { class: 'dact' }, btn('btn', 'もう一度', run, { snd: 'ok' }), btn('btn ghost', '一覧へ', () => app.go('challenge'))))); play.panel.classList.add('end');
 }

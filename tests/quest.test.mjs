@@ -33,3 +33,10 @@ test('縛り: 前の版の途中のセーブも、次の年から選べる。追
 test('夢: 縛りで戦った中身から、夢がかなう', () => {
   const c = second(10); c.div = 1; C.newSeason(c); c.style = 'pass'; C.setYoke(c, ['nolose']); games(c); C.endSeason(c); assert.ok(c.rv.dream.includes('qpass')); assert.ok(c.rv.rank === 1);
 });
+import { WAZA, danOf, kiwaLv, setWaza, wazaAim, wazaStep } from '../src/modes/waza.js';
+import { CHALLENGES } from '../src/modes/challenge.js';
+test('技の段: 1試合で決めた強さがそのまま段になり、負けや回数の積み上げでは上がらない', () => {
+  const d = { rec: { match: 0 }, coins: 0 }, res = (n, diff = 1) => ({ score: [2, 2 - diff], diff, goals: Array.from({ length: n }, () => ({ team: 0, how: ['core'] })), log: [] });
+  wazaStep(d, res(2, -1), 2); assert.equal(danOf(d, 'core'), 0); for (let i = 0; i < 5; i++) wazaStep(d, res(1), 2); assert.equal(danOf(d, 'core'), 0); const l = wazaStep(d, res(2), 3); assert.equal(danOf(d, 'core'), 4, '強い相手なら一気に上がる'); assert.equal(l.length, 1); assert.equal(d.coins, 300); assert.equal(wazaStep(d, res(2), 1).length, 0); assert.equal(wazaStep(d, res(2), 4).length, 1);
+  setWaza(d, 'air'); assert.equal(wazaAim(d, 2).id, 'air'); for (const w of WAZA) d.wz.dan[w.id] = 3; assert.equal(wazaAim(d, 2), null); assert.ok(wazaAim(d, 3)); for (const c of CHALLENGES) assert.ok(kiwaLv(c) > c.lv && kiwaLv(c) < 6);
+});

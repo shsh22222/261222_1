@@ -2,6 +2,7 @@
 import { h, btn, coin, dialog, toast, icon } from './dom.js';
 import { audio } from '../audio/audio.js';
 import * as C from '../modes/career.js';
+import { DAN, OVER, WAZA, danOf, danSum, setWaza, wazaAim, wazaBy } from '../modes/waza.js';
 
 const n0 = (v) => Math.round(v).toLocaleString('ja-JP'), h3 = (t, r) => h('div', { class: 'row sp ch3' }, h('h3', null, t), r || '');
 const TOP = { 1: '日本一', w: '世界一', '-3': '天空リーグ優勝' }, top = (s) => TOP[s] || `${C.DIV_NAME[s]}優勝`;
@@ -24,6 +25,7 @@ export function aims(c) {
 // ---- 試合の画面。「今年の目標」のすぐ下に並ぶ ----
 export function questRows({ app, c, redraw, go }) {
   const q = c.q, keep = C.kept(c), risk = C.risk(c), f = C.nextFixture(c), a = aims(c)[0], ch = C.chase(c), out = [];
+  const lv = app.data.set.level, w = wazaAim(app.data, lv); out.push(row('この試合', w ? [w.t, h('small', null, `${DAN[lv + 1]}へ`)] : 'この強さの技は、すべて決めた。一段上の相手で、次の段へ', '', () => wazaPick(app, redraw)));
   if (q.on.length) out.push(row('縛り', q.on.map((k) => h('span', { class: 'qsy' + (!keep.includes(k) ? ' off' : risk.includes(k) && C.bound(c, f) ? ' ng' : '') }, C.yokeName(c, k))), heavy(C.weight(c), 1), () => yokeInfo(app, c, redraw, go)));
   if (ch) out.push(row('記録', ch));
   out.push(row('この先', [a.t, a.sub ? h('small', null, a.sub) : ''], '', () => go('office', { sub: 'way' })));
@@ -47,6 +49,17 @@ function pick(app, c, done) {
 // 結果だけ見ると外れる縛り
 export const skipNote = (c, f) => { const l = C.bound(c, f) ? C.kept(c).filter((k) => C.YOKE[k].hand) : []; return l.length ? `縛りの「${l.map((k) => C.yokeName(c, k)).join('」「')}」は外れます。` : ''; };
 export const offLine = (c, o) => (o.quest?.length ? h('p', { class: 'mu sm', style: 'margin-bottom:8px' }, `縛りの「${o.quest.map((k) => C.yokeName(c, k)).join('」「')}」が外れた`) : '');
+
+// ---- 技の段 ----
+const dans = (n) => h('span', { class: 'qsn' + (n ? ' on' : '') }, DAN[n]);
+export const wazaList = (d, cur, fn) => h('div', { class: 'qsl' }, WAZA.map((w) => h(fn ? 'button' : 'div', { ...(fn ? { type: 'button', onclick: () => fn(w.id) } : {}), class: w.id === cur ? 'on' : '' }, dans(danOf(d, w.id)), h('span', null, h('b', null, w.name), h('small', null, w.t, h('br'), w.tip)))));
+function wazaPick(app, redraw) {
+  const d = app.data, lv = d.set.level; const close = dialog({ title: '技の段', cls: 'tall', body: [h('p', { class: 'mu sm', style: 'margin-bottom:8px' }, `1試合の中で決めて、負けずに終えると、相手の強さが段になる。いまの強さなら${DAN[lv + 1]}。押した技が、次の試合のねらいになる`), wazaList(d, wazaAim(d, lv)?.id, (id) => { if (danOf(d, id) > lv) { audio.play('no'); return toast(`${DAN[lv + 1]}は決めた。上の段は、もっと強い相手から`); } audio.play('ok'); d.wz ||= { dan: {} }; d.wz.aim = id; app.save(); close(); redraw(); })], actions: [{ label: '閉じる', cls: 'sub' }] });
+}
+export const wazaCard = (d) => h('div', { class: 'card' }, h('div', { class: 'row sp' }, h('h3', null, '技の段'), h('b', null, `合わせて${danSum(d)}段`)), wazaList(d));
+export const wazaLine = (res) => { const w = res.waza && wazaBy(res.waza.id); return w ? h('p', { class: 'sm qsz' }, `ねらいの技「${w.name}」　${res.waza.got >= w.n ? (res.diff < 0 ? 'できた。負けると段にはならない' : 'できた') : `${res.waza.got}/${w.n}`}`) : ''; };
+// 「神」の上の段を選ぶ
+export const overPick = (app) => { const n = app.data.rec.over || 0; return app.data.rec.lv6 && app.data.set.level === 6 ? h('div', { class: 'qso' }, h('b', null, '「神」の上の段'), h('div', null, [['そのまま'], ...OVER].slice(0, n + 2).map(([t], i) => btn((app.over || 0) === i ? 'on' : '', t, (e) => { app.over = i; for (const x of e.currentTarget.parentNode.children) x.classList.remove('on'); e.currentTarget.classList.add('on'); })))) : ''; };
 
 // ---- 1年のまとめ ----
 export function yearCard(c, v) {
