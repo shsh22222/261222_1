@@ -318,7 +318,7 @@ export function carrierAI(m, p, dt) {
     // 前が空いていれば運ぶ
     let ahead = 9;
     for (const q of m.players) if (q.team !== p.team && !q.out && !q.gk) { const dx = q.x - p.x, dz = (q.z - p.z) * s; if (dz > -0.5 && Math.abs(dx) < 2.2 + dz * 0.25) ahead = Math.min(ahead, hyp(dx, dz)); }
-    bestV += faced * 0.3 + clamp01((ahead - 2) / 7) * 0.28 - fx.short - hold * 0.12;
+    bestV += faced * 0.3 * Math.min(1, lv.press) + clamp01((ahead - 2) / 7) * 0.28 - fx.short - hold * 0.12;
     // 遠い・寄せられているときは無理に打たず、もう一歩運ぶか味方を使う。前が空いた決定力のある選手だけ、たまに遠くから狙う
     const wait = D < 9 ? -0.12 : (D - 12) * 0.025 + (press < 1.6 ? 0.1 : 0), far = D > 17 && press > 2.4 && sv > 0.05 && r.chance(0.06 * (fx.far + up * 4) * clamp01((p.st.sht - 55) / 30));
     if (far || (sv > 0.27 + r.range(0, 0.22) + wait && sv * 1.7 > bestV * 0.85)) {
