@@ -22,7 +22,8 @@ export function studyStep(m, t, own, dt) {
   else if (!own && st.cur && m.passKind === 'through' && m.passFrom && m.passFrom.team !== t && m.passFrom.z * m.dir(1 - t) > -6) st.cur.back = 1;
   if ((m.phase === 'goal' || m.phase === 'out') && st.cur) close(st, m.time);
   // 形を変えるときは、いったん元へ戻ってから次の備えへ移る
-  const to = st.kind === st.next ? st.goal || 0 : 0; st.w += clamp(to - st.w, -dt * 0.35, dt * 0.3); if (st.w <= 0.001 && st.kind !== st.next) st.kind = st.next || '';
+  const to = st.kind === st.next ? st.goal || 0 : 0; st.w += clamp(to - st.w, -dt * 0.35, dt * 0.3); if (st.w <= 0.001 && st.kind !== st.next) { st.kind = st.next || ''; st.said = 0; }
+  if (st.w > 0.45 && !st.said && m.user === 1 - t) { st.said = 1; m.ev('study', { team: t, k: st.kind }); } // 相手が備えたことと、空いた所を知らせる
   return st;
 }
 // 攻め方の手がかり: 遠くからのシュート。裏へのパスは studyStep が見る
