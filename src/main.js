@@ -1,4 +1,4 @@
-// 一蹴 — アプリ本体
+// FLASH LINE — アプリ本体
 import { load, data, save, saveNow } from './core/save.js';
 import { Renderer, Showcase, gkKit } from './render/view.js';
 import { audio } from './audio/audio.js';
@@ -8,12 +8,12 @@ import { SCREENS } from './ui/screens.js';
 import { teamById, squadOf } from './data/teams.js';
 import { myTeam, upgrade } from './modes/career.js';
 
-export const VERSION = '3.1.4';
+export const VERSION = '3.1.5';
 class App {
   constructor() { this.data = load(); upgrade(this.data.club); upgrade(this.data.alt); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
   async boot() {
     const bar = document.getElementById('bar'), step = (x) => (bar.style.width = x + '%');
-    try { await Promise.race([Promise.all([document.fonts.load('20px "Dela Gothic One"', '一蹴'), document.fonts.load('700 16px "Zen Kaku Gothic New"', 'あ'), document.fonts.load('900 16px "Zen Kaku Gothic New"', 'あ')]), new Promise((r) => setTimeout(r, 4000))]); } catch { /* 標準フォントで続行 */ }
+    try { await Promise.race([Promise.all([document.fonts.load('20px "Dela Gothic One"', 'FLASH一蹴'), document.fonts.load('700 16px "Zen Kaku Gothic New"', 'あ'), document.fonts.load('900 16px "Zen Kaku Gothic New"', 'あ')]), new Promise((r) => setTimeout(r, 4000))]); } catch { /* 標準フォントで続行 */ }
     step(45); await new Promise((r) => setTimeout(r, 30));
     try { this.R = new Renderer(document.getElementById('gl'), this.data.gfx); this.R.onLevel = (n) => { this.data.gfx = n; this.save(); }; } catch (e) { console.error(e); document.getElementById('msg').textContent = 'この端末またはブラウザでは3D表示（WebGL）を使えません。ブラウザを最新版にするか、別の端末で開いてください。'; return; }
     this.R.setQuality(this.data.set.quality); audio.setVolumes(this.vol()); step(75); await new Promise((r) => setTimeout(r, 30));
@@ -51,7 +51,7 @@ class App {
   }
   endPlay() { if (this.play) { this.play.dead = true; this.play.dispose(); this.play = null; } }
   start(cfg) {
-    this.endPlay(); const cover = h('div', { class: 'cover' }, h('b', null, '一蹴')); this.root.append(cover); audio.music(null);
+    this.endPlay(); const cover = h('div', { class: 'cover' }, h('b', { class: 'logo' }, h('span', null, 'FLASH '), h('span', null, 'LINE'))); this.root.append(cover); audio.music(null);
     // 覆いを1回描いてから重い準備をする
     requestAnimationFrame(() => setTimeout(() => {
       this.scr?.remove(); this.scr = null; this.show?.dispose(); this.show = null; this.key = '';

@@ -1,9 +1,9 @@
 {
   "name": "isshu",
-  "version": "3.1.4",
+  "version": "3.1.5",
   "private": true,
   "type": "module",
-  "description": "一蹴 — 指で描いた線の通りにボールが飛ぶ3Dサッカーゲーム",
+  "description": "FLASH LINE — 指で描いた線の通りにボールが飛ぶ3Dサッカーゲーム",
   "scripts": {
     "start": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs",

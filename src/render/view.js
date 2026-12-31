@@ -224,7 +224,7 @@ export function gkKit(kits, t) {
 export class Showcase {
   constructor(R, o) {
     this.R = R; this.rig = R.rig; this.scene = R.scene; this.o = o; this.t = 0; this.time = 0;
-    this.st = new Stadium(this.scene, { venue: o.venue || 'sunset', kits: o.kits, names: o.names || ['一蹴', '入魂'], quality: R.tier }); this.st.excite = 0.35; this.st.board.visible = this.st.boardF.visible = false;
+    this.st = new Stadium(this.scene, { venue: o.venue || 'sunset', kits: o.kits, names: o.names || ['FLASH', 'LINE'], quality: R.tier }); this.st.excite = 0.35; this.st.board.visible = this.st.boardF.visible = false;
     this.ball = new BallView(this.scene, BALLS.find((b) => b.id === o.ball) || BALLS[0]); this.p = new Particles(this.scene, 120);
     this.act = o.act || 'juggle'; this.view = { x: 0, dist: 5.2, y: 1.35, h: 1.25, a: 0.12, fov: 40, ox: 0 }; this.setPlayer(o.player); this.rig.cut();
   }

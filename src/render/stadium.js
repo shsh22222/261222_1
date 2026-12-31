@@ -206,7 +206,7 @@ export class Stadium {
     }
   }
   banner(G, name, k) {
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 96; const c = cv.getContext('2d'), a = mainColor(k), ink = lum(a) > 0.55 ? '#17181c' : '#ffffff'; c.fillStyle = a; c.fillRect(0, 0, 1024, 96); c.fillStyle = k.c2; c.fillRect(0, 0, 1024, 8); c.fillRect(0, 88, 1024, 8); c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 58px "Dela Gothic One", sans-serif'; c.fillText(`${name}  一蹴入魂`, 512, 51, 980);
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 96; const c = cv.getContext('2d'), a = mainColor(k), ink = lum(a) > 0.55 ? '#17181c' : '#ffffff'; c.fillStyle = a; c.fillRect(0, 0, 1024, 96); c.fillStyle = k.c2; c.fillRect(0, 0, 1024, 8); c.fillRect(0, 88, 1024, 8); c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 58px "Dela Gothic One", sans-serif'; c.fillText(`${name}  一球入魂`, 512, 51, 980);
     const t = this.keep(new T.CanvasTexture(cv)); t.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(this.keep(new T.PlaneGeometry(17, 1.5)), this.keep(new T.MeshLambertMaterial({ map: t }))); m.position.set(0, 0.95, 0.42); G.add(m);
   }
   screen() {

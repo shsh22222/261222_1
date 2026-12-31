@@ -1,6 +1,6 @@
 {
   "appId": "com.example.isshu",
-  "appName": "一蹴",
+  "appName": "FLASH LINE",
   "webDir": "dist",
   "backgroundColor": "#ef4123",
   "ios": { "contentInset": "never", "scrollEnabled": false },

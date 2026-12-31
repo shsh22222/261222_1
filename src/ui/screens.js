@@ -68,7 +68,7 @@ export const SCREENS = {
   title(app) {
     const me = app.data.club ? app.team('me') : app.team(app.data.last.me === 'me' ? 'jpn' : app.data.last.me); app.stage(me, { dist: 5.4, y: 1.0, h: 1.42, a: 0.16, fov: 40, ox: 0 });
     const next = () => { audio.unlock(); audio.play('ok'); audio.music('menu'); if (location.hash === '#hitofude') return startRelayMode(app); app.data.tut ? app.go('home') : app.go('welcome'); };
-    return h('div', { class: 'scr title', onclick: (e) => { if (!e.target.closest('button')) next(); } }, h('h1', { class: 'logo' }, '一蹴', h('small', null, '線を描け、撃ち抜け')), h('button', { class: 'btn', type: 'button', onclick: next }, 'はじめる'));
+    return h('div', { class: 'scr title', onclick: (e) => { if (!e.target.closest('button')) next(); } }, h('h1', { class: 'logo' }, h('span', null, 'FLASH '), h('span', null, 'LINE'), h('small', null, '線を描け、撃ち抜け')), h('button', { class: 'btn', type: 'button', onclick: next }, 'はじめる'));
   },
   welcome(app) {
     app.stage(app.team('jpn'), { dist: 6.2, y: 1.1, h: 0.5, a: 0.16, fov: 40, ox: 0 });
@@ -81,7 +81,7 @@ export const SCREENS = {
     const club = c ? h('button', { class: 'tile club', type: 'button', style: { '--c': col, '--cf': fg(col) }, onclick: () => { audio.play('tap'); app.go('club'); } }, h('span', null, h('b', null, c.name), h('small', null, f ? `${C.DIV_NAME[c.div]}　${C.standings(c).indexOf('me') + 1}位　${C.fixtureName(f, c, 1)}` : `${c.rv.season}年目が終わった`)), h('span', { class: 'nx' }, shirt(c.kit, 46), f ? [h('em', null, '対'), shirt(op.home, 46)] : ''), h('span', { class: 'go' }, f ? `次は ${op.short} 戦` : '1年のまとめへ'))
       : h('button', { class: 'tile club', type: 'button', style: { '--c': col, '--cf': fg(col) }, onclick: () => { audio.play('tap'); app.go('create'); } }, h('span', null, h('b', null, '自分のクラブをつくる'), h('small', null, '選手を集めて育て、4部から世界一へ')), h('span', { class: 'nx' }, shirt({ pat: 'sash', c1: '#ffffff', c2: '#17181c', num: '#17181c' }, 56, 10)), h('span', { class: 'go' }, 'クラブをつくる'));
     const nx = d.cup && !d.cup.out && !d.cup.champ, ink = (n, k, s = 88) => h('i', { style: 'opacity:.28;font-style:normal;font:400 88px/1 var(--d)' }, n);
-    return h('div', { class: 'scr home' }, h('div', { class: 'top' }, h('h1', { class: 'logo' }, '一蹴'), h('div', null, h('span', { class: 'pill' }, coin(d.coins)), btn('rnd', icon('gear'), () => app.go('settings'), { aria: '設定' }))),
+    return h('div', { class: 'scr home' }, h('div', { class: 'top' }, h('h1', { class: 'logo' }, h('span', null, 'FLASH '), h('span', null, 'LINE')), h('div', null, h('span', { class: 'pill' }, coin(d.coins)), btn('rnd', icon('gear'), () => app.go('settings'), { aria: '設定' }))),
       h('div', { class: 'tiles' }, club, tile('#17181c', 'クイックマッチ', `チームと強さを選ぶ`, 'quick', ink('蹴')), tile('#1d58c9', '世界カップ', nx ? `${K.ROUND[d.cup.round]}へ進行中` : '16か国の頂点へ', 'cup', ink('杯')), tile('#1d8a54', '名場面チャレンジ', `星 ${starTotal(d.stars)}/72`, 'challenge', ink('星')), tile('#ffd23e', 'PK戦', '一発勝負の駆け引き', 'pk', ink('守'), '#17181c'),
         btn('mini', '練習', () => tutorial(app)), btn('mini', 'ショップ', () => app.go('shop')), btn('mini', '記録', () => app.go('records'))));
   },
@@ -147,7 +147,7 @@ export const SCREENS = {
       h('div', { class: 'card' }, h('h3', null, '操作'), sg('ボタンの位置', [[false, '右手側'], [true, '左手側']], 'left'), h('div', { style: 'margin-top:12px' }, btn('btn sm', 'ボタンの並べ方と大きさ', () => app.go('pad'))), sg('相手のシュートを止める', [['hand', '自分の指で'], ['auto', 'キーパーにまかせる']], 'save'), sg('振動', yn, 'vib'), h('div', { style: 'margin-top:16px' }, btn('btn sm sub', '操作のしかたを見る', () => howTo()))),
       h('div', { class: 'card' }, h('h3', null, '試合'), h('label', { class: 'f' }, '相手の強さ'), ladder(s.level, (v) => { s.level = v; app.save(); }), sg('試合の長さ（前後半それぞれ）', [[60, '1分'], [90, '1分半'], [120, '2分'], [180, '3分']], 'half'), sg('ゴールのリプレイ', yn, 'replay'), sg('画質', [['auto', '自動'], ['low', '軽い'], ['high', '高画質']], 'quality', (q) => app.R.setQuality(q))),
       h('div', { class: 'card' }, h('h3', null, 'このゲームについて'), h('p', { style: 'font-size:14px' }, '登場するクラブと選手はすべて架空です。国名は対戦相手の呼び名として使っており、実在の代表チームや団体とは関係ありません。'), h('div', { class: 'row', style: 'margin-top:12px;flex-wrap:wrap' }, btn('btn sm sub', 'プライバシー', () => dialog({ title: 'プライバシー', body: h('p', { style: 'text-align:left;font-size:14.5px' }, '記録と設定は、この端末の中にだけ保存します。名前や位置などの個人情報は集めず、外部へも送りません。広告と課金はありません。「はじめから」を選ぶか、アプリやブラウザのデータを消すと、記録はすべて消えます。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', '権利表記', () => dialog({ title: '権利表記', body: h('p', { style: 'text-align:left;font-size:14px' }, '3D表示：three.js（MIT License、three.js authors）。書体：Dela Gothic One、Zen Kaku Gothic New（SIL Open Font License 1.1）。音と映像はすべてこのゲームのために作ったものです。'), actions: [{ label: '閉じる', cls: 'sub' }] })), btn('btn sm sub', 'はじめから', () => dialog({ title: 'データを消しますか？', body: 'クラブ、コイン、記録がすべて消えます。元には戻せません。', actions: [{ label: 'やめる', cls: 'sub' }, { label: 'すべて消す', fn: () => { app.data = reset(); audio.setVolumes(app.vol()); app.go('title'); } }] })))),
-      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, '一蹴　バージョン 3.1.4')));
+      h('p', { style: 'text-align:center;font-size:13px;margin-top:14px' }, 'FLASH LINE　バージョン 3.1.5')));
   },
 };
 
