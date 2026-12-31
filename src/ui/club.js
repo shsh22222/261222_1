@@ -76,6 +76,13 @@ function bracket(c) {
 // ---- 編成 ----
 const CX = (a, b) => (a === 'GK') !== (b === 'GK'); // キーパーとほかの位置は入れ替えられない
 const short = (p) => (p.name.length > 6 ? p.name.split('・').at(-1) : p.name);
+// 同じ列のカードが重ならないよう、横の間隔を空ける。入りきらなければ少し縮める。返すのは [役割, 左からの%, 縦, 縮尺]
+function spread(form, W) {
+  const cw = innerHeight <= 560 && innerWidth > innerHeight ? 100 : innerWidth <= 350 ? 82 : 84, o = form.map(([pos, x, z]) => [pos, 50 + x * 44, z, 1]);
+  for (const pos of ['DF', 'MF', 'FW']) { const l = o.filter((q) => q[0] === pos).sort((a, b) => a[1] - b[1]), k = Math.min(1, W / (l.length * cw)), g = ((cw * k) / W) * 100; for (const q of l) q[3] = k;
+    for (let t = 0; t < 40; t++) { for (let i = 1; i < l.length; i++) { const d = g - (l[i][1] - l[i - 1][1]); if (d > 0) { l[i][1] += d / 2; l[i - 1][1] -= d / 2; } } for (const q of l) q[1] = Math.max(g / 2, Math.min(100 - g / 2, q[1])); } }
+  return o;
+}
 const ROWY = { GK: [88, 0.05], DF: [63, 0.22], MF: [38, 0.47], FW: [13.5, 0.73] };
 function tabSquad({ app, c, body, go }) {
   const byId = (id) => c.squad.find((p) => p.id === id), val = (p, role) => overall(p) + condUp(p) + aptUp(p, role);
@@ -96,21 +103,21 @@ function tabSquad({ app, c, body, go }) {
     draw(true);
   };
   const draw = (anim) => {
-    const old = anim && new Map([...box.querySelectorAll('[data-pid]')].map((e) => [e.dataset.pid, e.getBoundingClientRect()])), slots = C.slotsOf(c), form = [['GK', 0, 0.05], ...FORMATIONS[c.form]], s = app.sel == null ? null : byId(app.sel), si = s ? c.order.indexOf(s.id) : -1, bad = c.order.filter((id, i) => apt(byId(id), slots[i]) < 2).length;
+    const old = anim && new Map([...box.querySelectorAll('[data-pid]')].map((e) => [e.dataset.pid, e.getBoundingClientRect()])), slots = C.slotsOf(c), form = spread([['GK', 0, 0.05], ...FORMATIONS[c.form]], pitch.clientWidth || innerWidth - 32), s = app.sel == null ? null : byId(app.sel), si = s ? c.order.indexOf(s.id) : -1, bad = c.order.filter((id, i) => apt(byId(id), slots[i]) < 2).length;
     const rest = c.squad.filter((p) => !c.order.includes(p.id)), srole = si < 0 ? null : slots[si];
     // 控えのうち、入れると強くなる人
     const gain = (p) => Math.max(0, ...slots.map((r, i) => (CX(r, p.pos) || apt(p, r) < 2 ? 0 : val(p, r) - val(byId(c.order[i]), r)))), hot = new Map(s ? [] : rest.map((p) => [p, gain(p)]).filter((x) => x[1] > 1));
     put(clear(top), h('div', { class: 'seg formseg' }, Object.keys(FORMATIONS).map((f) => btn(f === c.form ? 'on' : '', [f, h('small', null, FORM_LABEL[f]), C.formLv(c, f) ? h('i', { class: 'mlv', 'aria-label': `熟練${C.formLv(c, f)}` }, '●'.repeat(C.formLv(c, f))) : ''], () => { c.form = f; app.save(); draw(true); }))),
       h('div', { class: 'sqstat' }, h('span', null, h('small', null, '戦力'), h('b', { class: moved?.d > 0 ? 'bump' : '' }, C.power(c).toFixed(1))), s ? h('span', { class: 'sqwarn ask' }, '数字は、入れ替えたときの増減') : h('span', { class: 'sqwarn' + (bad ? ' ng' : '') }, bad ? [fitMark(1, 14), `${bad}人が不慣れな位置`] : [fitMark(3, 14), '全員が力を出せる位置']), btn('btn sm sub', 'おまかせ', () => { C.pickQ(c, C.autoPick); app.sel = null; app.save(); const no = C.lacking(c); toast(no.length ? `${no.join('と')}をこなせる選手が足りない` : '全員を、力を出せる位置に置いた'); draw(true); })));
     pitch.querySelectorAll('button').forEach((e) => e.remove());
-    form.forEach(([pos, x, z], i) => {
-      const p = byId(c.order[i]), role = slots[i], [y, m] = ROWY[pos], style = { left: 50 + x * 44 + '%', top: y - (z - m) * (innerHeight < 700 ? 12 : 45) + '%' }, a0 = apt(p, role);
+    form.forEach(([pos, x, z, k], i) => {
+      const p = byId(c.order[i]), role = slots[i], [y, m] = ROWY[pos], style = { left: x + '%', top: y - (z - m) * (innerHeight < 700 ? 12 : 45) + '%', ...(k < 1 ? { zoom: k } : {}) }, a0 = apt(p, role);
       if (!s || s === p) { pitch.append(card(p, { role, a: a0, n: num(p, role), style, cls: s ? 'on' : moved?.ids.includes(p.id) ? 'hit' : '' })); return; }
       if (CX(role, s.pos) || (srole && CX(srole, p.pos))) { pitch.append(card(p, { role, n: h('b', { class: 'sqno' }, '不可'), style, cls: 'no' })); return; }
       const a = apt(s, role); pitch.append(card(p, { role, a, n: diff(val(s, role) - val(p, role) + (srole ? val(p, srole) - val(s, srole) : 0), p), style, cls: a > 1 ? 'can' : 'dim' }));
     });
     // 絆で結ばれた2人を線でつなぐ。太いほど深い
-    const at = form.map(([pos, x, z]) => [50 + x * 44, ROWY[pos][0] - (z - ROWY[pos][1]) * (innerHeight < 700 ? 12 : 45)]); let bl = ''; for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) { const v = C.bondLv(C.bondPt(c, c.order[i], c.order[j])); if (v) bl += `<path vector-effect="non-scaling-stroke" d="M${at[i][0]} ${at[i][1]}L${at[j][0]} ${at[j][1]}" class="b${v}"/>`; } const du = duos(c.order.map(byId)); for (const x of du) bl += `<path vector-effect="non-scaling-stroke" d="M${at[x.a][0]} ${at[x.a][1]}L${at[x.b][0]} ${at[x.b][1]}" class="bd"/>`; pitch.querySelector('.bline').innerHTML = bl;
+    const at = form.map(([pos, x, z]) => [x, ROWY[pos][0] - (z - ROWY[pos][1]) * (innerHeight < 700 ? 12 : 45)]); let bl = ''; for (let i = 0; i < form.length; i++) for (let j = i + 1; j < form.length; j++) { const v = C.bondLv(C.bondPt(c, c.order[i], c.order[j])); if (v) bl += `<path vector-effect="non-scaling-stroke" d="M${at[i][0]} ${at[i][1]}L${at[j][0]} ${at[j][1]}" class="b${v}"/>`; } const du = duos(c.order.map(byId)); for (const x of du) bl += `<path vector-effect="non-scaling-stroke" d="M${at[x.a][0]} ${at[x.a][1]}L${at[x.b][0]} ${at[x.b][1]}" class="bd"/>`; pitch.querySelector('.bline').innerHTML = bl;
     // 選んだ選手の内訳。慣れない位置なら、あと何試合で覚えるかも出す
     const left = (p, r) => { const a = r ? apt(p, r) : 3; return a > 2 || p.pos === 'GK' || p.r2.length > 2 ? '' : h('p', { class: 'sqlearn' }, `あと${Math.ceil(LEARN_AT[a] - (p.rx?.[r] || 0))}試合で、この位置を覚える`); };
     const eq = (l, v) => (v ? h('span', null, l, h('b', null, signed(v))) : '');

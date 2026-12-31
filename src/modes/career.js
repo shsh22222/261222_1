@@ -14,7 +14,7 @@ import { FORM, FORM_AT, formOf, benchRt, condLow, shape, schooled, sold, thinRol
 import { dealRate, sellRate, swapFor } from './deal.js';
 import { FEATS, endQ, fillQ, liking, openQ, stepQ } from './quest.js';
 import { fitAge, sprout } from './young.js';
-import { CLUBS, FORMATIONS, makePlayer, overall, randomName, squadOf, STAT_KEYS, teamById } from '../data/teams.js';
+import { CLUBS, FORMATIONS, OLD_FORM, makePlayer, overall, randomName, squadOf, STAT_KEYS, teamById } from '../data/teams.js';
 
 export const DIV_NAME = { 1: '1部', 2: '2部', 3: '3部', 4: '4部', 5: '5部', 0: '黒潮リーグ', '-1': '太陽リーグ', '-2': '王冠リーグ', '-3': '天空リーグ' }; // 0から下は海外
 export const PRIZE = { 1: [6000, 3600, 2600, 2000, 1600, 1200, 800, 600], 2: [3600, 2600, 1700, 1300, 1000, 800, 600, 400], 3: [2200, 1600, 1100, 850, 650, 500, 400, 300], 4: [1400, 1000, 700, 550, 450, 350, 300, 200], 5: [1000, 720, 520, 420, 340, 280, 230, 180], 0: [7000, 4800, 3700, 2900, 2300, 1800, 1500, 1200], '-1': [8500, 6000, 4500, 3500, 2800, 2200, 1800, 1400], '-2': [11000, 7500, 5600, 4300, 3400, 2700, 2200, 1700], '-3': [16000, 11000, 8200, 6400, 5000, 4000, 3200, 2500] };
@@ -58,9 +58,9 @@ export const wages = (c) => c.squad.reduce((a, p) => a + wage(p), 0);
 
 export function createClub({ name, short, kit, away, seed }) {
   const r = new RNG(seed || (Math.random() * 1e9) | 0);
-  const c = { name, short, kit, away, form: '2-2-2', div: 5, season: 1, day: 0, seed: r.int(1, 1e9), squad: [], order: [], uid: 1, history: [], peak: 5 };
-  const plan = [['GK', 42, 'GK'], ['DF', 41, 'CB'], ['DF', 40, 'CB'], ['MF', 43, 'DM'], ['MF', 41, 'OM'], ['FW', 46, 'CF'], ['FW', 42, 'AT'], ['GK', 36, 'GK'], ['DF', 37, 'SB'], ['MF', 38, 'WG'], ['FW', 38, 'WG']];
-  const nums = { GK: [1, 21], DF: [2, 3, 4], MF: [6, 8, 7], FW: [10, 9, 11] }, names = new Set();
+  const c = { name, short, kit, away, form: '2-3-2', div: 5, season: 1, day: 0, seed: r.int(1, 1e9), squad: [], order: [], uid: 1, history: [], peak: 5 };
+  const plan = [['GK', 42, 'GK'], ['DF', 41, 'CB'], ['DF', 40, 'CB'], ['MF', 43, 'DM'], ['MF', 41, 'OM'], ['FW', 46, 'CF'], ['FW', 42, 'AT'], ['MF', 41, 'OM'], ['GK', 36, 'GK'], ['DF', 37, 'SB'], ['DF', 36, 'SB'], ['MF', 38, 'WG'], ['FW', 38, 'WG']];
+  const nums = { GK: [1, 21], DF: [2, 3, 4, 5], MF: [6, 8, 14, 7], FW: [10, 9, 11] }, names = new Set();
   for (const [pos, str, role] of plan) { let n; do n = randomName(r); while (names.has(n)); names.add(n); c.squad.push(detail({ ...makePlayer(r, { pos, str, name: n, num: nums[pos].shift() }), id: c.uid++, xp: 0, age: r.int(17, 24) }, role)); }
   autoPick(c); upgrade(c); autoPick(c); newSeason(c, r); c.ev = null;
   return c;
@@ -77,8 +77,20 @@ function fill(c) { c.heat ??= 0; c.foe ??= null; c.ev ??= null; c.vow ??= null; 
       say(c, '名手の力の基準を引き上げた。若手は、年齢なりの力から大きく伸びるようになった', 1); } if (was) c.ag = 2; }
   if (!c.ag) { c.ag = 2; for (const p of [...c.squad, ...Object.values(c.w.sq).flat(), ...(c.scout || []), ...(c.rv?.youth || [])]) if (p) grownUp(p); if (older || c.season > 1 || c.day > 0) say(c, '選手の育ち方を見直した。26〜29歳ごろに頂点が来て、若い選手は毎年少しずつ伸びる', 1); } // 年齢なりの伸びしろ
   fillDeep(c); fillQ(c); if (!c.wd) newWorld(c); c.wd.rep?.list.forEach((x) => x.p && detail(x.p)); return c; }
+// 7人制だったころのセーブを8人制にする。陣形は名前を読み替え、並びの最後に1人ずつ足す
+function eight(c) {
+  if (c.order.length > 7 && !OLD_FORM[c.form]) return; const f = (k) => OLD_FORM[k] || k; c.form = f(c.form); if (c.mas?.f) c.mas.f = Object.fromEntries(Object.entries(c.mas.f).map(([k, v]) => [f(k), v]));
+  if (c.q) { if (c.q.f) c.q.f = f(c.q.f); if (c.q.y) { if (c.q.y.f) c.q.y.f = f(c.q.y.f); c.q.y.seven = ''; } if (c.q.ft) c.q.ft = Object.fromEntries(Object.entries(c.q.ft).map(([k, v]) => [f(k), v])); }
+  for (const id in c.w?.sq || {}) { const l = c.w.sq[id]; if (l.length !== 7) continue; const t = teamById(id), r = new RNG(hashStr(`eight${c.seed}-${id}`)), [pos, , , role] = FORMATIONS[t.form][6], used = new Set(l.map((p) => p.num)), p = makePlayer(r, { pos, str: mean(l), region: t.region || 'jp', num: 12 }); while (used.has(p.num)) p.num++; detail(p, role); p.age = r.int(20, 31); fitAge(p); dress(r, p); p.id = 'w' + c.w.uid++; l.push(p); }
+}
+// 自分のクラブの8人目。新しい枠が本職の選手を1人迎え、控えも含めていちばん合う人を先発に入れる
+function eighth(c) {
+  if (c.order.length !== 7) return c; const role = slotsOf(c)[7], r = new RNG(hashStr(`eight${c.seed}`));
+  if (c.squad.length < SQUAD_MAX) { const p = makePlayer(r, { pos: ROLES[role].pos[0], str: strength(c) - 1, num: 14 }); p.age = r.int(20, 26); fitAge(p); detail(p, role); const q = join(c, dress(r, p), 3); say(c, `試合が8人制になった。新しい仲間の${q.name}（${ROLES[role].name}）が加わった`, 1); }
+  const v = (p) => overall(p) + aptUp(p, role) - (p.pos === 'GK' ? 99 : 0); c.order.push(c.squad.filter((p) => !c.order.includes(p.id)).sort((a, b) => v(b) - v(a))[0].id); return c;
+}
 export function upgrade(c) {
-  if (!c) return c; if (c.v >= 2) return fill(c);
+  if (!c) return c; eight(c); if (c.v >= 2) return eighth(fill(c));
   const r = new RNG(hashStr('up' + c.seed));
   c.v = 2; c.money = { 5: 300, 4: 400, 3: 900, 2: 1800, 1: 3500 }[c.div]; c.trust = 50; c.fac = { st: 1, tr: 1, yt: 1 }; c.focus = 'all'; c.news = []; c.nego = {}; c.bid = null; c.sc = {}; c.nc = null; c.honor = []; c.rv = null;
   place(c); for (const p of c.squad) mine(r, p);
@@ -87,7 +99,7 @@ export function upgrade(c) {
   // 自分がいる部から順に、あふれた1クラブを下の部へ送る
   for (let d = c.div; d < 5; d++) { const l = CLUBS.filter((t) => w.div[t.id] === d).sort((a, b) => a.str - b.str), out = l.find((t) => d !== c.div || !c.teams?.includes(t.id)) || l[0]; w.div[out.id] = d + 1; }
   fill(c); if (c.teams) { setGoal(c); c.scout?.forEach((p) => p && dress(r, p)); }
-  return c;
+  return eighth(c);
 }
 const inDiv = (c, d) => isFar(d) ? farNow(c, d) : Object.keys(c.w.div).filter((id) => c.w.div[id] === d);
 export const say = (c, t, big) => { c.news.unshift({ s: c.season, d: c.day, t, big: big ? 1 : 0 }); if (c.news.length > 24) c.news.length = 24; };
@@ -102,7 +114,7 @@ export function strength(c) { const l = c.order.map((id) => byId(c, id)).filter(
 export const power = (c) => { const l = slotsOf(c).map((role, i) => [byId(c, c.order[i]), role]).filter((x) => x[0]); return l.reduce((a, [p, role]) => a + overall(p) + condUp(p) + aptUp(p, role), 0) / (l.length || 1) + plus(c); };
 export const slotsOf = (c) => ['GK', ...FORMATIONS[c.form].map((f) => f[3])];
 // 先発を自動で選ぶ（order[0]=GK, 以降は陣形の並び）。まず本職（◎か○）で埋め、足りない枠だけ△や×で補う。
-// 7つの枠への置き方をすべて比べて、力の合計がいちばん高い並びにする
+// 8つの枠への置き方をすべて比べて、力の合計がいちばん高い並びにする
 const PICK = [-2000, -500, -3, 0];
 export function autoPick(c) {
   const slots = slotsOf(c), n = slots.length, full = (1 << n) - 1; let best = new Map([[0, { v: 0, l: null }]]);
@@ -370,7 +382,7 @@ export function closeSeason(c) {
   for (const i of v.join) if (c.squad.length < SQUAD_MAX) join(c, v.youth[i], 3);
   // 人数が足りないときは、下部組織から補う
   const need = (pos, n) => { while (c.squad.filter((p) => p.pos === pos).length < n) { const p = makePlayer(r, { pos, str: (BASE[c.div] || BASE[1]) - 9, num: r.int(20, 39) }); p.age = r.int(17, 19); fitAge(p); detail(p, short(c, pos)); if (c.squad.length >= SQUAD_MAX) { const cnt = (q) => c.squad.filter((x) => x.pos === q.pos).length, out = c.squad.slice().sort((a, b) => cnt(b) - cnt(a) || overall(a) - overall(b))[0]; c.squad = c.squad.filter((q) => q !== out); } join(c, p, 2); } };
-  need('GK', 1); need('DF', 2); need('MF', 2); need('FW', 2); while (c.squad.length < 9) need('MF', c.squad.filter((p) => p.pos === 'MF').length + 1);
+  need('GK', 1); need('DF', 3); need('MF', 3); need('FW', 2); while (c.squad.length < 10) need('MF', c.squad.filter((p) => p.pos === 'MF').length + 1);
   tidyDeep(c); c.rv = null; autoPick(c); newSeason(c); autoPick(c); return c;
 }
 export function join(c, p, con) { gift(p); const used = new Set(c.squad.map((q) => q.num)), q = { ...p, st: { ...p.st }, tr: p.tr.slice(), r2: p.r2.slice(), id: c.uid++, con, xp: 0, cond: 1, lv: 0, log: [], o0: overall(p), got: c.season }; delete q.s; delete q.tot; delete q.pick; delete q.wy; delete q.foc; delete q.rx; delete q.r1; delete q.pl; delete q.cap; q.num ||= 12; while (used.has(q.num)) q.num = (q.num % 98) + 1; mine(new RNG(c.seed + q.id), q); c.squad.push(q); return q; }

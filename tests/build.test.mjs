@@ -28,7 +28,7 @@ test('移籍: 相手の事情で値段が変わり、半年で入れ替わる。
   while (c.day < 3) C.finishMatch(c, { my: 1, op: 0 }); l.forEach((x, i) => { if (D.dealRate(c, x.p, x.club) !== a[i]) moved++; }); assert.ok(moved > 0);
 });
 test('移籍: 交換のオファーは同じ位置の1人が来て、両方のクラブの人数が変わらない。売るほど次は安くなる', () => {
-  let n = 0; for (let s = 1; s < 40 && n < 4; s++) { const c = make(s), p = c.squad.find((q) => !c.order.includes(q.id) && q.pos !== 'GK'); C.setSale(c, p, true); const o = C.offersFor(c, p).find((x) => x.q); if (!o) continue; n++; const q = C.swapOf(c, o), k = c.squad.length, m = c.money, g = D.glut(c); assert.equal(q.ro, p.ro); assert.ok(C.acceptOffer(c, o)); assert.equal(c.squad.length, k); assert.equal(c.money, m + o.fee); assert.ok(c.squad.some((x) => x.name === q.name)); assert.equal(c.w.sq[o.club].length, 7); assert.ok(D.glut(c) < g); assert.deepEqual(JSON.parse(JSON.stringify(c)), c); }
+  let n = 0; for (let s = 1; s < 40 && n < 4; s++) { const c = make(s), p = c.squad.find((q) => !c.order.includes(q.id) && q.pos !== 'GK'); C.setSale(c, p, true); const o = C.offersFor(c, p).find((x) => x.q); if (!o) continue; n++; const q = C.swapOf(c, o), k = c.squad.length, m = c.money, g = D.glut(c); assert.equal(q.ro, p.ro); assert.ok(C.acceptOffer(c, o)); assert.equal(c.squad.length, k); assert.equal(c.money, m + o.fee); assert.ok(c.squad.some((x) => x.name === q.name)); assert.equal(c.w.sq[o.club].length, 8); assert.ok(D.glut(c) < g); assert.deepEqual(JSON.parse(JSON.stringify(c)), c); }
   assert.ok(n >= 3, '交換の数 ' + n);
 });
 test('強化: 前の版のセーブでも続けられ、増える保存量は小さい', () => {

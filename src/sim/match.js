@@ -1,7 +1,7 @@
 // 試合エンジン。描画・音・UIには一切触れず、events にできごとを積むだけ。
 // 座標: x=横, z=縦, y=高さ。チーム0は -z 方向（画面の上）へ攻める。
 import { RNG, clamp, clamp01, lerp, hyp, invLerp, turnTo, wrapAngle, segDist, damp } from '../core/math.js';
-import { Ball, F, BR, G, groundSpeed, groundTime, loftVel, flightTime } from './ball.js';
+import { Ball, F, TEAM, BR, G, groundSpeed, groundTime, loftVel, flightTime } from './ball.js';
 import { FORMATIONS } from '../data/teams.js';
 import { thinkTeam, carrierAI, interceptOf, baseSpot } from './ai.js';
 import { keeperAI, keeperReact, keeperContact, keeperOut } from './keeper.js';
@@ -27,12 +27,12 @@ export const DT = 1 / 60;
 // lag=こちらのパスに反応するまでの秒 cut=通り道で足に当てる確率 reach=足の届く幅(m) calm=受けた直後に奪われない秒 grip=体を寄せてから奪いにかかるまでの秒
 export const LEVELS = [
   { name: '入門', jam: 0.9, aid: 1, speed: 0.88, think: 0.32, err: 1.2, press: 0.26, react: 0.18, steal: 0.4, gauge: 0.6, keeper: -27, mine: 10, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7, bold: 0.9, own: { lag: 0.26, cut: 0.78, reach: 0.76, press: 0.5, steal: 0.6 } },
-  { name: 'ふつう', jam: 0.75, aid: 0.8, speed: 0.96, think: 0.23, err: 0.98, press: 0.44, react: 0.13, steal: 0.5, gauge: 1.1, keeper: -18, mine: 10, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55, bold: 0.95, own: { lag: 0.34, cut: 0.65, reach: 0.68, press: 0.45, steal: 0.58 } },
-  { name: '手ごわい', jam: 0.75, aid: 0.7, speed: 1.0, think: 0.2, err: 0.9, press: 0.72, react: 0.08, steal: 0.8, gauge: 1.1, keeper: -11, mine: 4, lag: 0.36, cut: 0.82, reach: 0.67, calm: 0.18, grip: 0.5, bold: 0.5, own: { lag: 0.32, cut: 0.7, reach: 0.7, press: 0.55, steal: 0.68 } },
-  { name: '超一流', jam: 0.65, aid: 0.6, speed: 1.03, think: 0.17, err: 0.88, press: 0.92, react: 0.04, steal: 1.0, gauge: 1.02, keeper: -2, mine: 8, lag: 0.32, cut: 0.86, reach: 0.7, calm: 0.22, grip: 0.42, bold: 0.32, own: { lag: 0.29, cut: 0.74, reach: 0.73, press: 0.75, steal: 0.85 } },
-  { name: '伝説', jam: 0.55, aid: 0.55, speed: 1.06, think: 0.13, err: 0.78, press: 1.1, react: 0.01, steal: 1.15, gauge: 1.1, keeper: 6, mine: 8, lag: 0.29, cut: 0.89, reach: 0.72, calm: 0.26, grip: 0.34, bold: 0.15, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
-  { name: '怪物', jam: 0.45, aid: 0.5, speed: 1.1, think: 0.1, err: 0.68, press: 1.25, react: 0, steal: 1.32, gauge: 1.2, keeper: 9, mine: 8, lag: 0.27, cut: 0.9, reach: 0.74, calm: 0.32, grip: 0.29, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
-  { name: '神', jam: 0.35, aid: 0.45, speed: 1.16, think: 0.07, err: 0.55, press: 1.45, react: 0, steal: 1.55, gauge: 1.4, keeper: 18, mine: 8, lag: 0.25, cut: 0.92, reach: 0.76, calm: 0.4, grip: 0.24, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
+  { name: 'ふつう', jam: 0.75, aid: 0.8, speed: 0.96, think: 0.23, err: 0.98, press: 0.44, react: 0.13, steal: 0.5, gauge: 1.1, keeper: -18, mine: 10, lag: 0.42, cut: 0.745, reach: 0.62, calm: 0.14, grip: 0.55, bold: 0.95, own: { lag: 0.34, cut: 0.65, reach: 0.68, press: 0.45, steal: 0.58 } },
+  { name: '手ごわい', jam: 0.75, aid: 0.7, speed: 1.0, think: 0.2, err: 0.9, press: 0.72, react: 0.08, steal: 0.8, gauge: 1.1, keeper: -11, mine: 4, lag: 0.36, cut: 0.75, reach: 0.635, calm: 0.18, grip: 0.5, bold: 0.5, own: { lag: 0.32, cut: 0.7, reach: 0.7, press: 0.55, steal: 0.68 } },
+  { name: '超一流', jam: 0.65, aid: 0.6, speed: 1.03, think: 0.17, err: 0.88, press: 0.92, react: 0.04, steal: 1.0, gauge: 1.02, keeper: -2, mine: 8, lag: 0.32, cut: 0.765, reach: 0.65, calm: 0.22, grip: 0.42, bold: 0.32, own: { lag: 0.29, cut: 0.74, reach: 0.73, press: 0.75, steal: 0.85 } },
+  { name: '伝説', jam: 0.55, aid: 0.55, speed: 1.06, think: 0.13, err: 0.78, press: 1.1, react: 0.01, steal: 1.15, gauge: 1.1, keeper: 6, mine: 8, lag: 0.29, cut: 0.79, reach: 0.67, calm: 0.26, grip: 0.34, bold: 0.15, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
+  { name: '怪物', jam: 0.45, aid: 0.5, speed: 1.1, think: 0.1, err: 0.68, press: 1.25, react: 0, steal: 1.32, gauge: 1.2, keeper: 9, mine: 8, lag: 0.27, cut: 0.8, reach: 0.69, calm: 0.32, grip: 0.29, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
+  { name: '神', jam: 0.35, aid: 0.45, speed: 1.16, think: 0.07, err: 0.55, press: 1.45, react: 0, steal: 1.55, gauge: 1.4, keeper: 18, mine: 8, lag: 0.25, cut: 0.82, reach: 0.71, calm: 0.4, grip: 0.24, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
 ];
 const between = (a, b, k) => { if (!k || !b) return a; const r = { ...a }; for (const n in a) if (typeof a[n] === 'number') r[n] = lerp(a[n], b[n], k); return r; };
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
@@ -42,7 +42,7 @@ const SNAP_P = 12, SNAP_B = 4;
 export const SWEET = 0.66; // 「芯」の真ん中（押した長さ 0〜1）
 
 export class Match {
-  // teams: [{name, short, form, players:[7]}, ...]
+  // teams: [{name, short, form, players:[8]}, ...]
   constructor(o) {
     this.rng = new RNG(o.seed || (Math.random() * 1e9) | 0);
     this.o = o;
@@ -93,10 +93,10 @@ export class Match {
     this.goals = []; this.worst = [0, 0]; // worst: いちばん負けていたときの点差
     this.atk = [freshAtk(), freshAtk()]; this.shotInfo = null; this.hs = 0; this.hk = 1; // hs: 一瞬だけ時間を遅くする残り秒
     this.added = 0;
-    this.tm = [0, 1].map((t) => ({ runT: 0, runner: null, form: FORMATIONS[this.teams[t].form] || FORMATIONS['2-2-2'], form0: this.teams[t].form }));
+    this.tm = [0, 1].map((t) => ({ runT: 0, runner: null, form: FORMATIONS[this.teams[t].form] || FORMATIONS['2-3-2'], form0: this.teams[t].form }));
     this.players = [];
     for (let t = 0; t < 2; t++) {
-      this.teams[t].players.slice(0, 7).forEach((d, i) => {
+      this.teams[t].players.slice(0, TEAM).forEach((d, i) => {
         const slot = i === 0 ? ['GK', 0, 0.03, 'GK'] : this.tm[t].form[i - 1], up = condUp(d) + (this.teams[t].apt ? aptUp(d, slot[3]) : 0) + (this.teams[t].plus || 0); // 調子、位置の慣れ、クラブの強化の分
         this.players.push({
           id: this.players.length, team: t, idx: i, d, name: d.name, num: d.num, gk: i === 0, role: slot[0], sr: slot[3], st: matchSt(d, up), k: playerFx(d), y0: playFx(d, slot[3]), foot: 1, // k: 特技 / y0: プレースタイル / foot: いま蹴る足(1右 -1左)
@@ -107,8 +107,8 @@ export class Match {
         });
       });
     }
-    this.duo = this.teams.map((t) => duoMap(t.players.slice(0, 7))); // かみ合う2人（両チームとも）
-    this.snapSize = 14 * SNAP_P + SNAP_B;
+    this.duo = this.teams.map((t) => duoMap(t.players.slice(0, TEAM))); // かみ合う2人（両チームとも）
+    this.snapSize = 2 * TEAM * SNAP_P + SNAP_B;
     this.prev = new Float32Array(this.snapSize);
     this.cur = new Float32Array(this.snapSize);
     this.lineup('kick', 0);
@@ -122,7 +122,7 @@ export class Match {
   lv(t) { return this.user < 0 ? EVEN : t === this.user ? this.ours : this.foe; }
   mates(p) { return this.players.filter((q) => q.team === p.team && q !== p && !q.out); }
   opps(t) { return this.players.filter((q) => q.team !== t && !q.out); }
-  gkOf(t) { return this.players[t * 7]; }
+  gkOf(t) { return this.players[t * TEAM]; }
   ev(type, o = {}) { this.events.push({ type, ...o }); note(this, type, o); studySee(this, type, o); }
   isUser(p) { return p && p.team === this.user; }
   nearestOpp(x, z, t, skipGk) {

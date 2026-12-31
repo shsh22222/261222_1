@@ -20,7 +20,7 @@ test('縛り: 外れても、その重さが消えるだけで、ほかは変わ
 test('縛り: おまかせは縛りを守る先発を選び、全国杯では外れない', () => {
   const c = second(7); for (const p of c.squad) p.age = 28; c.squad.filter((p) => p.pos !== 'GK').slice(0, 9).forEach((p) => { p.age = 20; }); for (const p of c.squad) if (p.age === 20) for (const k in p.st) p.st[k] = Math.max(12, p.st[k] - 9);
   C.setYoke(c, ['young']); C.autoPick(c); const free = C.power(c); C.pickQ(c, C.autoPick); assert.deepEqual(C.risk(c), []); assert.ok(C.power(c) <= free); assert.equal(c.q.l, undefined);
-  const cup = c.order.slice(); let seen = 0; while (C.nextFixture(c)) { const f = C.nextFixture(c); if (f.cup) { for (const p of c.squad) p.tmp = p.age; for (const p of c.squad) p.age = 30; seen++; } C.finishMatch(c, { my: 1, op: 0 }); if (f.cup) for (const p of c.squad) { p.age = p.tmp; delete p.tmp; } } assert.ok(seen > 0 && cup.length === 7); assert.ok(!('young' in c.q.y.bad), '全国杯は自由');
+  const cup = c.order.slice(); let seen = 0; while (C.nextFixture(c)) { const f = C.nextFixture(c); if (f.cup) { for (const p of c.squad) p.tmp = p.age; for (const p of c.squad) p.age = 30; seen++; } C.finishMatch(c, { my: 1, op: 0 }); if (f.cup) for (const p of c.squad) { p.age = p.tmp; delete p.tmp; } } assert.ok(seen > 0 && cup.length === 8); assert.ok(!('young' in c.q.y.bad), '全国杯は自由');
 });
 test('縛り: 試合の中の縛りが、本当に試合に入る。結果だけ見ると外れる', () => {
   const c = second(8); C.setYoke(c, ['one', 'six', 'nozone']); const f = C.nextFixture(c), o = C.yokeMatch(c, f, overall), t = (id) => ({ ...teamById(id), players: squadOf(teamById(id)) }), m = new Match({ teams: [t('jpn'), t('usa')], user: 0, level: 1, seed: 3, halfSec: 30, ...o }); m.recording = false; m.start();

@@ -1,5 +1,5 @@
 // 一筆書き: 1本の線で味方を順に通し、最後にゴールへ決める。誰も通さず直接ねらってもいい
-import { F, BR } from './ball.js';
+import { F, TEAM, BR } from './ball.js';
 import { clamp, clamp01, hyp } from '../core/math.js';
 import { curlFit } from '../data/roles.js';
 
@@ -38,7 +38,7 @@ export function joinRelay(m, S) {
 function pass(a, x, z, k) { const dx = x - a[0], dz = z - a[1], D = hyp(dx, dz); return { a: [a[0], BR, a[1]], b: [(a[0] + x) / 2 - (dz / D) * k * 2, BR, (a[1] + z) / 2 + (dx / D) * k * 2], c: [x, BR, z] }; }
 
 export function startRelay(m, again) {
-  const P = (t, i, x, z) => { const p = m.players[t * 7 + i]; p.x = x; p.z = z; p.vx = p.vz = p.dx = p.dz = 0; p.state = 'run'; p.t = 0; p.stun = 0; p.face = null; p.h = Math.atan2(m.ball.x - x, m.ball.z - z); return p; };
+  const P = (t, i, x, z) => { const p = m.players[t * TEAM + i]; p.x = x; p.z = z; p.vx = p.vz = p.dx = p.dz = 0; p.state = 'run'; p.t = 0; p.stun = 0; p.face = null; p.h = Math.atan2(m.ball.x - x, m.ball.z - z); return p; };
   const [bx, bz] = SCENE.ball, b = m.ball; b.reset(bx, bz); m.set = null; m.owner = null; m.queue = null; m.passTo = null;
   const me = P(0, 5, bx + 1.15, bz + 1.2); me.h = Math.PI;
   const mates = SCENE.mates.map(([x, z], i) => P(0, [6, 4][i], x, z));

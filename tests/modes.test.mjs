@@ -14,10 +14,10 @@ const kit = teamById('sak').home, away = teamById('sak').away;
 const stay = (c) => { if (c.rv.far.list.length) c.rv.far.next = 1; return C.closeSeason(c); };
 const ok = (c) => {
   for (const p of c.squad) assert.ok(p.gt && p.tr && p.cond >= -1 && p.cond <= 2, `${p.name}の特技・成長・調子`);
-  assert.equal(new Set(c.order).size, 7); assert.ok(c.squad.length <= C.SQUAD_MAX && c.squad.length >= 8, '人数 ' + c.squad.length); assert.ok(c.order.every((id) => c.squad.some((p) => p.id === id)), '先発が登録にいる');
+  assert.equal(new Set(c.order).size, 8); assert.ok(c.squad.length <= C.SQUAD_MAX && c.squad.length >= 8, '人数 ' + c.squad.length); assert.ok(c.order.every((id) => c.squad.some((p) => p.id === id)), '先発が登録にいる');
   assert.equal(new Set(c.squad.map((p) => p.num)).size, c.squad.length, '背番号が重ならない'); assert.ok(c.squad.some((p) => p.pos === 'GK')); assert.ok(Number.isFinite(c.money));
   for (const d of [1, 2, 3, 4, 5]) assert.equal(Object.values(c.w.div).filter((x) => x === d).length + (c.div === d ? 1 : 0), 8, d + '部は8クラブ');
-  for (const id in c.w.sq) assert.equal(c.w.sq[id].length, 7);
+  for (const id in c.w.sq) assert.equal(c.w.sq[id].length, 8);
 };
 test('クラブ経営: 24年続けても壊れず、昇格でき、世界の強さも崩れない', () => {
   const c = C.createClub({ name: 'テスト', short: 'テスト', kit, away, seed: 5 }), r = new RNG(1), log = [];
@@ -105,7 +105,7 @@ test('クラブ経営: おまかせは、総合に差があっても本職を優
     const want = C.slotsOf(c), at = c.order.map((id) => c.squad.find((p) => p.id === id)), owner = new Map();
     const put = (i, seen) => c.squad.some((p) => { if (apt(p, want[i]) < 2 || seen.has(p)) return false; seen.add(p); if (!owner.has(p) || put(owner.get(p), seen)) { owner.set(p, i); return true; } return false; });
     const most = want.filter((_, i) => put(i, new Set())).length, good = at.filter((p, i) => apt(p, want[i]) >= 2).length;
-    assert.equal(good, most, `${form} ${star} ${seed}`); assert.equal(at[0].pos, 'GK'); assert.equal(C.lacking(c).length === 0, good === 7);
+    assert.equal(good, most, `${form} ${star} ${seed}`); assert.equal(at[0].pos, 'GK'); assert.equal(C.lacking(c).length === 0, good === 8);
     // 同じ位置なら、控えに自分より強い選手は残っていない
     const v = (p) => overall(p) + condUp(p); at.forEach((p, i) => { for (const q of c.squad) if (!at.includes(q) && apt(q, want[i]) >= apt(p, want[i])) assert.ok(v(q) <= v(p), `${form} ${q.name}>${p.name}`); });
   }

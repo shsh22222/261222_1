@@ -1,6 +1,7 @@
 // フィールドプレーヤーのAI。位置取り・マーク・プレス・保持時の判断。
 import { clamp, clamp01, lerp, hyp, invLerp, wrapAngle, segDist } from '../core/math.js';
 import { F } from './ball.js';
+import { weaveStep, weaveLoose, weaveBack, weaveLate } from './weave.js';
 import { studyCover, studyLoose, studyPair, studyPress, studySpot, studyStep } from './study.js';
 import { breakers, laneBias, near2, wayNow } from './tactic.js';
 import { feintSide } from './dribble.js';
@@ -68,16 +69,16 @@ function taste(p, s, bx, bz, line, o) {
   o.z = z * s;
 }
 // 持っている選手のそばで、パスが通る場所を探す。sup=1 は前、2 は内側の横か斜め後ろ、3 は反対の横
-const SUP = [null, [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05], [1.15, 1.5, 1.85, 2.2, 2.5], [1.25, 1.6, 1.95, 2.3], [2.35, 2.65, 2.95, -2.95]]; // 4番目は、タッチライン際で外側がないときの真後ろの逃げ道
+const SUP = [null, [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05], [1.15, 1.5, 1.85, 2.2, 2.5], [1.25, 1.6, 1.95, 2.3], [2.35, 2.65, 2.95, -2.95], [0.55, 0.85, 1.15, -0.6, -0.9]]; // 5番目は4人目で、もう一方の斜め前。 4番目は、タッチライン際で外側がないときの真後ろの逃げ道
 function support(m, p, o, ox, oz, s, field) {
   const way = wayNow(m, p.team); let best = -99, bx = p.x, bz = p.z; const side = (p.sup === 3 ? 1 : -1) * (Math.sign(ox) || 1);
   const at = (x, z, k) => {
     let near = 9; for (const q of field) if (q !== p && q !== o) near = Math.min(near, hyp((q.tx ?? q.x) - x, (q.tz ?? q.z) - z));
-    const d = hyp(x - ox, z - oz), sc = m.laneSafety(ox, oz, x, z, p.team) * 2 + Math.min(5, m.nearestOpp(x, z, p.team).d) * 0.22 + (z - oz) * s * 0.02 - hyp(x - p.x, z - p.z) * 0.08 - (near < 6 ? (6 - near) * 0.3 : 0) - (d < 6.5 + way.apart ? (6.5 + way.apart - d) * 0.45 : d > 13 ? (d - 13) * 0.15 : 0) - Math.abs(x) * p.y0.cen + k;
+    const d = hyp(x - ox, z - oz), sc = m.laneSafety(ox, oz, x, z, p.team) * 2.6 + Math.min(5, m.nearestOpp(x, z, p.team).d) * 0.22 + (z - oz) * s * 0.02 - hyp(x - p.x, z - p.z) * 0.08 - (near < 6 ? (6 - near) * 0.3 : 0) - (d < 6.5 + way.apart ? (6.5 + way.apart - d) * 0.45 : d > 13 ? (d - 13) * 0.15 : 0) - Math.abs(x) * p.y0.cen - Math.max(0, Math.abs(x - ox) - 8.5) * 0.25 + k;
     if (sc > best) { best = sc; bx = x; bz = z; }
   };
   if (p.supOf === o.id) at(p.tx, p.tz, 0.2); // 今の行き先で足りていれば変えない
-  for (const a of SUP[p.sup === 3 && Math.abs(ox) > F.HW - 9 ? 4 : p.sup]) for (const r of [p.sup === 1 ? 7.5 : 6.5, 9, 12]) { const x = ox + Math.sin(a) * r * side, z = oz + Math.cos(a) * r * s; if (Math.abs(x) < F.HW - 1.2 && Math.abs(z) < F.HL - 3) at(x, z, 0); }
+  for (const a of SUP[p.sup === 3 && Math.abs(ox) > F.HW - 9 ? 4 : p.sup === 4 ? 5 : p.sup]) for (const r of p.sup === 4 ? [8.5, 11, 14] : p.sup === 1 ? [8.5, 11, 13.5] : [6.5, 9, 12]) { const x = ox + Math.sin(a) * r * side, z = oz + Math.cos(a) * r * s; if (Math.abs(x) < F.HW - 1.2 && Math.abs(z) < F.HL - 3) at(x, z, 0); }
   p.tx = bx; p.tz = bz; p.supOf = o.id;
 }
 // 走る先を選ぶ。球から見て道が通っていて、守備の間が空いている所。want はその動き出しが向かいたい横のずれ
@@ -165,16 +166,16 @@ export function thinkTeam(m, t, dt) {
       }
     } else for (const p of field) if (p.box) { p.box = null; if (p.runZ != null) { p.run = 0; p.runZ = null; } }
     // 持っている選手（パスの途中なら受ける場所）のまわりに、前・内・外のひし形でパスコースを作る
-    const o = own || m.passTo, ot = own || (o ? interceptOf(m, o) : null), ox = o ? ot.x + (ot.vx || 0) * 0.4 : 0, oz = o ? ot.z + (ot.vz || 0) * 0.4 : 0;
+    const o = own || m.passTo, ot = own || (o ? interceptOf(m, o) : null), ox = o ? ot.x + (ot.vx || 0) * 0.7 : 0, oz = o ? ot.z + (ot.vz || 0) * 0.7 : 0;
     tm.supT = (tm.supT || 0) - dt;
     if (o && (tm.supT <= 0 || tm.supO !== o)) {
       tm.supT = 0.5; tm.supO = o; const c = field.filter((p) => p !== o && p.run <= 0 && !(p.y0.goal && oz * s > 6)), old = new Map(field.map((p) => [p, p.sup])), side = Math.sign(ox) || 1;
       for (const p of field) p.sup = 0;
       const wide = Math.abs(ox) > F.HW - 9;
-      for (const k of [1, 2, 3]) {
-        const sx = ox + (k === 1 ? 0 : k === 2 ? -side * 7.5 : wide ? -side * 2 : side * 7.5), sz = oz + (k === 1 ? 8 : k === 3 && wide ? -8 : -1) * s; let best = null, bd = 1e9;
-        for (const p of c) { if (p.sup) continue; const d = hyp(p.x - sx, p.z - sz) - (old.get(p) === k ? 2 : 0) + (k === 1 && p.role === 'DF' ? 2 : 0) + p.y0.sup[k - 1]; if (d < bd) { bd = d; best = p; } }
-        if (best && bd < 20) { best.sup = k; if (old.get(best) !== k) best.spotT = 0; }
+      for (const k of [1, 2, 3, 4]) {
+        const sx = ox + (k === 1 ? 0 : k === 4 ? -side * 7 : k === 2 ? -side * 7.5 : wide ? -side * 2 : side * 7.5), sz = oz + (k === 1 ? 9 : k === 4 ? 8 : k === 3 && wide ? -8 : -1) * s; let best = null, bd = 1e9;
+        for (const p of c) { if (p.sup) continue; const d = hyp(p.x - sx, p.z - sz) - (old.get(p) === k ? 2 : 0) + ((k === 1 || k === 4) && p.role === 'DF' ? 2 : 0) + ((k === 1 || k === 4) && p.y0.mv !== 'short' ? Math.max(0, 5 - (p.z - oz) * s) * 0.8 : 0) + (k === 4 && p.y0.line ? 8 : 0) + p.y0.sup[k === 4 ? 0 : k - 1]; if (d < bd) { bd = d; best = p; } }
+        if (best && bd < (k === 4 ? 27 : 20)) { best.sup = k; if (old.get(best) !== k) best.spotT = 0; }
       }
       // 幅を取る: 球と逆のタッチライン際に、いつも1人が開いて待つ。寄せられたら、大きく振れる
       tm.wide = null; let wd = 26; if (oz * s > -20) for (const p of c) { if (p.sup || p.y0.keep || p.y0.goal || p.y0.post || p.sr === 'CB') continue; const d = hyp(p.x + side * (F.HW - 2.5), p.z - oz) + (p.y0.lane === 'in' ? 12 : p.y0.lane === 'out' || p.sr === 'WG' || p.sr === 'SB' ? 0 : 5); if (d < wd) { wd = d; tm.wide = p; } }
@@ -208,7 +209,7 @@ export function thinkTeam(m, t, dt) {
       p.spotT -= dt;
       if (p.sup && o) {
         if (p.spotT <= 0 || p.supOf !== o.id) { p.spotT = m.rng.range(0.25, 0.4); support(m, p, o, ox, oz, s, field); }
-        const d = hyp(p.tx - p.x, p.tz - p.z); goTo(m, p, p.tx, p.tz, d > 2 ? 1 : 0.7, d > 7 && p.en > 0.45); // 体力は、受けてから走る分を残しておく
+        const d = hyp(p.tx - p.x, p.tz - p.z); goTo(m, p, p.tx, p.tz, d > 2 ? 1 : 0.7, p.en > 0.45 && (d > 7 || (d > 2 && (p.sup === 1 || p.sup === 4) && hyp(p.x - ox, p.z - oz) < 7))); // 体力は、受けてから走る分を残しておく
         continue;
       }
       if (p === tm.wide && o && p.spotT <= 0.3) { p.supOf = -1; p.tx = -(Math.sign(ox) || 1) * (F.HW - 2.5); p.tz = clamp(oz * s + 5, -F.HL + 12, Math.max(-F.HL + 12, line - 1)) * s; const d = hyp(p.tx - p.x, p.tz - p.z); goTo(m, p, p.tx, p.tz, d > 3 ? 1 : 0.7, d > 9 && p.en > 0.45); continue; }
@@ -237,7 +238,7 @@ export function thinkTeam(m, t, dt) {
   const lost = m.time - (tm.lostAt ?? -9), late = lost < Math.min(0.5, lv.lag * 1.8), swarm = way.swarm && lost < way.swarm && tm.lostUp && own && !own.gk && live; // 奪われた直後は、攻めの勢いのまま一瞬戻れない。奪った側の好機になる
   const mood = m.mood[t];
   const user = t === m.user;
-  const goalX = 0, goalZ = -s * F.HL;
+  const goalX = 0, goalZ = -s * F.HL, wv = weaveStep(m, t, own, bx, bz, dt); // wv: つながれて遅れている度合い
   // 一番近い選手がボールへ
   const rest = (p) => way.stay > 0.5 && p.role === 'FW' && bz * s < 0 && !(user && m.isCtrl(p)); // 前に残る役。自陣へ攻めこまれても戻らず、奪った後の出口になる。その分、後ろは1人か2人少ない
   let presser = null, pc = 1e9;
@@ -254,13 +255,13 @@ export function thinkTeam(m, t, dt) {
   const marks = [];
   for (const p of field) {
     if (p === presser) continue;
-    baseSpot(m, p, 1 - t, bx, bz, spot);
+    baseSpot(m, p, 1 - t, wv.x, wv.z, spot);
     p.bx = spot.x; p.bz = spot.z; studySpot(st, p, s, bz);
   }
   // 1人が寄せたら、もう1人がその後ろの、空いた側を埋める。残りがゴールに近い相手から順につかまえる
   let cover = null; const cv = m.tm[t].cv || (m.tm[t].cv = { x: 0, z: 0, p: null });
   if (own && !own.gk && presser && live) {
-    const gx = -own.x, gz = goalZ - own.z, gd = hyp(gx, gz) || 1, back = Math.min(5, gd * 0.4), open = clamp((own.x - presser.x) * 0.6, -1.6, 1.6);
+    const gx = -own.x, gz = goalZ - own.z, gd = hyp(gx, gz) || 1, back = Math.min(5 + weaveBack(wv), gd * 0.4), open = clamp((own.x - presser.x) * 0.6, -1.6, 1.6);
     cv.x = own.x + (gx / gd) * back + open; cv.z = own.z + (gz / gd) * back; studyCover(st, s, own, cv); let bd = 11;
     for (const p of field) { if (p === presser || (user && m.isCtrl(p)) || rest(p)) continue; const d = hyp(p.x - cv.x, p.z - cv.z) - (cv.p === p ? 1.5 : 0) + ((own.z - p.z) * s < 0 ? 4 : 0); if (d < bd) { bd = d; cover = p; } }
     if (cover) taken.add(cover);
@@ -280,7 +281,7 @@ export function thinkTeam(m, t, dt) {
       if (!live) { guardSet(m, p, bx, bz, t); continue; }
       if (own) {
         const aggr = user ? (m.isCtrl(p) ? 0.35 : 0.3) : clamp01(lv.press * (own.z * s < -4 ? 0.85 : 0.35 + m.fx[t].press + Math.max(0, mood) * 0.5)); // 追いかけるときは高い所から寄せる
-        m.chase(p, studyPress(st, s, own, aggr));
+        m.chase(p, studyPress(st, s, own, aggr)); if (!m.isCtrl(p) && weaveLate(wv, m.time)) { p.dx *= 0.4; p.dz *= 0.4; p.sprint = false; } // 振られた直後は、寄せの1歩目が遅れる
         // AIのスライディング
         if (!m.isCtrl(p) && own.prot <= 0 && p.tackleCd <= 0) {
           const d = hyp(p.x - own.x, p.z - own.z), inBox = Math.abs(p.x) < F.BOXW && p.z * s < -F.HL + F.BOXL;
@@ -297,7 +298,7 @@ export function thinkTeam(m, t, dt) {
     let x = p.bx, z = p.bz, urgent = false;
     if (mk) {
       const q = mk[1], gx = goalX - q.x, gz = goalZ - q.z, gd = hyp(gx, gz) || 1;
-      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2) + (st.w ? studyLoose(st, s, q) : 0); // やさしい相手ほど、離れてついてくる
+      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2) + (st.w ? studyLoose(st, s, q) : 0) + weaveLoose(wv); // やさしい相手ほど、離れてついてくる
       const mx = q.x + (gx / gd) * tight + q.vx * 0.25 + (bx - q.x) * 0.06, mz = q.z + (gz / gd) * tight + q.vz * 0.25 + (bz - q.z) * 0.06;
       const w = clamp01(1.15 - hyp(q.x - p.bx, q.z - p.bz) / (13 + way.man * 14));
       x = lerp(x, mx, w); z = lerp(z, mz, w);

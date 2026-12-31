@@ -15,12 +15,12 @@ const win = (c, until) => { while (C.nextFixture(c) && !(until != null && c.day 
 // 1部で優勝するところまで進める
 const champ = (seed) => { const c = make(seed); for (let y = 0; y < 5; y++) { assert.equal(stages(c).length, 0, '日本一になるまで海外は選べない'); strong(c); win(c); const e = C.endSeason(c); if (e.champ) return c; C.closeSeason(c); } throw new Error('優勝できない'); };
 const ok = (c) => {
-  assert.equal(new Set(c.order).size, 7); assert.ok(c.order.every((id) => c.squad.some((p) => p.id === id))); assert.ok(c.squad.length <= C.SQUAD_MAX && Number.isFinite(c.money)); assert.equal(new Set(c.squad.map((p) => p.num)).size, c.squad.length);
+  assert.equal(new Set(c.order).size, 8); assert.ok(c.order.every((id) => c.squad.some((p) => p.id === id))); assert.ok(c.squad.length <= C.SQUAD_MAX && Number.isFinite(c.money)); assert.equal(new Set(c.squad.map((p) => p.num)).size, c.squad.length);
   for (const d of [1, 2, 3, 4, 5]) assert.equal(Object.values(c.w.div).filter((x) => x === d).length + (c.div === d ? 1 : 0), d === 1 && isFar(c.div) ? 7 : 8, d + '部のクラブ数');
 };
 
 test('海外: 4リーグに37クラブあり、毎年7つずつが戦う。上のリーグほど強く、先発は本職がそろう', () => {
-  const c = make(3); for (const d of FAR) { assert.equal(farIds(d).length, d === -3 ? 7 : 10); assert.equal(farNow(c, d).length, 7); for (const id of farIds(d)) { const l = farSquad(c, id), t = teamById(id); assert.equal(l.length, 7); assert.equal(new Set(l.map((p) => p.num)).size, 7, t.name + 'の背番号'); ['GK', ...FORMATIONS[t.form].map((f) => f[3])].forEach((role, i) => assert.ok(apt(l[i], role) >= 2, `${t.name}の${role}`)); for (const p of l) assert.ok(p.tr && p.gt && p.age >= 16 && p.age <= 38 && p.c && Object.values(p.st).every((v) => v >= 12 && v <= 115)); } }
+  const c = make(3); for (const d of FAR) { assert.equal(farIds(d).length, d === -3 ? 7 : 10); assert.equal(farNow(c, d).length, 7); for (const id of farIds(d)) { const l = farSquad(c, id), t = teamById(id); assert.equal(l.length, 8); assert.equal(new Set(l.map((p) => p.num)).size, 8, t.name + 'の背番号'); ['GK', ...FORMATIONS[t.form].map((f) => f[3])].forEach((role, i) => assert.ok(apt(l[i], role) >= 2, `${t.name}の${role}`)); for (const p of l) assert.ok(p.tr && p.gt && p.age >= 16 && p.age <= 38 && p.c && Object.values(p.st).every((v) => v >= 12 && v <= 115)); } }
   assert.ok(leagueStr(c, -3) > leagueStr(c, -2) && leagueStr(c, -2) > leagueStr(c, -1) && leagueStr(c, -1) > leagueStr(c, 0) && leagueStr(c, 0) >= 82); assert.equal(new Set(FAR_CLUBS.map((t) => t.name)).size, 37);
 });
 test('海外: 同じ年なら何度作っても同じ顔ぶれで、翌年は1つ年を取る', () => {
@@ -45,7 +45,7 @@ test('海外: 負ければ決定戦には出られず、最下位なら下の舞
 });
 test('海外: リーグの中で選手を獲れる。上のリーグの選手は来ない', () => {
   const c = champ(9); C.closeSeason(c); c.money = 99999; strong(c, 88); while (c.squad.length > 14) assert.ok(C.release(c, c.squad.filter((p) => C.canRelease(c, p))[0].id)); const l = C.market(c, { div: 0 }); assert.ok(l.length > 40 && l.every((x) => !x.p.star)); const x = l.find((q) => C.willing(c, q.p, q.club)), before = farStr(c, x.club);
-  assert.equal(C.offer(c, x.p.id, C.askFor(c, x.p, x.club)).k, 'ok'); assert.ok(!farSquad(c, x.club).some((p) => p.id === x.p.id)); assert.equal(farSquad(c, x.club).length, 7); assert.ok(Math.abs(farStr(c, x.club) - before) <= 1, '抜けた分は、すぐ補強される'); c.money = 99999; assert.equal(C.offer(c, C.market(c, { div: -2 }).at(-1).p.id, 90000).k, 'will'); assert.equal(C.offer(c, 'f.zz.0.0.0', 90000).k, 'no'); ok(c); assert.deepEqual(JSON.parse(JSON.stringify(c)), c);
+  assert.equal(C.offer(c, x.p.id, C.askFor(c, x.p, x.club)).k, 'ok'); assert.ok(!farSquad(c, x.club).some((p) => p.id === x.p.id)); assert.equal(farSquad(c, x.club).length, 8); assert.ok(Math.abs(farStr(c, x.club) - before) <= 1, '抜けた分は、すぐ補強される'); c.money = 99999; assert.equal(C.offer(c, C.market(c, { div: -2 }).at(-1).p.id, 90000).k, 'will'); assert.equal(C.offer(c, 'f.zz.0.0.0', 90000).k, 'no'); ok(c); assert.deepEqual(JSON.parse(JSON.stringify(c)), c);
 });
 test('海外: 名手は出身の地域のクラブにいて、戦うと名鑑に載り、迎えるといなくなる', () => {
   const c = champ(10); C.closeSeason(c); const at = STARS.filter((s) => farHome(c, s.id)); assert.ok(at.length >= 14, '名手の数 ' + at.length); for (const s of at) { const id = farHome(c, s.id), l = farSquad(c, id); assert.ok(LEAGUES[teamById(id).div].g.includes(s.g)); assert.equal(l.filter((p) => p.star === s.id).length, 1); assert.ok(l.filter((p) => p.star).length <= 2); }

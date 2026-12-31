@@ -16,7 +16,7 @@ test('韋駄天は速く、つなぎと必殺は一蹴が早くたまり、か�
   for (const k in M) if (k !== 'speed') assert.ok(v('speed') > v(k) * 1.05, k);
   const fill = (k) => { const m = M[k]; m.gauge[0] = 0; m.addGauge(0, 0.1); return m.gauge[0]; }; assert.ok(fill('zone') > fill('all') * 1.3);
   assert.ok(M.pass.fx[0].passG > 2);
-  const feint = (k) => { let n = 0; for (let i = 0; i < 80; i++) { const m = newMatch({ style: k, level: 2, seed: i + 1 }), p = m.players[5], q = m.players[12]; for (const o of m.players) if (o !== p && o !== q) { o.x = 19; o.z = -30; } p.x = 0; p.z = 0; q.x = 0; q.z = -1.8; m.owner = p; p.state = 'run'; p.feint = -1; m.feint(p, 0, -1); n += q.stun > 0; } return n / 80; };
+  const feint = (k) => { let n = 0; for (let i = 0; i < 80; i++) { const m = newMatch({ style: k, level: 2, seed: i + 1 }), p = m.players[5], q = m.players[13]; for (const o of m.players) if (o !== p && o !== q) { o.x = 19; o.z = -30; } p.x = 0; p.z = 0; q.x = 0; q.z = -1.8; m.owner = p; p.state = 'run'; p.feint = -1; m.feint(p, 0, -1); n += q.stun > 0; } return n / 80; };
   console.log('かわす成功 万能', feint('all'), 'かわし屋', feint('dribble')); assert.ok(feint('dribble') > feint('all') + 0.12);
   assert.ok(M.dribble.fx[0].hold < 0.6 && M.wall.fx[0].steal > 1.3);
 });

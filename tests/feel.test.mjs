@@ -6,7 +6,7 @@ import { hyp } from '../src/core/math.js';
 import { touchLen } from '../src/sim/dribble.js';
 // 自分の p が球を持ち、相手 q が前に立つ。ほかは外す。攻める向きは -z
 export const face = (seed, o = {}) => {
-  const m = newMatch({ level: o.level ?? 3, seed }), p = m.players[5], q = m.players[10]; m.noGauge = true;
+  const m = newMatch({ level: o.level ?? 3, seed }), p = m.players[5], q = m.players[11]; m.noGauge = true;
   for (const k of m.players) if (k !== p && k !== q) { k.out = true; k.x = k.z = -99; }
   p.st = { ...p.st, tec: 65, fnt: 65, bod: 65, acc: 65, top: 65, ...o.p }; q.st = { ...q.st, tac: 65, rea: 65, bod: 65, acc: 65, top: 65 }; Object.assign(p, { x: 0, z: 12, vx: 0, vz: 0, h: Math.PI, prot: 0, feint: -3 }); Object.assign(q, { x: 0, z: 12 - (o.d ?? 2), vx: 0, vz: 0, h: 0 });
   m.ball.reset(0, 11.5); m.owner = m.last = m.had0 = p; m.gotAt = m.time - 5; m.setCtrl(p); return { m, p, q };
@@ -33,5 +33,5 @@ test('踏みこみが見えてから球を引く、体で隠す、かわすと�
 });
 test('続けて滑るとかわされて起き上がりも遅れ、空いた球を1回で狙うときれいに奪える', () => {
   const slide = (n, bare, seed) => { const { m, p, q } = face(seed, { d: 1.9 }); m.setCtrl(null); m.bare = () => bare; m.slid[1] = { v: n, at: m.time }; m.slide(q); for (let i = 0; i < 40; i++) { m.advance(1 / 60); for (const e of m.events.splice(0)) if (e.p === q && e.type === 'tackle') return 1; } return 0; };
-  const r = [0, 0]; for (let i = 0; i < 50; i++) { r[0] += slide(0, 1, i + 1); r[1] += slide(2, 1, i + 1); } console.log('# 滑る 1回目', r[0], '連打', r[1]); assert.ok(r[0] > 40 && r[1] < 20, r.join());
+  const r = [0, 0]; for (let i = 0; i < 150; i++) { r[0] += slide(0, 1, i + 1); r[1] += slide(2, 1, i + 1); } console.log('# 滑る 1回目', r[0], '連打', r[1]); assert.ok(r[0] > 117 && r[1] < 45, r.join());
 });

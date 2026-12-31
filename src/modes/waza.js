@@ -18,6 +18,6 @@ export function wazaStep(d, res, level) {
   if (res.diff < 0) return lines; for (const w of WAZA) { const was = danOf(d, w.id); if (was > level || w.at(res) < w.n) continue; z.dan[w.id] = level + 1; let v = 0; for (let i = was + 1; i <= level + 1; i++) v += i * 30; lines.push([`「${w.name}」が${DAN[level + 1]}に`, v]); d.coins += v; if (z.aim === w.id) z.aim = null; } return lines;
 }
 // 「神」の上の段。勝つと次が開く
-export const OVER = [['0−1から', { score: [0, 1] }], ['6人で', { missing: [[4], []] }], ['6人で0−1から', { score: [0, 1], missing: [[4], []] }]];
+export const OVER = [['0−1から', { score: [0, 1] }], ['7人で', { missing: [[4], []] }], ['7人で0−1から', { score: [0, 1], missing: [[4], []] }]];
 // 名場面の「極」: 星3つの場面を、ずっと強い相手に、3つの条件をいちどに満たして決める
 export const kiwaLv = (c) => Math.min(5, c.lv + 3);

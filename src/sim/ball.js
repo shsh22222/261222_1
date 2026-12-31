@@ -1,6 +1,7 @@
 // ボール物理。放物線・転がり・カーブ・ポスト・ネット。
 import { clamp, hyp } from '../core/math.js';
 
+export const TEAM = 8; // 片側の人数（キーパーを入れて）
 export const F = { HW: 22, HL: 34, GW: 3.5, GH: 2.6, GD: 1.9, BOXW: 12.5, BOXL: 11, PK: 9.5 };
 export const BR = 0.17; // ボール半径
 export const G = 11.2; // 少し重めの重力でキビキビさせる

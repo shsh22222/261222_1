@@ -7,7 +7,7 @@ const own = (m, p, x, z) => { p.x = x; p.z = z; p.vx = p.vz = 0; m.ball.reset(x,
 
 test('倒した向きに味方がいれば、もっと開いた別の味方がいても、その向きへ出す', () => {
   const m = scene(), [, a, b, c, d, e, f] = m.players, s = m.dir(0); own(m, a, 0, 10); for (const q of [d, e, f]) { q.x = 0; q.z = 32; } // 後ろに固める
-  b.x = 6; b.z = 10 + s * 9; c.x = -5; c.z = 10 + s * 10; b.vx = b.vz = c.vx = c.vz = 0; const o = m.players[8]; o.x = b.x + 1.4; o.z = b.z + s; // b だけに相手がついている
+  b.x = 6; b.z = 10 + s * 9; c.x = -5; c.z = 10 + s * 10; b.vx = b.vz = c.vx = c.vz = 0; const o = m.players[9]; o.x = b.x + 1.4; o.z = b.z + s; // b だけに相手がついている
   const to = (q, off) => { const g = Math.atan2(q.x - a.x, q.z - a.z) + off; return m.pickTarget(a, Math.sin(g), Math.cos(g), 'ground'); };
   for (const off of [-0.15, 0, 0.15]) { assert.equal(to(b, off), b); assert.equal(to(c, off), c); }
 });

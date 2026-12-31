@@ -46,7 +46,7 @@ test('守りの場面: 手が合えば止まる', () => {
 });
 // 流れの中のシュート: 相手 q が (x,z) から (tx,ty) へ撃つ。hand(m) で手を動かす
 const openShot = (i, hand, o = {}) => {
-  const m = make({ seed: 900 + i, ...o }); run(m, 1); const q = m.players[8 + (i % 5)]; for (const p of m.players) if (p !== q && !p.gk) { p.x = -20; p.z = -20; }
+  const m = make({ seed: 900 + i, ...o }); run(m, 1); const q = m.players[9 + (i % 5)]; for (const p of m.players) if (p !== q && !p.gk) { p.x = -20; p.z = -20; }
   q.x = ((i % 7) - 3) * 2; q.z = F.HL - 9 - (i % 5) * 2; m.phase = 'play'; m.set = null; m.pt = 1; m.ball.reset(q.x, q.z); m.owner = q; m.last = q; m.gkOf(0).x = 0; m.gkOf(0).z = F.HL - 1.5;
   m.shoot(q, 0.55, 0, 0, { x: (i % 2 ? 1 : -1) * (1 + (i % 4) * 0.55), y: 0.4 + (i % 3) * 0.6 }); const ev = [];
   for (let t = 0; t < 6 && !has(ev, 'goal') && !has(ev, 'save') && !has(ev, 'miss') && !has(ev, 'post'); t += 1 / 60) { if (m.special) hand?.(m, m.special); m.advance(1 / 60); ev.push(...m.events.splice(0)); }
@@ -64,7 +64,7 @@ test('止める場面のあとも試合が続く', () => {
 });
 test('任せたやさしい球を、キーパーが取りこぼさない', () => {
   let n = 0; for (let i = 0; i < 80; i++) {
-    const m = make({ seed: 700 + i, level: i % 5 }); run(m, 1); const q = m.players[8 + (i % 5)], g = m.gkOf(0); for (const p of m.players) if (p !== q && !p.gk) { p.x = -20; p.z = -20; }
+    const m = make({ seed: 700 + i, level: i % 5 }); run(m, 1); const q = m.players[9 + (i % 5)], g = m.gkOf(0); for (const p of m.players) if (p !== q && !p.gk) { p.x = -20; p.z = -20; }
     q.x = ((i % 7) - 3) * 1.5; q.z = F.HL - 8 - (i % 6) * 2; m.phase = 'play'; m.set = null; m.pt = 1; m.ball.reset(q.x, q.z); m.owner = q; m.last = q; g.x = q.x * 0.1; g.z = F.HL - 1; m.shoot(q, 0.3 + (i % 5) * 0.12, 0, 0, { x: g.x + ((i % 3) - 1) * 0.5, y: 0.4 + (i % 4) * 0.4 });
     const ev = run(m, 4, null, (m, ev) => has(ev, 'goal') || has(ev, 'save') || has(ev, 'miss')); if (has(ev, 'incoming')) continue; if (has(ev, 'save')) n++; assert.ok(!has(ev, 'goal'), `seed ${i}`);
   } assert.ok(n > 15, `取った数 ${n}`);
@@ -90,7 +90,7 @@ test('全対戦カードでユニフォームが見分けられる', () => {
 const give = (m, back) => {
   run(m, 2); const g = m.gkOf(0), s = m.dir(0), d = m.players[2]; m.phase = 'play'; m.owner = null; m.passTo = null; g.state = 'run'; g.cd = 0;
   for (const p of m.players) if (p.team === 1) { p.x = -18; p.z = s * 20; }
-  g.x = 0; g.z = -s * (F.HL - 3); m.ball.reset(0, g.z + s * 2); m.ball.vz = -s * 7; m.last = back ? d : m.players[9]; m.passFrom = back ? d : null; m.passTo = back ? g : null; m.passAt = m.time;
+  g.x = 0; g.z = -s * (F.HL - 3); m.ball.reset(0, g.z + s * 2); m.ball.vz = -s * 7; m.last = back ? d : m.players[10]; m.passFrom = back ? d : null; m.passTo = back ? g : null; m.passAt = m.time;
   run(m, 2, null, () => m.owner === g); assert.equal(m.owner, g); return g;
 };
 test('キーパーが手で持つ間は時計が止まり、長く持たない', () => {
@@ -105,6 +105,6 @@ test('キーパーが持ったら、ボタンですぐ出せる。取る前か�
 });
 test('味方が戻した球は手で取れず、時計も進み、寄せられたら蹴る', () => {
   const m = make({ seed: 5 }), g = give(m, true), c = m.clock, t = m.time; assert.equal(g.foot, true); assert.equal(m.inHands, false);
-  const q = m.players[9]; q.x = g.x + 2; q.z = g.z + m.dir(0) * 2; run(m, 3, null, () => m.owner !== g);
+  const q = m.players[10]; q.x = g.x + 2; q.z = g.z + m.dir(0) * 2; run(m, 3, null, () => m.owner !== g);
   assert.notEqual(m.owner?.team, 1); assert.ok(m.time - t < 0.6, `${m.time - t}`); assert.ok(m.clock - c > 0.1);
 });

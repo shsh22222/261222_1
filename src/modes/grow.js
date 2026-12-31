@@ -13,7 +13,7 @@ const PTS = { shot: { sht: 1 }, goal: { sht: 2 }, launch: { sht: 1.5 }, beat: { 
 
 // 試合の記録から、先発1人ずつの「したプレー」を能力ごとの点にする
 export function played(log) {
-  const o = Array.from({ length: 7 }, () => ({ spd: 0, sht: 0, pas: 0, dri: 0, def: 0 }));
+  const o = Array.from({ length: 8 }, () => ({ spd: 0, sht: 0, pas: 0, dri: 0, def: 0 }));
   for (const x of log || []) {
     if (x.k === 'fulltime' && x.me) x.me.forEach(([po, run], i) => { if (o[i]) { o[i].pas += po * 0.45; o[i].spd += run * 0.13; } });
     if (x.z || !o[x.i] || x.own) continue; const g = PTS[x.k]; for (const k in g) o[x.i][k] += g[k]; if (x.k === 'goal' && o[x.a]) o[x.a].pas += 3;

@@ -10,7 +10,7 @@ const end = (m, max = 200) => { for (let k = 0; k < max; k++) { m.advance(1 / 60
 const put = (m, p, x, D) => { p.x = x; p.z = m.dir(p.team) * (F.HL - D); p.h = m.dir(p.team) > 0 ? 0 : Math.PI; m.ball.reset(p.x, p.z); m.owner = m.last = p; p.feint = -1; if (p.team === m.user) m.setCtrl(p); };
 
 test('浮かせる球: 出てきたキーパーの頭は越え、残ったキーパーには取られる。両チームに同じように効く', () => {
-  const rate = (team, out) => { let g = 0; for (let i = 0; i < N; i++) { const m = newMatch({ level: 3, seed: i + 1, more: { autoSave: true } }), p = m.players[team * 7 + 5], k = m.gkOf(1 - team); clear(m, p); put(m, p, ((i % 5) - 2) * 0.8, 11); k.x = p.x * 0.3; k.z = m.dir(team) * (F.HL - out); m.shoot(p, 0.4, 0, m.dir(team), { fl: 'chip' }); if (end(m) === 'goal') g++; } return g / N; };
+  const rate = (team, out) => { let g = 0; for (let i = 0; i < N; i++) { const m = newMatch({ level: 3, seed: i + 1, more: { autoSave: true } }), p = m.players[team * 8 + 5], k = m.gkOf(1 - team); clear(m, p); put(m, p, ((i % 5) - 2) * 0.8, 11); k.x = p.x * 0.3; k.z = m.dir(team) * (F.HL - out); m.shoot(p, 0.4, 0, m.dir(team), { fl: 'chip' }); if (end(m) === 'goal') g++; } return g / N; };
   for (const t of [0, 1]) { const a = rate(t, 5), b = rate(t, 1.4); console.log(`# 浮かせる team${t} 出た${a} 残った${b}`); assert.ok(a > 0.6 && b < 0.2); }
 });
 test('同じ側ばかり打つと、キーパーがそちらへ寄る。逆へ打てば戻る', () => {
@@ -35,7 +35,7 @@ test('折り返しを続けると、キーパーが中へ出てくるように�
   const mid = (n) => { let r = 0; for (let i = 0; i < 100; i++) { const m = newMatch({ level: 3, seed: i + 1 }); for (let k = 0; k < n; k++) tell(m, 0, 'wing'); wingStance(m, m.gkOf(1), m.players[4], 0.7); if (m.gkOf(1).plan === 'mid') r++; } return r; }; assert.ok(mid(3) > mid(0) + 20);
 });
 test('こぼれ球: 打つと、近くの味方が詰めに走る。両チームとも', () => {
-  for (const t of [0, 1]) { const m = newMatch({ level: 3, more: { autoSave: true } }), a = m.players[t * 7 + 5], b = m.players[t * 7 + 4]; put(m, a, 0, 14); b.x = 6; b.z = m.dir(t) * (F.HL - 14); b.role = 'MF'; m.shoot(a, 0.5, 0, 0, { x: 2.5 }); const d0 = F.HL - b.z * m.dir(t); for (let i = 0; i < 36; i++) m.advance(1 / 60); assert.ok(F.HL - b.z * m.dir(t) < d0 - 1.5, `team${t} ${d0} ${F.HL - b.z * m.dir(t)}`); }
+  for (const t of [0, 1]) { const m = newMatch({ level: 3, more: { autoSave: true } }), a = m.players[t * 8 + 5], b = m.players[t * 8 + 4]; put(m, a, 0, 14); b.x = 6; b.z = m.dir(t) * (F.HL - 14); b.role = 'MF'; m.shoot(a, 0.5, 0, 0, { x: 2.5 }); const d0 = F.HL - b.z * m.dir(t); for (let i = 0; i < 36; i++) m.advance(1 / 60); assert.ok(F.HL - b.z * m.dir(t) < d0 - 1.5, `team${t} ${d0} ${F.HL - b.z * m.dir(t)}`); }
 });
 test('コーナー: 手薄な所が見えていて、そこへ蹴るほど点になる。続けてねらうと、手薄でなくなる', () => {
   const go = (z, free) => { let r = 0, n = 0; for (let i = 0; n < 70; i++) { const m = newMatch({ level: 3, seed: i + 1 }), s = -1, sx = i % 2 ? 1 : -1; for (let k = 0; k < 40; k++) m.advance(1 / 60); m.phase = 'play'; m.toOut('corner', 0, sx * 21.7, s * 33.7, 0.1); while (!(m.phase === 'set' && m.set?.ready)) m.advance(1 / 60); const G = m.set.gap; if ((G === z) !== free) continue; n++;
@@ -51,7 +51,7 @@ test('決まらなかった理由: 体勢、角度、読みが、そのとおり
 test('こぼれ球: ゴール前のこぼれ球へ「シュート」を押すと、滑らずに、来た球をそのまま打つ', () => {
   let shots = 0, slid = 0;
   for (let i = 0; i < 20; i++) {
-    const m = newMatch({ seed: 70 + i, level: 2 }), P = m.players[5], g = m.players[7]; m.phase = 'play'; m.set = null; m.owner = null; m.setCtrl(P);
+    const m = newMatch({ seed: 70 + i, level: 2 }), P = m.players[5], g = m.players[8]; m.phase = 'play'; m.set = null; m.owner = null; m.setCtrl(P);
     for (const q of m.players) if (q !== P && q !== g) { q.x = -14; q.z = 10; } P.x = 1; P.z = -F.HL + 9; P.vx = P.vz = 0; g.x = -2; g.z = -F.HL + 1;
     m.last = g; m.passTo = null; m.shotBy = null; m.shotT = 0; m.shotAt = m.time - 0.4; m.ball.reset(0.5, -F.HL + 4); m.ball.vx = 0.6; m.ball.vz = 6; const n = m.stats[0].shots;
     assert.ok(m.attacking); m.press('shoot'); for (let k = 0; k < 5; k++) m.advance(1 / 60); m.releaseBtn('shoot');

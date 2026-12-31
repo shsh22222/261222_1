@@ -1,7 +1,7 @@
 // 試合の状態を3Dに映す
 import * as T from '../../vendor/three.js';
 import { clamp, clamp01, lerp, lerpAngle, damp, smooth, hyp } from '../core/math.js';
-import { F, SNAP_P, LEVELS } from '../sim/match.js';
+import { F, SNAP_P, LEVELS } from '../sim/match.js'; import { TEAM } from '../sim/ball.js';
 import { Character, stateName } from './character.js';
 import { Stadium, VENUES } from './stadium.js';
 import { BallView, Trail, Particles, Markers, BALLS, TRAILS } from './fx.js';
@@ -72,7 +72,7 @@ export class MatchView {
       s.x = lerp(A[k], Bf[k], a); s.y = 0; s.z = lerp(A[k + 2], Bf[k + 2], a); s.h = lerpAngle(A[k + 3], Bf[k + 3], a); s.spd = lerp(A[k + 4], Bf[k + 4], a); s.ph = lerp(A[k + 5], Bf[k + 5], a);
       s.st = stateName(Bf[k + 6]); s.t = A[k + 6] === Bf[k + 6] && Bf[k + 7] >= A[k + 7] ? lerp(A[k + 7], Bf[k + 7], a) : Bf[k + 7]; s.lean = lerp(A[k + 8], Bf[k + 8], a); s.v = Bf[k + 9]; s.w = Bf[k + 10]; s.out = Bf[k + 11]; s.snap = snap || far;
       const c = this.ch[i]; c.mesh.visible = !s.out; if (s.out) continue;
-      const j = n * SNAP_P; s.ready = i % 7 === 0 && Math.abs(Bf[j + 2] - s.z) < 32;
+      const j = n * SNAP_P; s.ready = i % TEAM === 0 && Math.abs(Bf[j + 2] - s.z) < 32;
       c.apply(s, dt);
     }
     const j = n * SNAP_P, far = hyp(A[j] - Bf[j], A[j + 2] - Bf[j + 2]) > 4, a = far ? 1 : al, b = this.b, oz = b.z, ox = b.x;

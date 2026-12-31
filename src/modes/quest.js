@@ -12,7 +12,7 @@ export const YOKE = {
   home: { name: '生え抜き', t: '下部組織の出身を5人、先発に入れる', w: 2, bad: (c, l) => count(l, (p) => p.home) < 5, like: (c, p) => p.home || 0, on: (c) => count(c.squad, (p) => p.home) >= 5, no: '下部組織の出身が5人いると選べる' },
   new: { name: '新しい顔ぶれ', t: 'この2年に迎えた選手を4人、先発に入れる', w: 2, bad: (c, l) => count(l, (p) => fresh(c, p)) < 4, like: (c, p) => +fresh(c, p), on: (c) => c.season > 2 && count(c.squad, (p) => fresh(c, p)) >= 4, no: 'この2年に迎えた選手が4人いると選べる' },
   nostar: { name: '名手なし', t: '世界の名手を先発に入れない', w: 2, bad: (c, l) => count(l, (p) => p.star) > 0, like: (c, p) => (p.star ? -7 : 0), on: (c) => count(c.squad, (p) => p.star) >= 3, no: '名手が3人いると選べる' },
-  same: { name: '不動の七人', t: '1年を、同じ7人だけで戦う', w: 1, x: 'many', bad: (c, l) => !!c.q.y.seven && c.q.y.seven !== seven(l), like: (c, p) => +(c.q.y.seven || '').split('-').includes(String(p.id)) },
+  same: { name: '不動の八人', t: '1年を、同じ8人だけで戦う', w: 1, x: 'many', bad: (c, l) => !!c.q.y.seven && c.q.y.seven !== seven(l), like: (c, p) => +(c.q.y.seven || '').split('-').includes(String(p.id)) },
   many: { name: '総力戦', t: 'リーグの先発は、1人4試合まで', w: 3, x: 'same', bad: (c, l) => count(l, (p) => (c.q.y.ap[p.id] || 0) >= 4) > 0, like: (c, p) => ((c.q.y.ap[p.id] || 0) >= 4 ? -9 : -0.12 * (c.q.y.ap[p.id] || 0)), on: (c) => c.squad.length >= 13, no: '登録が13人いると選べる' },
   form: { name: (c) => `陣形 ${c.q.f}`, t: '年ごとに決まる陣形で、1年を戦う', w: 1, bad: (c) => c.form !== c.q.f },
   style: { name: (c) => `持ち味「${STYLES[c.q.s].name}」`, t: '年ごとに決まる持ち味で、1年を戦う', w: 1, bad: (c) => (c.style || 'all') !== c.q.s },
@@ -20,7 +20,7 @@ export const YOKE = {
   nolose: { name: '無敗', t: 'リーグと世界一決定戦で、1度も負けない', w: 4, bad: (c, l, m) => !!m && !m.win && m.my <= m.op && !(m.my === m.op && !m.cup) },
   nozone: { name: '一蹴を封じる', t: '自分の「一蹴」のゲージがたまらない', w: 4, hand: 1 },
   one: { name: '1点を追う', t: 'どの試合も、0−1から始まる', w: 4, hand: 1 },
-  six: { name: '6人で戦う', t: '先発でいちばん力の低い1人が、試合に出ない', w: 4, hand: 1 },
+  six: { name: '7人で戦う', t: '先発でいちばん力の低い1人が、試合に出ない', w: 4, hand: 1 },
 };
 export const YOKES = Object.keys(YOKE);
 export const yokeName = (c, k) => (typeof YOKE[k].name === 'function' ? YOKE[k].name(c) : YOKE[k].name);
@@ -90,7 +90,7 @@ export function chase(c) {
 const e = (c, k) => c.q.e?.ok.includes(k), best = (c, s) => c.q.best[s]?.w || 0, forms = (c) => Math.max(0, ...Object.values(c.q.ft).map((v) => (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1)));
 export const FEATS = [
   ['qyoung', '先発の5人が22歳以下のまま日本一', (c) => c.q.e?.big && e(c, 'young'), 1500], ['qpass', '持ち味「つなぎ」だけで、無敗の日本一', (c) => c.q.e?.big && e(c, 'nolose') && c.q.e.s === 'pass', 1500], ['qmany', '1人4試合までの総力戦で日本一', (c) => c.q.e?.big && e(c, 'many'), 1500],
-  ['qstar', '名手を先発に入れずに世界一', (c) => c.q.e?.world && e(c, 'nostar'), 4000], ['qsame', '同じ7人だけで世界一', (c) => c.q.e?.world && e(c, 'same'), 3000], ['qform', '1つの陣形で、日本一と世界一と天空リーグを制する', (c) => forms(c) >= 3, 5000, (c) => [forms(c), 3]],
+  ['qstar', '名手を先発に入れずに世界一', (c) => c.q.e?.world && e(c, 'nostar'), 4000], ['qsame', '同じ8人だけで世界一', (c) => c.q.e?.world && e(c, 'same'), 3000], ['qform', '1つの陣形で、日本一と世界一と天空リーグを制する', (c) => forms(c) >= 3, 5000, (c) => [forms(c), 3]],
   ['qways', '4つの道それぞれを2段以上にして、日本一か世界一', (c) => ways(c) >= 4, 8000, (c) => [ways(c), 4]], ['qw8', '重さ8で日本一', (c) => best(c, 1) >= 8, 2000, (c) => [best(c, 1), 8]], ['qw12', '重さ12で世界一', (c) => best(c, 'w') >= 12, 6000, (c) => [best(c, 'w'), 12]], ['qw20', '重さ20で天空リーグ優勝', (c) => best(c, -3) >= 20, 15000, (c) => [best(c, -3), 20]],
 ];
 const ways = (c) => Object.values(c.q.ways).filter((v) => v >= 2).length;

@@ -50,7 +50,7 @@ test('一蹴: 右利きは右へふくらませて左へ曲げるのが得意で
 });
 
 test('位置を覚える: ×からでも、△・○と上がって本職になる', () => {
-  const run = (ro, role, ratings) => { const c = club(3); c.form = '2-2-2'; const i = C.slotsOf(c).indexOf(role), p = c.squad.find((q) => q.pos !== 'GK' && !c.order.includes(q.id)); p.ro = ro; p.r2 = []; const log = []; for (let k = 0; k < 40; k++) { if (!C.nextFixture(c)) { C.endSeason(c); c.rv.keep = c.squad.map((q) => q.id); C.closeSeason(c); } c.order = c.order.map((id, j) => (j === i ? p.id : id === p.id ? c.squad.find((q) => !c.order.includes(q.id)).id : id)); C.finishMatch(c, { my: 1, op: 1, ratings }); const a = apt(p, role); if (a !== log.at(-1)?.[0]) log.push([a, k + 1]); if (a === 3) break; } return [log, p, c]; };
+  const run = (ro, role, ratings) => { const c = club(3); c.form = '2-3-2'; const i = C.slotsOf(c).indexOf(role), p = c.squad.find((q) => q.pos !== 'GK' && !c.order.includes(q.id)); p.ro = ro; p.r2 = []; const log = []; for (let k = 0; k < 40; k++) { if (!C.nextFixture(c)) { C.endSeason(c); c.rv.keep = c.squad.map((q) => q.id); C.closeSeason(c); } c.order = c.order.map((id, j) => (j === i ? p.id : id === p.id ? c.squad.find((q) => !c.order.includes(q.id)).id : id)); C.finishMatch(c, { my: 1, op: 1, ratings }); const a = apt(p, role); if (a !== log.at(-1)?.[0]) log.push([a, k + 1]); if (a === 3) break; } return [log, p, c]; };
   const [a, p, c] = run('CB', 'CF'); assert.deepEqual(a, [[0, 1], [1, 5], [2, 10], [3, 14]]); assert.ok(p.r2.includes('CF') && !p.r1 && !p.rx); assert.ok(c.news.some((n) => n.t.includes(`${p.name}がセンターフォワードを覚えた`)));
   assert.equal(run('DM', 'OM')[0].at(-1)[1], LEARN_AT[2]); assert.equal(run('WG', 'CF')[0].at(-1)[1], LEARN_AT[1]); assert.ok(run('CB', 'CF', Array(7).fill(7.5))[0].at(-1)[1] < LEARN_AT[0], '活躍すると早い');
   const d = club(4); for (let y = 0; y < 6; y++) { const forms = Object.keys(FORMATIONS); while (C.nextFixture(d)) { d.form = forms[(y + d.day) % 5]; C.autoPick(d); C.finishMatch(d, { my: 2, op: 1 }); } C.endSeason(d); C.closeSeason(d); } for (const q of d.squad) assert.ok(fits(q), '本職は4つまで'); assert.deepEqual(copy(d), d);
@@ -70,18 +70,18 @@ test('経営: 何年たっても、相手の先発は本職がそろい、足り
   const c = club(6); let want = 0;
   for (let y = 0; y < 12; y++) {
     while (C.nextFixture(c)) { C.finishMatch(c, { my: y % 3, op: 1 }); C.autoPick(c); if (c.bid) C.answerBid(c, true); }
-    C.endSeason(c); C.closeSeason(c); let ok = 0; for (const id in c.w.sq) c.w.sq[id].forEach((p, i) => { assert.ok(fits(p)); if (apt(p, i ? FORMATIONS[teamById(id).form][i - 1][3] : 'GK') >= 2) ok++; }); assert.ok(ok >= 31 * 7 - 4, `${y}年目 ${ok}`);
+    C.endSeason(c); C.closeSeason(c); let ok = 0; for (const id in c.w.sq) c.w.sq[id].forEach((p, i) => { assert.ok(fits(p)); if (apt(p, i ? FORMATIONS[teamById(id).form][i - 1][3] : 'GK') >= 2) ok++; }); assert.ok(ok >= 31 * 8 - 4, `${y}年目 ${ok}`);
   }
   for (const k of Object.keys(ROLES)) assert.ok(C.market(c, { pos: k }).length >= 8, k + 'を移籍で探せる');
   // ボランチが1人もいなくなると、次の候補の1人目はボランチ
   for (let seed = 1; seed < 9; seed++) { const d = club(seed); for (const p of d.squad) if (apt(p, 'DM') >= 2) { p.ro = 'WG'; p.r2 = []; p.ps = 'cut'; } if (d.squad.some((p) => apt(p, 'DM') >= 2)) continue; C.finishMatch(d, { my: 1, op: 0 }); if (!C.slotsOf(d).slice(0, 3).some((r) => r !== 'GK' && d.squad.filter((p) => apt(p, r) >= 2).length < 2)) { want++; assert.equal(d.scout[0].ro, 'DM'); } }
-  assert.ok(want > 3); assert.ok(JSON.stringify(c).length < 98000);
+  assert.ok(want > 3); console.log('# 保存', JSON.stringify(c).length); assert.ok(JSON.stringify(c).length < 110000);
 });
 test('経営で作られる選手には、どの作り口でも位置や利き足が付いている', () => {
   const seen = {}, chk = (k, l) => { for (const p of l) { assert.ok(FIELDS.every((f) => p[f] != null) && fits(p), `${k} ${p.name}`); seen[k] = (seen[k] || 0) + 1; } };
   for (let seed = 1; seed < 7; seed++) {
     let c = club(seed); chk('初期', c.squad);
-    for (const f in FORMATIONS) { c.form = f; C.autoPick(c); assert.equal(C.lacking(c).length, 0, f + 'を最初の11人で組める'); assert.ok(C.power(c) > C.strength(c) - 2); assert.equal(C.myTeam(c).str, Math.round(C.power(c)), '画面の戦力は power にそろう'); }
+    for (const f in FORMATIONS) { c.form = f; C.autoPick(c); assert.equal(C.lacking(c).length, 0, f + 'を最初の登録で組める'); assert.ok(C.power(c) > C.strength(c) - 2); assert.equal(C.myTeam(c).str, Math.round(C.power(c)), '画面の戦力は power にそろう'); }
     for (let y = 0; y < 4; y++) {
       while (C.nextFixture(c)) {
         c.money = 9999; if (!c.wd.trip) W.sendTrip(c, ['sa', 'eu', 'af', 'ap'][c.day % 4]); chk('国内の候補', c.scout.filter(Boolean)); if (c.wd.rep) chk('海外の報告', c.wd.rep.list.filter((x) => x.p).map((x) => x.p));

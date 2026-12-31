@@ -24,7 +24,7 @@ test('成長: 同じ若手が、したプレーと選んだ道で違う選手に
   const S = (i) => Array.from({ length: 9 }, () => ({ k: 'shot', z: 0, i })), D = (i) => Array.from({ length: 5 }, () => ({ k: 'steal', z: 0, i })); let gap = 0, ov = 0, n = 0;
   for (const seed of [5, 6, 7]) { const a = grow(seed, S), b = grow(seed, D); if (!a || !b) continue; n++; const x = tilt(a), y = tilt(b); gap += x.sht - x.def - (y.sht - y.def); ov += overall(a) - overall(b); } assert.ok(n >= 2 && gap / n > 14, `形の差 ${gap / n}`); assert.ok(Math.abs(ov / n) < 7, `総合の差 ${ov / n}`);
 });
-test('成長: 相手のしたことや、記録のない試合は数えない', () => { const a = played([{ k: 'steal', z: 1, i: 2 }, { k: 'goal', z: 0, i: 5, a: 3 }, { k: 'fulltime', z: 0, me: [[0, 0], [10, 5]] }]); assert.equal(a[2].def, 0); assert.ok(a[5].sht > 0 && a[3].pas > 0 && a[1].pas > 0 && a[1].spd > 0); assert.equal(played().length, 7); });
+test('成長: 相手のしたことや、記録のない試合は数えない', () => { const a = played([{ k: 'steal', z: 1, i: 2 }, { k: 'goal', z: 0, i: 5, a: 3 }, { k: 'fulltime', z: 0, me: [[0, 0], [10, 5]] }]); assert.equal(a[2].def, 0); assert.ok(a[5].sht > 0 && a[3].pas > 0 && a[1].pas > 0 && a[1].spd > 0); assert.equal(played().length, 8); });
 test('名手: 体が落ちはじめるのが遅く、長所は残る', () => {
   const run = (star) => { const c = club(8), p = C.join(c, { ...W.starPlayer(starById('eis')), age: 31 }, 3); if (!star) delete p.star; const d = p.st.pas; for (let y = 0; y < 4; y++) { while (C.nextFixture(c)) C.finishMatch(c, { my: 1, op: 0 }); C.endSeason(c); const q = c.squad.find((x) => x.id === p.id); if (!q) return [0, 0]; q.con = 3; C.closeSeason(c); c.money = 1e5; } const q = c.squad.find((x) => x.id === p.id); return [overall(q), q.st.pas - d]; }; const a = run(1), b = run(0); assert.ok(a[0] > b[0] && a[1] >= 0, `${a} ${b}`);
 });

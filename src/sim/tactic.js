@@ -13,7 +13,7 @@ const WAY = {
   zone: { slim: 0.3, lane: -0.6, tall: 0.15 }, // 真ん中に集まって攻守をする。外は空いている
   wall: { slim: 0.22, quick: 1, tall: -0.35 }, // 引いて固める。遠めと、左右への速い振りに弱い
 };
-const FORM = { '2-1-3': { stay: 0.7, lane: 0.5, tall: 0.2 }, '3-1-2': { lane: -0.6, slim: 0.12, quick: 1 }, '3-2-1': { tall: -0.4, quick: 1, slim: -0.1 } };
+const FORM = { '2-2-3': { stay: 0.7, lane: 0.5, tall: 0.2 }, '3-2-2': { lane: -0.6, slim: 0.12, quick: 1 }, '4-2-1': { tall: -0.4, quick: 1, slim: -0.1 } };
 // 攻め方の選択（-1 守備的 / 1 攻撃的）
 const MIND = { '-1': { quick: 1 }, 1: { swarm: 2.2, lane: 0.1 } };
 export function wayOf(style, form, mind, k = 1) { const r = { ...NONE }; for (const [x, w] of [[WAY[style], k], [FORM[form], 1], [MIND[mind], 1]]) for (const n in x) r[n] += x[n] * w; return r; }

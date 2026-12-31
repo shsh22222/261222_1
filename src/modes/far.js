@@ -41,7 +41,7 @@ const HOMES = {};
 for (const d of FAR) {
   const used = {}; // 初めの40人は、もとからある7クラブの中で決める（前のセーブで、いる場所が変わらないように）
   for (const s of STARS.filter((x) => LEAGUES[d].g.includes(x.g) && x.ov0 >= (d ? 80 : 76))) {
-    const ids = STARS.indexOf(s) < 40 ? farIds(d).slice(0, 7) : farIds(d), slot = (id, k) => ['GK', ...FORMATIONS[teamById(id).form].map((f) => f[k])], n = hashStr('home-' + s.id) % ids.length, order = ids.map((_, i) => ids[(i + n) % ids.length]);
+    const ids = STARS.indexOf(s) < 40 ? farIds(d).slice(0, 7) : farIds(d), slot = (id, k) => ['GK', ...FORMATIONS[teamById(id).form].slice(0, 6).map((f) => f[k])], n = hashStr('home-' + s.id) % ids.length, order = ids.map((_, i) => ids[(i + n) % ids.length]);
     const seek = (k, want) => { for (const id of order) { const u = (used[id] ||= []); if (u.length >= 2) continue; const i = slot(id, k).findIndex((x, j) => x === want && !u.includes(j)); if (i >= 0) { u.push(i); return { id, i }; } } return null; };
     HOMES[s.id] = seek(3, s.ro) || seek(0, s.pos);
   }
