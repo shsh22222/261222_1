@@ -353,7 +353,9 @@ export function carrierAI(m, p, dt) {
   const no = m.nearestOpp(p.x, p.z, p.team, true), press = no.d;
   // 前で構えて待たれると、はたく先を探しながら足元で持ち、ときどき大きく押し出して抜きにくる。突っこんでくる相手には、さっとはたく
   const faced = no.p ? m.facedBy(no.p, p) : 0;
+  const jam = m.jam(p);
   if (p.think <= 0) {
+    if (jam > 0 && p.jamN !== m.gotAt && r.chance(0.75 * jam)) { p.jamN = m.gotAt; p.think = r.range(0.35, 0.6); steer(m, p, s); return; } // 慌てて出しどころを見失う。持つたびに1度だけ
     if (faced > 0.4 && m.time > (p.pushT || 0) + 0.45) p.pushT = r.chance(0.4) ? m.time + r.range(0.45, 0.7) : p.pushT;
     p.think = lv.think * (1 - up * 0.25) * r.range(0.7, 1.3) + (press > 2.5 ? 0.12 : 0);
     p.holdT = (p.holdT || 0) + 1;

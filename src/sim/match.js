@@ -23,16 +23,16 @@ export { F, BR };
 export const DT = 1 / 60;
 
 // 難しさ: 相手AIの判断・速さ・正確さ
-// speed=足 think=判断の間隔 err=ぶれ press=寄せ react=キーパーの反応の遅れ steal=奪う力 gauge=一蹴のたまり方 keeper=相手GKの補正 mine=自分のGKの補正
+// jam=プレスを押して寄せたときに相手がどれだけ慌てるか speed=足 think=判断の間隔 err=ぶれ press=寄せ react=キーパーの反応の遅れ steal=奪う力 gauge=一蹴のたまり方 keeper=相手GKの補正 mine=自分のGKの補正
 // lag=こちらのパスに反応するまでの秒 cut=通り道で足に当てる確率 reach=足の届く幅(m) calm=受けた直後に奪われない秒 grip=体を寄せてから奪いにかかるまでの秒
 export const LEVELS = [
-  { name: '入門', aid: 1, speed: 0.88, think: 0.32, err: 1.2, press: 0.26, react: 0.18, steal: 0.4, gauge: 0.6, keeper: -31, mine: 10, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7, bold: 0.9, own: { lag: 0.26, cut: 0.78, reach: 0.76, press: 0.5, steal: 0.6 } },
-  { name: 'ふつう', aid: 0.8, speed: 0.96, think: 0.23, err: 0.98, press: 0.38, react: 0.15, steal: 0.5, gauge: 1.1, keeper: -28, mine: 10, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55, bold: 0.95, own: { lag: 0.34, cut: 0.65, reach: 0.68, press: 0.45, steal: 0.58 } },
-  { name: '手ごわい', aid: 0.7, speed: 1.0, think: 0.2, err: 0.9, press: 0.72, react: 0.08, steal: 0.8, gauge: 1.1, keeper: -13, mine: 4, lag: 0.36, cut: 0.82, reach: 0.67, calm: 0.18, grip: 0.5, bold: 0.5, own: { lag: 0.32, cut: 0.7, reach: 0.7, press: 0.55, steal: 0.68 } },
-  { name: '超一流', aid: 0.6, speed: 1.03, think: 0.17, err: 0.88, press: 0.92, react: 0.04, steal: 1.0, gauge: 1.02, keeper: -2, mine: 8, lag: 0.32, cut: 0.86, reach: 0.7, calm: 0.22, grip: 0.42, bold: 0.32, own: { lag: 0.29, cut: 0.74, reach: 0.73, press: 0.75, steal: 0.85 } },
-  { name: '伝説', aid: 0.55, speed: 1.06, think: 0.13, err: 0.78, press: 1.1, react: 0.01, steal: 1.15, gauge: 1.1, keeper: 6, mine: 8, lag: 0.29, cut: 0.89, reach: 0.72, calm: 0.26, grip: 0.34, bold: 0.15, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
-  { name: '怪物', aid: 0.5, speed: 1.1, think: 0.1, err: 0.68, press: 1.25, react: 0, steal: 1.32, gauge: 1.2, keeper: 9, mine: 8, lag: 0.27, cut: 0.9, reach: 0.74, calm: 0.32, grip: 0.29, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
-  { name: '神', aid: 0.45, speed: 1.16, think: 0.07, err: 0.55, press: 1.45, react: 0, steal: 1.55, gauge: 1.4, keeper: 18, mine: 8, lag: 0.25, cut: 0.92, reach: 0.76, calm: 0.4, grip: 0.24, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
+  { name: '入門', jam: 0.9, aid: 1, speed: 0.88, think: 0.32, err: 1.2, press: 0.26, react: 0.18, steal: 0.4, gauge: 0.6, keeper: -27, mine: 10, lag: 0.55, cut: 0.62, reach: 0.56, calm: 0.1, grip: 0.7, bold: 0.9, own: { lag: 0.26, cut: 0.78, reach: 0.76, press: 0.5, steal: 0.6 } },
+  { name: 'ふつう', jam: 0.75, aid: 0.8, speed: 0.96, think: 0.23, err: 0.98, press: 0.44, react: 0.13, steal: 0.5, gauge: 1.1, keeper: -18, mine: 10, lag: 0.42, cut: 0.78, reach: 0.64, calm: 0.14, grip: 0.55, bold: 0.95, own: { lag: 0.34, cut: 0.65, reach: 0.68, press: 0.45, steal: 0.58 } },
+  { name: '手ごわい', jam: 0.75, aid: 0.7, speed: 1.0, think: 0.2, err: 0.9, press: 0.72, react: 0.08, steal: 0.8, gauge: 1.1, keeper: -11, mine: 4, lag: 0.36, cut: 0.82, reach: 0.67, calm: 0.18, grip: 0.5, bold: 0.5, own: { lag: 0.32, cut: 0.7, reach: 0.7, press: 0.55, steal: 0.68 } },
+  { name: '超一流', jam: 0.65, aid: 0.6, speed: 1.03, think: 0.17, err: 0.88, press: 0.92, react: 0.04, steal: 1.0, gauge: 1.02, keeper: -2, mine: 8, lag: 0.32, cut: 0.86, reach: 0.7, calm: 0.22, grip: 0.42, bold: 0.32, own: { lag: 0.29, cut: 0.74, reach: 0.73, press: 0.75, steal: 0.85 } },
+  { name: '伝説', jam: 0.55, aid: 0.55, speed: 1.06, think: 0.13, err: 0.78, press: 1.1, react: 0.01, steal: 1.15, gauge: 1.1, keeper: 6, mine: 8, lag: 0.29, cut: 0.89, reach: 0.72, calm: 0.26, grip: 0.34, bold: 0.15, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
+  { name: '怪物', jam: 0.45, aid: 0.5, speed: 1.1, think: 0.1, err: 0.68, press: 1.25, react: 0, steal: 1.32, gauge: 1.2, keeper: 9, mine: 8, lag: 0.27, cut: 0.9, reach: 0.74, calm: 0.32, grip: 0.29, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
+  { name: '神', jam: 0.35, aid: 0.45, speed: 1.16, think: 0.07, err: 0.55, press: 1.45, react: 0, steal: 1.55, gauge: 1.4, keeper: 18, mine: 8, lag: 0.25, cut: 0.92, reach: 0.76, calm: 0.4, grip: 0.24, bold: 0.1, own: { lag: 0.3, cut: 0.72, reach: 0.72, press: 0.9, steal: 1 } },
 ];
 const between = (a, b, k) => { if (!k || !b) return a; const r = { ...a }; for (const n in a) if (typeof a[n] === 'number') r[n] = lerp(a[n], b[n], k); return r; };
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
@@ -586,7 +586,7 @@ export class Match {
       return true;
     }
     if (q && bd < 1.05) { this.queue = null; this.firstTime(p, q); return true; }
-    const lv = this.lv(p.team), ease = Math.max(0.1, (from && this.isUser(from) && p.team !== from.team ? 1 - this.aid * 0.32 : 1) - (from ? this.fx[from.team].slip + from.k.slip + (this.passSure || 0) : 0)), cut = Math.min(0.97, lv.cut + (lv.cut < 1 ? p.k.cut : 0)); // 手助け: 味方のパスは切られにくい
+    const lv = this.lv(p.team), ease = Math.max(0.1, (from && this.isUser(from) && p.team !== from.team ? 1 - this.aid * 0.32 : 1) - (from ? this.fx[from.team].slip + (this.isUser(from) ? from.k.slip * (from.k.slip < 0 ? this.passWeak ?? 0.08 : 0.8) : from.k.slip) + (this.passSure || 0) : 0)), cut = Math.min(0.97, lv.cut + (lv.cut < 1 ? p.k.cut : 0)); // 手助け: 味方のパスは切られにくい。苦手な選手でも、足元への短いパスは見た目どおりに通る。長いパスには差が残る
     if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : lv.reach * (ease * 0.4 + 0.6) + (this.reads(p) ? 0.2 : 0))) return false;
     if (from && p.team !== from.team && age < lv.lag && !this.reads(p) && !this.rng.chance(cut * ease)) { p.cd = 0.3; return false; } // 反応する前の足元は、抜けることもある（股抜き）
     // 速い球は、受ける準備がないと体に当たって弾む
@@ -758,7 +758,7 @@ export class Match {
     let ex = tx - b.x, ez = tz - b.z;
     const d = Math.max(1, hyp(ex, ez));
     const user = this.isUser(p) && this.user >= 0, facing = Math.abs(wrapAngle(Math.atan2(ex, ez) - p.h));
-    const err = this.rng.gauss() * lerp(0.115, 0.02, (kind === 'lob' || kind === 'through' || d > 17 ? p.st.lon : p.st.sho) / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * (0.94 + this.kickFoot(p, ex, ez) * 0.8) * (user ? 0.7 - this.aid * 0.4 : lv.err) * this.fx[p.team].perr * p.k.perr * (kind === 'lob' && p.k.cross ? 0.55 : 1) * (pin ? 0.3 : 1) * (m ? 1 - this.bondOf(p, m) * 0.12 : 1); // 密着されたとき、体の向きと逆へ出すときは乱れる
+    const err = this.rng.gauss() * lerp(0.115, 0.02, (kind === 'lob' || kind === 'through' || d > 17 ? p.st.lon : p.st.sho) / 100) * (1 + this.pressure(p) * 0.9) * (1 + Math.max(0, facing - 1.2) * 0.7) * (first ? 1.35 : 1) * (0.94 + this.kickFoot(p, ex, ez) * 0.8) * (user ? 0.7 - this.aid * 0.4 : lv.err * (1 + 2.6 * this.jam(p))) * this.fx[p.team].perr * p.k.perr * (kind === 'lob' && p.k.cross ? 0.55 : 1) * (pin ? 0.3 : 1) * (m ? 1 - this.bondOf(p, m) * 0.12 : 1); // 密着されたとき、体の向きと逆へ出すときは乱れる
     const c = Math.cos(err), sn = Math.sin(err);
     [ex, ez] = [ex * c - ez * sn, ex * sn + ez * c];
     if (kind === 'lob') {
@@ -773,7 +773,7 @@ export class Match {
     this.setState(p, 'pass', 0.3);
     p.h = Math.atan2(ex, ez);
     this.stats[p.team].pass++; p.s.pa++;
-    this.passFrom = p; this.passTo = m; this.passAt = this.time; this.passKind = kind; this.passSure = (pin ? 0.22 : 0) + (m ? this.bondOf(p, m) * 0.05 : 0); // ぴたりと合わせた球と、絆のある2人の球は切られにくい
+    this.passFrom = p; this.passTo = m; this.passAt = this.time; this.passKind = kind; this.passWeak = kind !== 'ground' || d > 17 ? 0.3 : 0.08; this.passSure = (pin ? 0.22 : 0) + (m ? this.bondOf(p, m) * 0.05 : 0); // ぴたりと合わせた球と、絆のある2人の球は切られにくい
     this.ev('kick', { p, k: kind, v: hyp(this.ball.vx, this.ball.vz) });
     if (this.isUser(p) && m) this.setCtrl(m);
   }
@@ -884,7 +884,7 @@ export class Match {
     const o = this.owner, b = this.ball;
     // スライディングの当たり
     for (const p of this.players) if (p.state === 'slide' && p.t < 0.55 && !p.hit) this.slideHit(p);
-    if (o !== this.had0) { this.had0 = o; this.gotAt = this.time; }
+    if (o !== this.had0) { this.had0 = o; this.gotAt = this.time; } this.squeeze(dt);
     for (const p of this.players) if (p.poke) this.pokeStep(p, dt);
     if (!o || o !== this.owner || o.gk || o.prot > 0 || o.feint > 0) return;
     const bare = this.bare(o); bait(this, o, bare, dt);
@@ -892,15 +892,23 @@ export class Match {
       if (p.team === o.team || p.out || p.gk || p.stun > 0 || p.swayT > this.time || p.state !== 'run' || p.tackleCd > 0) continue;
       const d = hyp(p.x - b.x, p.z - b.z), lv = this.lv(p.team);
       // 触れる距離に入った瞬間には奪えない。体を寄せ続けるほど奪いやすくなるので、持つ側は気づいてから逃げられる
-      if (d > 0.92) { p.duel = Math.max(0, (p.duel || 0) - dt * 2); continue; }
-      p.duel = Math.min(1, (p.duel || 0) + dt / lv.grip);
+      const jam = this.isCtrl(p) ? this.jam(o) : 0; if (d > 0.92 + jam * 0.28) { p.duel = Math.max(0, (p.duel || 0) - dt * 2); continue; }
+      p.duel = Math.min(1, (p.duel || 0) + (dt / lv.grip) * (1 + jam));
       const press = this.isCtrl(p) ? (this.held.press ? 2.1 : this.stick.m < 0.12 ? 1 + this.aid : 1) : p.presser ? 0.9 : 0.45;
       // 指を離して構えているときは、やさしい難度ほど自然に足が出る（任せていて勝手に失点しないように）
       const back = Math.cos(p.h - o.h) > 0.55 ? 0.45 : 1; // 後ろからは奪いにくい
-      const rate = 2.1 * press * back * lerp(0.55, 1.5, clamp01(0.5 + (p.st.tac - o.st.tec) / 90 + (p.st.bod - o.st.bod) / 130)) * (o.sprint ? 1.25 : 1) * lv.steal * p.duel * lerp(BARE[0], BARE[1], bare) * this.fx[p.team].steal * p.k.steal * this.fx[o.team].hold * o.k.hold * (p.poke ? 0 : 1); // 踏みこんでいる間は、出す足に賭けている（dribble.js の bait）
+      const gap = (p.st.tac - o.st.tec) / 90 + (p.st.bod - o.st.bod) / 130; // 圧がかかっていれば、格上からでも奪える
+      const rate = 2.1 * press * back * lerp(0.55, 1.5, clamp01(0.5 + gap * (jam && gap < 0 ? 0.5 : 1))) * (1 + jam * 0.25) * (o.sprint ? 1.25 : 1) * lv.steal * p.duel * lerp(BARE[0], BARE[1], bare) * this.fx[p.team].steal * p.k.steal * this.fx[o.team].hold * o.k.hold * (p.poke ? 0 : 1); // 踏みこんでいる間は、出す足に賭けている（dribble.js の bait）
       if (this.rng.chance(rate * dt)) { this.steal(p, o, bare > 0.6); return; }
     }
   }
+  // 圧: プレスを押しつづけて近くまで寄せると、0.4秒ほどで相手が慌てる。判断が遅れ、パスが乱れ、足も届きやすくなる
+  squeeze(dt) {
+    const o = this.owner, p = this.ctrl, on = this.user >= 0 && this.phase === 'play' && o && !o.gk && o.team !== this.user && p && !p.out && p.stun <= 0 && this.held.press && hyp(p.x - o.x, p.z - o.z) < 2.7;
+    if (o !== this.sqO) { this.sqO = o; this.sq = 0; } this.sq = on ? Math.min(1, (this.sq || 0) + dt / 0.4) : Math.max(0, (this.sq || 0) - dt / 0.35);
+  }
+  // 持っている相手 o が慌てている度合い 0〜1。奪う力のある選手ほど強くかかり、球さばきのうまい相手ほど落ち着いている
+  jam(o) { return o && o === this.sqO && this.sq ? this.sq * (this.foe.jam || 0) * clamp(1 + ((this.ctrl?.st.tac ?? 60) - o.st.tec) / 120, 0.75, 1.3) : 0; }
   // 足元がどれだけ空いているか 0〜1。走って球が足から離れた、受けたばかり、向きを変えている途中。どれも見て分かる
   bare(o) {
     if (o.feint > 0) return 0;
