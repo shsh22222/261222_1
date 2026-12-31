@@ -1,4 +1,4 @@
-// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|resize]
+// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|pad|resize]
 import { open, PRELUDE } from '../tools/lib.mjs'; import assert from 'node:assert/strict'; import fs from 'fs';
 const which = process.argv[2] || 'quick', dir = process.argv[3]; if (dir) fs.mkdirSync(dir, { recursive: true });
 const { pg, bad, url, touch, close } = await open({}), wait = (t) => pg.waitForTimeout(t), shot = async (n) => { if (dir) await pg.screenshot({ path: `${dir}/${n}.png` }); };
@@ -79,6 +79,17 @@ const T = {
     for (let i = 0; i < 12; i++) { await draw([0], [-2.8, 1.8]); assert.equal(await pg.evaluate(() => __play.m.special.plan.key), 'A'); await pg.waitForFunction(() => __play.state !== 'play' || __play.m.special?.stage === 'aim', null, { timeout: 15000 }); if (await pg.evaluate(() => __play.state !== 'play')) break; await wait(300); }
     for (let i = 0; i < 40 && !(await pg.evaluate(() => !!document.querySelector('.dlg.res'))); i++) { await pg.touchscreen.tap(200, 300); await wait(400); }
     assert.deepEqual((await data()).relay.found, ['A']); await wait(400); await tap('別の道を探す'); await ready(); await shot('relay');
+  },
+  // ボタンのすき間や外側に触れても近いボタンが反応し、スティックの側は邪魔されない。並べ方を変えると試合にも出る
+  async pad() {
+    const start = async () => { await pg.evaluate(() => { __app.start({ teams: ['jpn', 'usa'], level: 1, half: 90, venue: 'day', skipIntro: true, noReplay: true }); }); await inPlay(); await pg.evaluate(() => { if (__play.state === 'intro') __play.begin(); }); await pg.waitForFunction(() => __play.hud.c.show && __play.m.phase === 'play', null, { timeout: 20000 }); await pg.evaluate(() => { const m = __play.m; m.advance = () => {}; m.phase = 'play'; m.special = null; m.setCtrl(m.players[5]); m.owner = m.last = m.players[5]; __play.log = []; const f = __play.input.press.bind(__play.input); __play.input.press = (k) => { __play.log.push(k); f(k); }; }); await pg.waitForFunction(() => __play.hud.pad.dataset.m === 'atk'); await wait(250); };
+    const at = (k) => pg.evaluate((k) => { const r = __play.hud.btn[k].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }, k), hit = async (x, y) => { await pg.evaluate(() => { __play.log.length = 0; }); await touch('touchStart', [[x, y, 1]]); await wait(40); await touch('touchEnd', []); await wait(40); return pg.evaluate(() => [__play.log[0] || '', Object.keys(__play.input.act).length]); };
+    await start(); const [px, py, pr] = await at('pass'), [sx, sy, sr] = await at('shoot'), g = Math.hypot(sx - px, sy - py), u = [(sx - px) / g, (sy - py) / g];
+    assert.deepEqual(await hit(px, py), ['pass', 0]); assert.deepEqual(await hit(px + u[0] * (pr + 4), py + u[1] * (pr + 4)), ['pass', 0]); assert.deepEqual(await hit(sx - u[0] * (sr + 4), sy - u[1] * (sr + 4)), ['shoot', 0]); assert.deepEqual(await hit(sx, Math.min(842, sy + sr + 22)), ['shoot', 0]); assert.deepEqual(await hit(px - pr - 30, py), ['', 0]); await shot('pad-atk');
+    await touch('touchStart', [[90, 700, 1]]); await wait(40); assert.ok(await pg.evaluate(() => __play.input.stickId != null)); await touch('touchEnd', []);
+    await pg.evaluate(() => { const m = __play.m; m.owner = m.last = m.players[10]; }); await pg.waitForFunction(() => __play.hud.pad.dataset.m === 'def'); await wait(200); assert.ok((await at('pass'))[2] > (await at('shoot'))[2]); await shot('pad-def');
+    await pg.evaluate(() => { __app.endPlay(); __app.go('settings'); }); await tap('ボタンの並べ方と大きさ'); await wait(300); await tap('弧'); await wait(200); await tap('ためす'); let n = 0; for (; n < 10; n++) { const [x, y] = await pg.evaluate(() => { const r = document.querySelector('.padtry .aim').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await pg.touchscreen.tap(x, y); await wait(30); } assert.match(await pg.textContent('.padnote'), /10回中10回/); await shot('pad-try'); assert.equal((await data()).set.lay, 'arc');
+    await start(); assert.ok((await at('shoot'))[1] < (await at('pass'))[1] - 60);
   },
   async resize() { await tap('クイックマッチ'); await wait(200); await tap('このチームでいく'); await wait(200); await tap('キックオフ'); await inPlay(); await pg.evaluate(() => { __play.begin(); sim(6); }); for (const [w, h, n] of [[844, 390, 'land'], [320, 568, 'tiny'], [820, 1180, 'tablet'], [390, 844, 'back']]) { await pg.setViewportSize({ width: w, height: h }); await wait(700); await shot('rs-' + n); assert.ok(['play', 'goal', 'replay'].includes(await pg.evaluate(() => __play.state))); } }, // 途中で点が入ることもある
 };

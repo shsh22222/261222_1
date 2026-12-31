@@ -4,6 +4,7 @@ import { F } from '../sim/match.js';
 import { planRelay } from '../sim/relay.js';
 import { audio } from '../audio/audio.js';
 import { buzz } from './dom.js';
+import { nearBtn } from './pad.js';
 
 const KEYS = { KeyJ: 'pass', KeyK: 'shoot', KeyL: 'through', KeyI: 'feint', Space: 'zone' };
 const DEF = { pass: 'press', shoot: 'tackle', through: 'switch', feint: 'feint', zone: 'zone' }; // 守備時の意味
@@ -17,7 +18,7 @@ export class Input {
     on(window, 'pointerdown', (e) => { this.at[e.pointerId] = [e.clientX, e.clientY]; }, true);
     on(L, 'pointerdown', (e) => this.down(e)); on(window, 'pointermove', (e) => this.move(e)); on(window, 'pointerup', (e) => this.up(e)); on(window, 'pointercancel', (e) => this.up(e));
     for (const e of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) on(L, e, (ev) => ev.cancelable && ev.preventDefault(), { passive: false });
-    for (const [k, el] of Object.entries(this.hud.btn)) { on(el, 'pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audio.unlock(); this.act[e.pointerId] = { k, x: e.clientX, y: e.clientY }; el.classList.add('hit'); this.press(k); }); }
+    for (const [k, el] of Object.entries(this.hud.btn)) on(el, 'pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.hit(nearBtn(this.hud.btn, e.clientX, e.clientY) || k, e); }); // ブラウザが隣のボタンへ吸い寄せることがあるので、座標から選び直す
     on(window, 'keydown', (e) => this.key(e, true)); on(window, 'keyup', (e) => this.key(e, false)); on(window, 'blur', () => this.releaseAll());
   }
   dispose() { for (const f of this.off) f(); }
@@ -25,6 +26,7 @@ export class Input {
   map(k) { return this.m.attacking || this.m.phase === 'set' ? k : DEF[k]; }
   press(k) { const a = this.map(k); this.held = this.held || {}; this.held[k] = a; if (this.p.paused || this.p.busy) return; this.m.press(a); buzz(a === 'zone' ? 40 : 8); }
   release(k, fl = null) { const a = this.held?.[k]; if (!a) return; delete this.held[k]; if (!this.p.paused && !this.p.busy) this.m.releaseBtn(a, fl); else this.m.held[a] = 0; this.hud.btn[k]?.classList.remove('hit'); }
+  hit(k, e) { audio.unlock(); this.act[e.pointerId] = { k, x: e.clientX, y: e.clientY }; this.hud.btn[k].classList.add('hit'); this.press(k); }
   releaseAll() { for (const k of Object.keys(this.held || {})) this.release(k); this.keys.clear(); this.stickId = null; this.sx = this.sy = 0; this.hud.stick(null); }
 
   down(e) {
@@ -32,8 +34,9 @@ export class Input {
     const S = this.m.special;
     if (S && S.stage !== 'cut' && !this.p.paused) { if (S.mode === 'draw' && S.stage === 'aim') { this.stroke = { id: e.pointerId, pts: [[e.clientX, e.clientY]], t: performance.now() }; } else if (S.mode === 'save') this.grab(e); return; }
     if (S && S.kind === 'shot') { this.grab(e); return; }
-    if (this.stickId != null) return;
-    const left = this.p.app.data.set.left, w = innerWidth, x = e.clientX; if (left ? x < w * 0.42 : x > w * 0.58) return;
+    const w = innerWidth, x = this.p.app.data.set.left ? w - e.clientX : e.clientX, k = this.hud.c.show ? nearBtn(this.hud.btn, e.clientX, e.clientY, x > w * 0.5) : null; // x: スティック側の端からの距離
+    if (k) { this.hit(k, e); return; } // ボタンのすき間や外側に触れても、いちばん近いボタンを押したことにする
+    if (this.stickId != null || x > w * 0.58) return;
     this.stickId = e.pointerId; this.bx = e.clientX; this.by = e.clientY; this.sx = this.sy = 0; this.hud.stick(this.bx, this.by, 0, 0);
   }
   move(e) {
@@ -127,7 +130,7 @@ export class Input {
   }
   rebase(id, x, y) { const a = this.m.saveAim || { x: 0, y: 1 }; this.gp[id] = { x, y, ax: a.x, ay: a.y }; }
   glove(e) {
-    const q = this.gp[e.pointerId]; if (q.abs) return this.saveTo(e);
+    const q = this.gp[e.pointerId]; if (q.abs) return this.saveTo(e); if (this.m.special.stage === 'cut') { q.x = e.clientX; q.y = e.clientY; return; } // 走っていた指の勢いでは動かさない。球が飛び始めてから
     const dx = e.clientX - q.x, dy = e.clientY - q.y; if (!q.go && hyp(dx, dy) < 4) return; if (!q.go) { q.go = 1; const n = this.m.saveAim; if (n) { q.ax = n.x; q.ay = n.y; } } // 置いただけの指の揺れは無視
     this.setHands(q.ax + dx * 0.062, q.ay - dy * 0.034);
     const a = this.m.saveAim; q.ax = a.x; q.ay = a.y; q.x = e.clientX; q.y = e.clientY; // 端で余った動きをため込まない

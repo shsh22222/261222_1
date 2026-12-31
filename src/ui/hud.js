@@ -2,17 +2,16 @@
 import { starById } from '../data/stars.js';
 import { finishById } from '../sim/finish.js';
 import { h, clear, icon, shirt, btn } from './dom.js';
+import { makePad, setMode } from './pad.js';
 import { F, SWEET } from '../sim/match.js';
 import { mainColor, luma } from '../data/teams.js';
 import { clamp, clamp01, hyp } from '../core/math.js';
 
-const LBL = { atk: { pass: 'パス', shoot: 'シュート', through: 'スルー', feint: 'かわす' }, def: { pass: 'プレス', shoot: 'タックル', through: '切替', feint: '' }, throw: { pass: '投げる', shoot: '', through: '', feint: '' }, corner: { pass: '短く', shoot: '蹴る', through: '', feint: '' }, kick: { pass: 'パス', shoot: '大きく', through: '', feint: '' }, gk: { pass: 'パス', shoot: '大きく', through: '', feint: '' } };
 export class Hud {
   constructor(play) {
     this.p = play; const { m, app } = play, kits = play.kits, set = app.data.set;
     this.col = kits.map(mainColor); this.fg = this.col.map((c) => (luma(c) > 0.55 ? '#17181c' : '#ffffff'));
-    const B = (k) => h('button', { class: 'pb pb-' + k, type: 'button' }, h('span', null, ''));
-    this.btn = { pass: B('pass'), shoot: B('shoot'), through: B('through'), feint: B('feint'), zone: h('button', { class: 'zb', type: 'button', 'aria-label': '必殺シュート 一蹴' }, h('i'), h('b', null, '一蹴')) };
+    const pad = makePad(set); this.btn = pad.b; this.pad = pad.el;
     this.btn.shoot.append(h('i')); const w = m.sweetW(); this.btn.shoot.style.setProperty('--sa', SWEET - w); this.btn.shoot.style.setProperty('--sb', SWEET + w); // 芯の範囲を、力の輪の上に示す
     this.layer = h('div', { class: 'touch' }); this.knob = h('i'); this.base = h('div', { class: 'stick' }, this.knob); this.cv = h('canvas', { class: 'pen' });
     this.sc = [0, 1].map(() => h('b', null, '0')); this.clk = h('span', { class: 'clk' }, "0'"); this.radar = h('canvas', { class: 'radar', width: 92, height: 142 });
@@ -22,7 +21,6 @@ export class Hud {
     this.ptn = h('b'); this.pta = h('i'); this.pt = h('div', { class: 'pto' }, this.pta, this.ptn);
     this.tb = h('div', { class: 'tbar' }, h('i')); this.wip = h('div', { class: 'wipe' }, h('i'), h('i'), h('i')); this.so = h('div', { class: 'sorow' }); this.coachEl = h('div', { class: 'coach' });
     this.pauseB = btn('pz', icon('pause', 26, 4), () => play.pause(), { aria: '一時停止' });
-    this.pad = h('div', { class: 'pad' }, this.btn.feint, this.btn.through, this.btn.pass, this.btn.shoot, this.btn.zone);
     this.el = h('div', { class: 'hud' + (set.left ? ' left' : '') + (play.cfg.tutorial ? ' tut' : ''), style: { '--k': set.size, '--c0': this.col[0], '--c0f': this.fg[0], '--c1': this.col[1], '--c1f': this.fg[1] } }, this.layer, this.cv, this.pt, this.tag, this.base, this.radar, this.bar, this.line, this.pad, this.pop, this.hin, this.tb, this.so, this.coachEl, this.pauseB, this.big, this.wip);
     app.root.append(this.el); this.mode = ''; this.c = {}; this.stick(null); if (matchMedia('(hover:hover) and (pointer:fine)').matches) { for (const [k, t] of [['pass', 'J'], ['shoot', 'K'], ['through', 'L'], ['feint', 'I'], ['zone', '␣']]) this.btn[k].append(h('kbd', null, t === '␣' ? 'Space' : t)); }
   }
@@ -50,7 +48,7 @@ export class Hud {
     const J = this.p.cfg.countdown; this.set('clk', J ? `残り ${Math.max(0, Math.ceil(m.halfSec - m.clock))}` : m.o.noClock ? '' : `${m.half === 1 ? '前半' : '後半'} ${m.minute}分`, (x) => (this.clk.textContent = x));
     const sm = m.phase === 'set' && m.set && m.isUser(m.set.taker) ? (m.set.type === 'throw' ? 'throw' : m.set.type === 'corner' ? 'corner' : 'kick') : m.owner?.gk && m.isUser(m.owner) ? 'gk' : m.attacking ? 'atk' : 'def';
     const show = play && !this.p.demo && ['play', 'set', 'kickoff', 'out'].includes(m.phase);
-    this.set('mode', sm, (x) => { for (const k of ['pass', 'shoot', 'through', 'feint']) { const t = LBL[x][k]; b[k].firstChild.textContent = t; b[k].classList.toggle('none', !t); b[k].setAttribute('aria-label', t); } this.pad.dataset.m = x; });
+    this.set('mode', sm, (x) => { setMode(this.pad, b, x); });
     this.set('show', show, (x) => this.el.classList.toggle('noctl', !x)); this.set('sp', S ? S.mode : '', (x) => (this.el.dataset.sp = x));
     const o = m.owner, inr = !!o && o === m.ctrl && !o.gk && m.phase === 'play' && hyp(o.x * 1.25, F.HL - o.z * m.dir(o.team)) < 17; this.set('inr', inr, (x) => b.shoot.classList.toggle('near', x)); // ねらえる距離に入ったらシュートを光らせる
     const ch = m.charge(); this.set('ch', Math.round(ch * 50), () => { b.shoot.style.setProperty('--p', ch); b.shoot.classList.toggle('over', ch > 0.88); b.shoot.classList.toggle('chg', ch > 0); b.shoot.classList.toggle('core', Math.abs(ch - SWEET) < m.sweetW()); });

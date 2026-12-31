@@ -155,10 +155,10 @@ export function keeperContact(m, ox, oy, oz) {
     if (S && S.gk && S.gk.user) {
       if (S.gk.checked) return false;
       const a = m.saveAim || { x: 0, y: 1 }, c = S.cross, left = (-s * F.HL - b.z) * -s, d = hyp(a.x - c.x, (a.y - c.y) * 0.9);
-      if (S.ft >= S.T * 0.9 || left < 0.6) S.gk.best = Math.min(S.gk.best ?? 9, d);
+      if (S.ft >= S.T * 0.9 || left < 0.6) { S.gk.best = Math.min(S.gk.best ?? 9, d); const e = segDist(c.x, c.y, g.x, 0.95, clamp(a.x, g.x - 0.9, g.x + 0.9), clamp(a.y, 0.4, 1.7)).d; if (e < 0.36 && S.kind === 'shot') S.gk.body = true; } // body: 手には当たらなくても、体の幅に来た球（流れの中だけ。PKと強襲は指しだい）
       if (left > 0.06) return false;
       S.gk.checked = true;
-      const k = S.gk.best; S.off = k - S.gk.r;
+      const k = S.gk.auto || S.gk.body ? Math.min(S.gk.best, S.gk.r * 0.8) : S.gk.best; S.off = k - S.gk.r;
       m.ev('savetry', { d: k, r: S.gk.r });
       if (k < S.gk.r && Math.abs(c.x) < F.GW + 0.2 && c.y < F.GH + 0.2) { b.x = c.x; b.y = c.y; b.z = -s * (F.HL - 0.25); save(m, g, k < S.gk.r * (m.level < 2 ? 0.55 : 0.42), s, c.x - g.x, 26); return true; }
       return false;

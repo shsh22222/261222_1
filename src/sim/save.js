@@ -3,17 +3,17 @@
 import { clamp, clamp01, lerp, hyp, damp } from '../core/math.js';
 import { F, BR } from './ball.js';
 
-// 難しさごと: time=球が届くまでの実時間 r=グローブの大きさ mark=着弾点が見え始める時点(飛行の割合) auto=何もしないときに止める率
+// 難しさごと: time=球が届くまでの実時間 r=グローブの大きさ mark=着弾点が見え始める時点(飛行の割合) self=体の近くに来た球を、指が間に合わなくてもキーパーが自分で止める率（遠いほど下がる）
 export const SAVE = [
-  { time: 1.5, r: 1.1, mark: 0.12, auto: 0.36 },
-  { time: 1.2, r: 0.86, mark: 0.3, auto: 0.14 },
-  { time: 1.12, r: 0.83, mark: 0.33, auto: 0.14 },
-  { time: 1.04, r: 0.8, mark: 0.37, auto: 0.18 },
-  { time: 0.98, r: 0.76, mark: 0.4, auto: 0.13 },
-  { time: 0.92, r: 0.73, mark: 0.43, auto: 0.1 },
-  { time: 0.86, r: 0.7, mark: 0.46, auto: 0.08 },
+  { time: 1.5, r: 1.1, mark: 0.12, self: 0.96 },
+  { time: 1.2, r: 0.86, mark: 0.3, self: 0.86 },
+  { time: 1.12, r: 0.8, mark: 0.33, self: 0.72 },
+  { time: 1.04, r: 0.73, mark: 0.37, self: 0.6 },
+  { time: 0.98, r: 0.7, mark: 0.4, self: 0.53 },
+  { time: 0.92, r: 0.69, mark: 0.43, self: 0.48 },
+  { time: 0.86, r: 0.67, mark: 0.46, self: 0.42 },
 ];
-const NEAR = [1.1, 0.62, 0.62, 0.62, 0.62, 0.58, 0.55]; // キーパーが必ず取る横幅
+const NEAR = [1.3, 0.95, 0.85, 0.75, 0.68, 0.62, 0.58]; // キーパーが必ず取る横幅
 const P = [];
 
 // ゴール線を越える場所と時刻
@@ -48,10 +48,12 @@ function beginSave(m, c, s) {
   const shooter = m.last.team !== m.user ? m.last : m.shotBy || m.last;
   // 遠くからの球ほど見やすく、届きやすい
   const far = clamp01((hyp(shooter.x - c.x, shooter.z - s * F.HL) - 9) / 16);
-  // 何もしなければキーパー任せ。隅ほど止まりにくい
-  const corner = clamp01(Math.abs(c.x) / F.GW) * 0.6 + clamp01(c.y / F.GH) * 0.25, auto = m.rng.chance(clamp01((L.auto + far * 0.3) * (0.7 + gs * 0.5) * (1.45 - corner)));
+  // 立っている所のほうが球に近ければ、そこから動かさない。中央へ戻したせいで正面の球が遠くなるのを防ぐ
+  const mid = clamp(g.x * 0.45, -1.3, 1.3), at = Math.abs(g.x - c.x) < Math.abs(mid - c.x) ? clamp(g.x, -2.4, 2.4) : mid, D = Math.abs(at - c.x);
+  // 指が間に合わなくても、体の近くの球にはキーパーが自分で手を出す。1mなら大半、2mで2割ほど、隅は指しだい
+  const auto = m.rng.chance(clamp01(L.self * (clamp(1.45 - D * 0.62, 0.05, 1) + far * 0.2) * (0.75 + gs * 0.35) * (c.y > 1.8 ? 0.8 : 1)));
   m.phase = 'special'; m.pt = 0; m.set = null; m.queue = null;
-  g.x = clamp(g.x * 0.45, -1.3, 1.3); g.z = s * (F.HL - 0.55); g.vx = g.vz = g.dx = g.dz = 0; g.react = null; m.setState(g, 'run'); g.h = Math.atan2(m.ball.x - g.x, m.ball.z - g.z); g.face = null;
+  g.x = at; g.z = s * (F.HL - 0.55); g.vx = g.vz = g.dx = g.dz = 0; g.react = null; m.setState(g, 'run'); g.h = Math.atan2(m.ball.x - g.x, m.ball.z - g.z); g.face = null;
   const aim = (m.saveAim = again && m.saveAim ? { ...m.saveAim } : { x: g.x, y: 1.05 });
   m.special = { kind: 'shot', mode: 'save', team: 1 - m.user, shooter, stage: 'cut', rt: again ? 1 : 0, ft: 0, T: Math.max(0.05, c.t), cross: { x: c.x, y: c.y }, block: 0.7, aim0: aim, slow: clamp(c.t / L.time, 0.03, 0.62), mark: L.mark * (1 - far * 0.6), gk: { user: true, r: lerp(0.84, 1.06, gs) * L.r * m.fx[g.team].hand * (1 + far * 0.3), auto } };
   m.ts = 0.03;
@@ -74,7 +76,7 @@ export function saveSim(m, S, dt) {
   if (m.saveAim === S.aim0 && S.stage === 'fly') {
     const u = clamp01((S.ft / S.T - 0.3) / 0.45), c = S.cross, off = S.gk.auto ? 0 : (S.gk.r + 0.45) * (c.x > 0 ? -1 : 1), a = S.aim0;
     a.x = lerp(a.x, c.x + off, u * 0.2); a.y = lerp(a.y, c.y, u * 0.2);
-  }
+  } else if (S.gk.auto && S.stage === 'fly' && S.ft > S.T * 0.72) { const a = m.saveAim, c = S.cross; m.saveAim = { x: lerp(a.x, c.x, 0.3), y: lerp(a.y, c.y, 0.3) }; } // 指がずれていても、最後はキーパーが自分で手を伸ばす
   m.specialKeeper(dt);
   if (S.ft > S.T + 0.3) finishSave(m);
 }
