@@ -1,4 +1,5 @@
 // 世界の名手80人。名前も経歴もすべて架空で、実在の選手とは関係ない
+import { ageTop } from './age.js';
 // 見た目 [肌, 髪型, 髪色, まゆ, 口, 身長, ひげ, 体の幅, くつ, 小物, 小物の色]
 const S = (g, id, name, nick, c, pos, age, ov, pot, gt, tr, wish, look, t) => ({ g, id, name, nick, c, pos, age, ov, pot, gt, tr: tr.split(' '), wish: wish.split(':').map((v, i) => (i ? +v : v)), look: { skin: look[0], hair: look[1], hc: look[2], brow: look[3], mouth: look[4], h: look[5], beard: look[6], b: look[7], boot: look[8], ...(look[9] ? { ac: look[9], acc: look[10] || 0 } : {}) }, t });
 export const STARS = [
@@ -84,13 +85,16 @@ export const STARS = [
   S('jp', 'iwa', '岩城 鉄平', '石垣', '日本', 'GK', 30, 71, 76, 'late', 'hand feed', 'md:2', [1, 0, 0, 3, 1, 1.05, 0, 1.08, '#8b98a5'], '石垣の町の生まれ。すきまなく積むのが、守備のこつだと言う'),
   S('jp', 'haj', '一 颯太', '一番のり', '日本', 'FW', 17, 47, 86, 'early', 'first snap', 'trust:50', [1, 14, 0, 0, 2, 0.95, 0, 0.94, '#f3c62f', 6, 0], '名字は「はじめ」と読む。何でも一番でないと気がすまない'),
   S('jp', 'uta', '歌川 弦', '祭り太鼓', '日本', 'MF', 26, 62, 72, 'std', 'mood iron', 'fan:2', [2, 16, 0, 3, 2, 0.99, 0, 1.04, '#c8202f', 1, 2], '走るリズムが太鼓のようで、スタンドの手拍子が自然にそろう'),
-  S('jp', 'sab', '鯖江 理人', '眼鏡の司令官', '日本', 'MF', 23, 55, 80, 'late', 'eye cross', 'an:2', [0, 0, 0, 1, 1, 0.98, 0, 0.94, '#37a6d8', 2, 1], '眼鏡は12本持っている。雨の日用、雪の日用、勝ちたい日用'),
+  S('jp', 'sab', '鯖江 理人', '眼鏡の司令官', '日本', 'MF', 18, 55, 82, 'late', 'eye cross', 'an:2', [0, 0, 0, 1, 1, 0.98, 0, 0.94, '#37a6d8', 2, 1], '眼鏡は12本持っている。雨の日用、雪の日用、勝ちたい日用'),
   S('jp', 'oni', '鬼怒川 猛', '急流', '日本', 'DF', 21, 52, 83, 'std', 'hunt turn', 'tr:2', [2, 6, 5, 3, 1, 1.01, 0, 1.05, '#1f8a84'], '止めようとすると流される。味方もときどき流される'),
   S('jp', 'hok', '北斗 七星', '道しるべ', '日本', 'DF', 24, 75, 88, 'std', 'eye wall', 'cup:1', [0, 9, 6, 1, 0, 1.03, 0, 1.0, '#272d63'], '迷った味方は、まず彼を見る。いつも同じ場所に立っている'),
-  S('jp', 'tan', '丹波 小鉄', '豆狸', '日本', 'FW', 25, 45, 66, 'std', 'trick clutch', 'trust:45', [1, 4, 2, 0, 2, 0.93, 0, 1.03, '#9a5a22'], '化かすのがうまい。食事の代金を払ったかどうかも、よく分からない'),
+  S('jp', 'tan', '丹波 小鉄', '豆狸', '日本', 'FW', 18, 45, 82, 'std', 'trick clutch', 'trust:45', [1, 4, 2, 0, 2, 0.93, 0, 1.03, '#9a5a22'], '化かすのがうまい。食事の代金を払ったかどうかも、よく分からない'),
 ];
 // 細かいポジション、ほかにこなせる位置、利き足、逆足の精度、プレースタイル
 for (const l of 'ven CF AT R 3 poach|ped WG OM R 4 cut|cam OM DM L 3 maker|tal CB DM R 1 hunter|qui GK - R 2 guard|sol AT WG L 1 cut|inc WG OM R 2 box2|tro SB CB R 1 lap|mir AT CF R 3 poach|bri WG AT L 2 wide|nor GK - R 1 guard|vin DM WG R 3 box2|cas DM OM R 3 regista|mar CF AT R 2 fin|eis CB - R 3 regista|kas CB SB R 2 stay|san CF - R 2 fin|val OM AT L 3 maker|mon GK - L 3 sweep|tho CF WG R 2 poach|haz SB DM R 3 lap|fli CB - L 2 step|vra DM CB R 2 hunter|hav OM - L 3 maker|zwi DM OM R 4 box2|adu WG CF R 3 cut|kan CB - R 1 stay|wah DM OM L 3 regista|oko WG CF R 1 wide|saf GK - R 3 sweep|kua CF - R 1 target|geb DM SB R 2 hunter|mah OM WG L 1 late|han SB CB R 2 step|sou DM OM R 2 box2|car CB - R 1 step|slv AT CF R 4 fin|brd GK - L 2 guard|rat CF AT L 3 fin|wol CB DM R 2 stay|gal WG AT R 3 cut|ara OM DM L 3 late|dor CB - R 1 step|yac OM WG R 2 drop|pet CB DM R 2 stay|est GK - R 3 sweep|zic WG CF R 1 wide|orl AT CF R 3 decoy|bje CB SB R 1 stay|tur DM OM R 3 regista|pol CF AT R 2 dog|por CF WG R 4 fin|aus OM DM R 3 maker|gre GK - R 2 sweep|sco DM - R 1 hunter|irl CF AT L 2 poach|ukr SB CB R 1 inv|ser CB DM R 3 step|sah OM WG R 4 maker|cap CB SB R 2 hunter|zan WG AT L 2 cut|alg WG OM L 1 wide|cmr GK - R 1 guard|bot DM CB R 2 anchor|gan CB - R 1 stay|vie WG CF R 2 decoy|nzl GK - L 3 long|ind OM AT R 3 late|aka CF WG R 3 poach|kos CB - R 1 stay|min DM OM R 4 regista|kum CF - R 1 target|tsk OM - L 3 maker|iwa GK - R 1 long|haj AT CF R 2 dog|uta DM OM R 2 box2|sab DM OM R 3 maker|oni SB CB R 1 lap|hok CB DM L 3 regista|tan AT OM R 3 decoy'.split('|')) { const [id, ro, r2, ft, wf, ps] = l.split(' '); Object.assign(STARS.find((s) => s.id === id), { ro, r2: r2 === '-' ? [] : [r2], ft, wf: +wf, ps }); }
+// 名手の力の基準。上の表は開きを決める元の値で、ここで世界の名手にふさわしい高さへ上げる。大人は74から、伸びしろは88から98、若手も同じ年のふつうの選手より上
+const up = (v) => Math.min(98, Math.round(74 + (v - 62) * 0.75));
+for (const s of STARS) { s.ov0 = s.ov; s.pot = Math.round(88 + (s.pot - 66) * 0.345); s.ov = s.age >= 23 ? up(s.ov) : Math.round(Math.min(ageTop(s) + 6, Math.max(53 + (s.ov - 47) * 1.1, s.age >= 19 ? ageTop({ age: s.age }) - 4 : 0))); s.pot = Math.max(s.pot, s.ov); }
 export const starById = (id) => STARS.find((s) => s.id === id);
 // スカウトを送る地域。r: ふつうの選手の名前と国
 export const AREAS = {

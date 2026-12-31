@@ -52,6 +52,6 @@ export function choose(p, t, all) { const a = DIR[t]; if (!a || p.pos === 'GK') 
 // ---- 長く戦う名手 ----
 // 名手は体が落ちはじめるのが3年遅く、引退も3年遅い。長所は、だれでも衰えにくい
 export const lateBy = (p) => (p.star ? 3 : 0);
-// 名手は、いまの伸びしろを超えて96まで育つ。クラブが大きくなっても先発を争える
-export const ceil = (p) => (p.star ? Math.max(p.pot, 96) : p.pot);
+
+export const ceil = (p) => p.pot;
 export const prime = (p) => { const e = tilt(p); if (!e) return p.star ? ['gk'] : []; return STAT.filter((k) => e[k] >= 6).sort((a, b) => e[b] - e[a]).slice(0, 2); };

@@ -1,7 +1,10 @@
 // 年齢と育ち方: 10代は大きく、20代半ばはゆっくり伸び、27歳ごろに頂点へ着く。30代は脚から先に落ち、読みとパスはしばらく伸びる
-// 頂点に着く年齢のずれ。キーパーと名手は遅い
-const off = (p) => ({ early: -2, late: 2 }[p.gt] || 0) + (p.pos === 'GK' ? 3 : 0) + (p.star ? 2 : 0);
-export const peakAt = (p) => 27 + off(p);
+// 頂点に着く年齢のずれ。キーパーは遅い。名手は、着く年はふつうと同じで、そのあと2年長くもつ
+const rise = (p) => ({ early: -2, late: 2 }[p.gt] || 0) + (p.pos === 'GK' ? 3 : 0), off = (p) => rise(p) + (p.star ? 2 : 0);
+export const peakAt = (p) => 27 + rise(p);
+// その年齢で出せる力の目安（16歳から）。若いのに完成している選手を作らないための線。天才と名手は上、晩成は下。pre は、線ができる前から強かった選手のぶん
+const TOP = [60, 64, 68, 72, 76, 80, 83, 86, 89, 92, 95];
+export const ageTop = (p) => (p.age >= 27 ? 99 : TOP[Math.max(0, p.age - 16)] + ({ gen: 5, early: 3, late: -2 }[p.gt] || 0) + (p.star ? 5 : 0) + (p.pre || 0));
 const at = (p) => (p.age ?? 27) - off(p); // ふつうの選手なら何歳にあたるか
 // 頂点までに残しておく伸びしろ。この分は、年を重ねないと出てこない
 export const later = (p) => { const d = peakAt(p) - (p.age ?? 99); return d <= 0 ? 0 : Math.min(12, 0.3 * d ** 1.6); };

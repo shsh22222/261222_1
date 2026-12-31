@@ -2,7 +2,7 @@
 import { PLAY, ROLES } from '../src/data/roles.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as C from '../src/modes/career.js'; import * as W from '../src/modes/world.js';
-import { STARS, starById } from '../src/data/stars.js'; import { TRAITS, GROW, traitFx } from '../src/data/traits.js';
+import { move } from '../src/data/stat.js'; import { STARS, starById } from '../src/data/stars.js'; import { TRAITS, GROW, traitFx } from '../src/data/traits.js';
 import { NATIONS, CLUBS, overall, teamById } from '../src/data/teams.js';
 const kit = teamById('sak').home, club = (seed = 5) => C.createClub({ name: 'テスト', short: 'テスト', kit, away: kit, seed });
 
@@ -12,7 +12,7 @@ test('名手: 80人の値がそろい、名前も異名も重ならない', () =
   for (const s of STARS) { const p = W.starPlayer(s); assert.equal(overall(p), s.ov, s.name); assert.ok(s.pot >= s.ov && s.pot <= 98 && GROW[s.gt] && !used.has(s.name)); assert.ok(W.wishText(s).length > 5); for (const t of s.tr) assert.ok(TRAITS[t].pos.includes(s.pos), s.name + t); assert.ok(ROLES[s.ro].pos.includes(s.pos) && PLAY[s.ps].ro.includes(s.ro) && /^[RL]$/.test(s.ft) && s.wf >= 1 && s.wf <= 4 && s.r2.every((k) => ROLES[k] && k !== s.ro), s.name); }
 });
 test('名手: 望みがかなうまでは80で止まり、かなうと100まで進み、迎えると在籍する', () => {
-  const c = club(); const s = STARS.find((x) => x.id === 'ped'); c.wd.st = { ped: { f: 1, h: 0 } }; c.money = 999999; c.fac.tr = 1; assert.ok(W.setAim(c, 'ped'));
+  const c = club(); const s = STARS.find((x) => x.id === 'ped'); c.wd.st = { ped: { f: 1, h: 0 } }; c.money = 999999; c.fac.tr = 1; assert.equal(W.setAim(c, 'ped'), false, '力の差が大きすぎるうちは、相手にされない'); for (const p of c.squad) move(p, 8); assert.ok(W.setAim(c, 'ped'));
   for (let i = 0; i < 30; i++) W.tickWorld(c, { win: true }); assert.equal(c.wd.st.ped.h, 80); assert.equal(W.signStar(c), null);
   c.fac.tr = 2; for (let i = 0; i < 5; i++) W.tickWorld(c, { win: true }); assert.equal(c.wd.st.ped.h, 100); assert.ok(W.dineCost(s) > 0);
   const p = W.signStar(c); assert.equal(p.star, 'ped'); assert.equal(W.whereIs(c, 'ped'), 'me'); assert.equal(W.album(c), 1); assert.equal(c.wd.aim, null);

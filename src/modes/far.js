@@ -1,6 +1,7 @@
 // 海外リーグと世界一決定戦: 日本一になると招待状が届く。黒潮、太陽、王冠の3リーグを渡り、世界一をめざす。世界一になると、その上の天空リーグが開く
 import { move } from '../data/stat.js';
 import { RNG, clamp, hashStr } from '../core/math.js';
+import { fitAge } from './young.js';
 import { FAR_CLUBS, FORMATIONS, STAT_KEYS, makePlayer, overall, teamById } from '../data/teams.js';
 import { AREAS, STARS } from '../data/stars.js';
 import { detail } from '../data/roles.js';
@@ -39,7 +40,7 @@ const mean = (l) => l.reduce((a, p) => a + overall(p), 0) / l.length;
 const HOMES = {};
 for (const d of FAR) {
   const used = {}; // 初めの40人は、もとからある7クラブの中で決める（前のセーブで、いる場所が変わらないように）
-  for (const s of STARS.filter((x) => LEAGUES[d].g.includes(x.g) && x.ov >= (d ? 80 : 76))) {
+  for (const s of STARS.filter((x) => LEAGUES[d].g.includes(x.g) && x.ov0 >= (d ? 80 : 76))) {
     const ids = STARS.indexOf(s) < 40 ? farIds(d).slice(0, 7) : farIds(d), slot = (id, k) => ['GK', ...FORMATIONS[teamById(id).form].map((f) => f[k])], n = hashStr('home-' + s.id) % ids.length, order = ids.map((_, i) => ids[(i + n) % ids.length]);
     const seek = (k, want) => { for (const id of order) { const u = (used[id] ||= []); if (u.length >= 2) continue; const i = slot(id, k).findIndex((x, j) => x === want && !u.includes(j)); if (i >= 0) { u.push(i); return { id, i }; } } return null; };
     HOMES[s.id] = seek(3, s.ro) || seek(0, s.pos);
@@ -55,7 +56,7 @@ const LAND = Object.entries(AREAS).filter(([k]) => k !== 'jp').flatMap(([, a]) =
 function member(c, t, i) {
   const [pos, , , role] = i ? FORMATIONS[t.form][i - 1] : ['GK', 0, 0, 'GK'], k = c.season + (hashStr(`far${c.seed}-${t.id}-${i}`) % SPAN), gen = Math.floor(k / SPAN), yr = k % SPAN, key = `${t.id}.${i}.${gen}`, n = (c.far.ban || []).filter((x) => x === key).length;
   const r = new RNG(hashStr(`far${c.seed}-${key}-${n}`)), [region, land] = r.chance(0.62) ? [t.region, t.country] : r.pick(LAND), p = detail(makePlayer(r, { pos, str: t.str + CURVE[yr], region, num: [[1], [2, 3, 4], [6, 8, 7], [10, 9, 11]][['GK', 'DF', 'MF', 'FW'].indexOf(pos)][i % 3] || 1 }), role);
-  p.age = r.int(19, 22) + yr; p.c = land; return Object.assign(dress(r, p), { id: `f.${key}.${n}` });
+  p.age = r.int(19, 22); fitAge(p, t.str + CURVE[0]); p.age += yr; p.c = land; return Object.assign(dress(r, p), { id: `f.${key}.${n}` });
 }
 const shift = (p, d) => move(p, d);
 export function farSquad(c, id) {

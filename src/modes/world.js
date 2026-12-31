@@ -6,6 +6,7 @@ import { AREAS, STARS, starById } from '../data/stars.js';
 import { detail } from '../data/roles.js';
 import { TRAITS } from '../data/traits.js';
 import { shape, shine, wayWoo } from './way.js';
+import { sprout } from './young.js';
 import { DIV_NAME, FAC, FAN, GATE, SQUAD_MAX, fanRank, join, price, say, strength } from './career.js';
 
 const r10 = (v) => Math.round(v / 10) * 10;
@@ -43,7 +44,7 @@ export function starPlayer(s) {
 }
 export const starFee = (s) => r10(price(starPlayer(s)) * 0.85);
 // 戦力の差が大きすぎると、まだ相手にしてもらえない
-export const reach = (c) => strength(c) + 14 + Math.min(6, c.honor.length);
+export const reach = (c) => strength(c) + 18 + Math.min(6, c.honor.length);
 export const canAim = (c, s) => stateOf(c, s.id).f && !stateOf(c, s.id).had && !whereIs(c, s.id) && s.ov <= reach(c);
 export function setAim(c, id) { const s = starById(id); if (!s || !canAim(c, s)) return false; c.wd.aim = id; return true; }
 export const dineCost = (s) => Math.max(30, r10(starFee(s) * 0.05));
@@ -67,7 +68,7 @@ function report(c, g) {
   for (let i = 0; i < 3; i++) {
     if (un.length && (i === 0 ? c.wd.n < 1 || r.chance(0.85) : i === 1 && r.chance(0.15 + 0.07 * (c.fac.sc - 1)))) { const s = un.shift(); st(c, s.id).f = 1; list.push({ star: s.id }); continue; }
     const [region, country] = r.pick(a.r), pos = r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW', 'FW']), p = makePlayer(r, { pos, str: clamp(s0 + c.fac.sc + r.gauss() * 4, 38, 86), region, num: r.int(12, 40) });
-    p.age = r.int(16, 21); p.pot = Math.min(95, overall(p) + r.int(10, 24) + (c.fac.sc > 5 ? 4 : 0) + (shape(c, 'sc', 'b') ? 5 : 0)); p.c = country; p.gt = r.pick(['std', 'std', 'std', 'early', 'late', 'gen']);
+    p.age = r.int(16, 21); p.gt = r.pick(['std', 'std', 'std', 'early', 'late', 'gen']); sprout(r, p, overall(p) + r.int(10, 24) + (c.fac.sc > 5 ? 4 : 0) + (shape(c, 'sc', 'b') ? 5 : 0)); p.c = country;
     const can = a.tr.filter((t) => TRAITS[t].pos.includes(pos)), t = can.length ? r.pick(can) : 'hand'; p.tr = [t]; list.push({ p: detail(p) });
   }
   c.wd.n++; c.wd.rep = { g, open: 0, list: r.shuffle(list) }; say(c, `${a.name}からスカウトが帰ってきた`, 1);
@@ -85,13 +86,13 @@ export function tickWorld(c, { win, draw, cup }) {
 // 最初から、手の届きそうな名手のうわさを3人ぶん知っている。1人は、いますぐ来てくれそうな人にする
 export function newWorld(c) {
   c.wd = { trip: null, rep: null, st: {}, aim: null, dined: 0, n: 0 }; const s0 = strength(c), r = new RNG(hashStr(`wd${c.seed}`)), used = new Set(), know = (s) => { if (!s) return; used.add(s.g); Object.assign(st(c, s.id), { f: 1, h: 45 }); };
-  know(r.pick(STARS.filter((s) => s.ov >= s0 && s.ov <= s0 + 13 && wishOk(c, s)).slice(0, 4)));
+  know(r.pick(STARS.filter((s) => s.ov >= s0 && s.ov <= s0 + 17 && wishOk(c, s)).slice(0, 4)));
   for (const [s] of STARS.map((s) => [s, Math.abs(s.ov - s0 - 11) + r.next() * 5]).sort((a, b) => a[1] - b[1])) if (used.size < 3 && !used.has(s.g)) know(s);
 }
 // 開幕前、1部のクラブが海外から名手を連れてくることがある。3年で海外へ戻る
 export function rivalStar(c, r) {
   let n = 0; for (const id in c.w.sq) for (const p of c.w.sq[id]) if (p.star) n++; if (c.season < 2 || n >= 3 || !r.chance(0.65)) return;
-  const l = STARS.filter((s) => s.ov >= 76 && s.id !== c.wd.aim && !whereIs(c, s.id)), clubs = Object.keys(c.w.div).filter((id) => c.w.div[id] === 1 && !c.w.sq[id].some((p) => p.star)); if (!l.length || !clubs.length) return;
+  const l = STARS.filter((s) => s.ov0 >= 76 && s.id !== c.wd.aim && !whereIs(c, s.id)), clubs = Object.keys(c.w.div).filter((id) => c.w.div[id] === 1 && !c.w.sq[id].some((p) => p.star)); if (!l.length || !clubs.length) return;
   const s = r.pick(l), id = r.pick(clubs), sq = c.w.sq[id], i = sq.map((p, k) => [p, k]).filter(([p]) => p.pos === s.pos).sort((a, b) => (b[0].ro === s.ro) - (a[0].ro === s.ro) || overall(a[0]) - overall(b[0]))[0]?.[1]; if (i == null) return;
   sq[i] = { ...starPlayer(s), num: sq[i].num, id: 'w' + c.w.uid++ }; st(c, s.id).f = 1; return { s, id };
 }

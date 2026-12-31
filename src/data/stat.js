@@ -1,6 +1,6 @@
 // 細かい能力。まとめの値（速さ、シュート、パス、ドリブル、守備、体、GK）の下に、試合の別々の場面で効く項目がある
 // 中の値(12〜115)と、画面の値(〜99)は目盛りが違う。70より上はゆるやかに上がるので、99は本当の長所だけに付く
-import { later } from './age.js';
+import { ageTop, later } from './age.js';
 import { clamp, hashStr, RNG } from '../core/math.js';
 import { base, overall } from './teams.js';
 
@@ -40,10 +40,11 @@ export function matchSt(p, up = 0) { const o = {}; for (const f in FAM) if (f !=
 
 // ---- 自分のクラブの選手 ----
 // 細かい値を実際に持たせ、伸びの上限を決める。上限は総合の伸びしろからの差で持つので、伸びしろが広がれば上限も上がる
-export const top = (p) => (p.star ? Math.max(p.pot, 96) : p.pot ?? overall(p));
+export const top = (p) => p.pot ?? overall(p);
 export const capOf = (p, k) => clamp(top(p) + (p.cap?.[keysOf(p).indexOf(k)] ?? 3), 12, MAX);
 // 特訓で伸ばせるのは、いまの年齢の上限まで。頂点の年齢に近づくほど上がる
-export const capNow = (p, k) => Math.min(capOf(p, k), Math.round(capOf(p, k) - later(p)));
+export const line = (p) => Math.min(top(p) - later(p), ageTop(p) + 4); // いまの年齢で届く総合
+export const capNow = (p, k) => Math.min(capOf(p, k), Math.round(capOf(p, k) - top(p) + line(p)));
 export const roomOf = (p, k) => Math.max(0, capOf(p, k) - p.st[k]);
 const MORE = [8, 7, 5, 4, 3, 2, 2, 1, 1, 0, 0, -1, -2], MORE_GK = [7, 5, 3, 2, 1, 0]; // 長所ほど上限が高く、短所はほとんど伸びない
 export function own(p) {
