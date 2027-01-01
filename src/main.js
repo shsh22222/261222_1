@@ -8,7 +8,7 @@ import { SCREENS } from './ui/screens.js';
 import { teamById, squadOf } from './data/teams.js';
 import { myTeam, upgrade } from './modes/career.js';
 
-export const VERSION = '3.3.0';
+export const VERSION = '3.4.0';
 class App {
   constructor() { this.data = load(); upgrade(this.data.club); upgrade(this.data.alt); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
   async boot() {

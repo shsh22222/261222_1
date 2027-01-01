@@ -4,7 +4,8 @@ import { BIAS, STAT_KEYS, makePlayer, overall } from '../data/teams.js';
 import { starTilt } from '../data/shape.js';
 import { MAX } from '../data/limit.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
-import { detail } from '../data/roles.js';
+import { arcOf, quirk } from '../data/arc.js';
+import { ROLES, detail } from '../data/roles.js';
 import { TRAITS } from '../data/traits.js';
 import { shape, shine, wayWoo } from './way.js';
 import { sprout } from './young.js';
@@ -32,6 +33,10 @@ export function whereIs(c, id) {
 }
 export const album = (c) => STARS.filter((s) => stateOf(c, s.id).had).length;
 export const found = (c) => STARS.filter((s) => stateOf(c, s.id).f).length;
+// 異能の図鑑: 迎えたことのある異能の番号を1本の文字列で持つ
+export const arcs = (c) => (c.wd?.arc || '').split(' ').filter(Boolean).length;
+export const hadArc = (c, id) => (c.wd?.arc || '').split(' ').includes(id);
+export const meetArc = (c, p) => { if (p.arc && c.wd && !hadArc(c, p.arc)) c.wd.arc = `${c.wd.arc || ''} ${p.arc}`.trim(); };
 
 const cache = new Map();
 // 名手の選手データ。総合がちょうど ov になるようにそろえる
@@ -63,15 +68,16 @@ export function signStar(c) {
 // ---- スカウトの派遣 ----
 export const tripLen = (c) => (c.fac.sc >= 4 ? 1 : 2); // 帰ってくるまでの節
 export const tripCost = (c, g) => r10(GATE[c.div] * (g === 'jp' ? 0.3 : 0.45) * (1 - 0.08 * (c.fac.sc - 1))); // 国内なら安い
-export function sendTrip(c, g) { const v = tripCost(c, g); if (!AREAS[g] || c.wd.trip || c.money < v) return false; c.money -= v; c.wd.trip = { g, left: tripLen(c) }; return true; }
-function report(c, g) {
+// 探す位置を頼める（ask: 細かい位置。なければおまかせ）
+export function sendTrip(c, g, ask = '') { const v = tripCost(c, g); if (!AREAS[g] || c.wd.trip || c.money < v) return false; c.money -= v; c.wd.trip = { g, left: tripLen(c), ...(ROLES[ask] ? { ask } : {}) }; return true; }
+function report(c, g, ask) {
   const r = new RNG(hashStr(`trip${c.seed}-${c.season}-${c.day}-${g}`)), a = AREAS[g], s0 = strength(c), list = [];
-  const un = STARS.filter((s) => s.g === g && !stateOf(c, s.id).f).map((s) => [s, Math.abs(s.ov - s0 - 7) + r.next() * 10]).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
+  const un = STARS.filter((s) => s.g === g && !stateOf(c, s.id).f).map((s) => [s, Math.abs(s.ov - s0 - 7) + r.next() * 10 - (ask && s.ro === ask ? 12 : 0)]).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
   for (let i = 0; i < 3; i++) {
-    if (un.length && (i === 0 ? c.wd.n < 1 || r.chance(0.85) : i === 1 && r.chance(0.15 + 0.07 * (c.fac.sc - 1)))) { const s = un.shift(); st(c, s.id).f = 1; list.push({ star: s.id }); continue; }
-    const [region, country] = r.pick(a.r), pos = r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW', 'FW']), p = makePlayer(r, { pos, str: clamp(s0 + c.fac.sc + r.gauss() * 4, 38, 86), region, num: r.int(12, 40) });
+    if (un.length && (i === 0 ? c.wd.n < 1 || r.chance(0.92) : i === 1 && r.chance(0.35 + 0.07 * (c.fac.sc - 1)))) { const s = un.shift(); st(c, s.id).f = 1; list.push({ star: s.id }); continue; }
+    const [region, country] = r.pick(a.r), pos = ask ? r.pick(ROLES[ask].pos) : r.pick(['GK', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW', 'FW']), p = quirk(detail(makePlayer(r, { pos, str: clamp(s0 + c.fac.sc + r.gauss() * 4, 38, 86), region, num: r.int(12, 40) }), ask), 45);
     p.age = r.int(16, 21); p.gt = r.pick(['std', 'std', 'std', 'early', 'late', 'gen']); sprout(r, p, overall(p) + r.int(10, 24) + (c.fac.sc > 5 ? 4 : 0) + (shape(c, 'sc', 'b') ? 5 : 0)); p.c = country;
-    const can = a.tr.filter((t) => TRAITS[t].pos.includes(pos)), t = can.length ? r.pick(can) : 'hand'; p.tr = [t]; list.push({ p: detail(p) });
+    const can = a.tr.filter((t) => TRAITS[t].pos.includes(pos)), t = can.length ? r.pick(can) : 'hand'; p.tr = [...new Set([...(arcOf(p)?.tr || []), t])].slice(0, arcOf(p) && r.chance(0.6) ? 1 : 2); list.push({ p: detail(p) });
   }
   c.wd.n++; c.wd.rep = { g, open: 0, list: r.shuffle(list) }; say(c, `${a.name}からスカウトが帰ってきた`, 1);
 }
@@ -82,7 +88,7 @@ export function signFound(c, i) { const x = c.wd.rep?.list[i]; if (!x?.p || c.sq
 export function tickWorld(c, { win, draw, cup }) {
   const o = { aim: null, rep: null }, s = starById(c.wd.aim); c.wd.dined = 0;
   if (s) { if (whereIs(c, s.id)) c.wd.aim = null; else o.aim = warm(c, s, win ? 10 : draw ? 4 : 1); }
-  if (!cup && c.wd.trip && --c.wd.trip.left <= 0) { const g = c.wd.trip.g; c.wd.trip = null; report(c, g); o.rep = g; }
+  if (!cup && c.wd.trip && --c.wd.trip.left <= 0) { const { g, ask } = c.wd.trip; c.wd.trip = null; report(c, g, ask); o.rep = g; }
   return o;
 }
 // 最初から、手の届きそうな名手のうわさを3人ぶん知っている。1人は、いますぐ来てくれそうな人にする

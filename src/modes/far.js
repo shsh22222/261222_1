@@ -4,6 +4,7 @@ import { RNG, clamp, hashStr } from '../core/math.js';
 import { fitAge } from './young.js';
 import { FAR_CLUBS, FORMATIONS, STAT_KEYS, makePlayer, overall, teamById } from '../data/teams.js';
 import { AREAS, STARS } from '../data/stars.js';
+import { quirk } from '../data/arc.js';
 import { detail } from '../data/roles.js';
 import { starPlayer, stateOf, whereIs } from './world.js';
 import { DIV_NAME, dress, say, simScore, standings, teamStr } from './career.js';
@@ -56,7 +57,7 @@ const LAND = Object.entries(AREAS).filter(([k]) => k !== 'jp').flatMap(([, a]) =
 function member(c, t, i) {
   const [pos, , , role] = i ? FORMATIONS[t.form][i - 1] : ['GK', 0, 0, 'GK'], k = c.season + (hashStr(`far${c.seed}-${t.id}-${i}`) % SPAN), gen = Math.floor(k / SPAN), yr = k % SPAN, key = `${t.id}.${i}.${gen}`, n = (c.far.ban || []).filter((x) => x === key).length;
   const r = new RNG(hashStr(`far${c.seed}-${key}-${n}`)), [region, land] = r.chance(0.62) ? [t.region, t.country] : r.pick(LAND), p = detail(makePlayer(r, { pos, str: t.str + CURVE[yr], region, num: [[1], [2, 3, 4], [6, 8, 7], [10, 9, 11]][['GK', 'DF', 'MF', 'FW'].indexOf(pos)][i % 3] || 1 }), role);
-  p.age = r.int(19, 22); fitAge(p, t.str + CURVE[0]); p.age += yr; p.c = land; return Object.assign(dress(r, p), { id: `f.${key}.${n}` });
+  quirk(p); p.age = r.int(19, 22); fitAge(p, t.str + CURVE[0]); p.age += yr; p.c = land; return Object.assign(dress(r, p), { id: `f.${key}.${n}` });
 }
 const shift = (p, d) => move(p, d);
 export function farSquad(c, id) {

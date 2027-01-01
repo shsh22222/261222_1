@@ -767,7 +767,7 @@ export class Match {
       const v = loftVel(ex, ez, b.y, this.cross ? 1.9 : 0.5, T);
       this.release(p, v.vx, v.vy, v.vz, 0);
     } else {
-      const v = (v0 || groundSpeed(d, kind === 'through' ? 5 : 8, this.wet)) * (1 + this.rng.gauss() * 0.03 * lv.err) * (pin ? 1.07 : 1) * (p.gk && p.k.feed ? 1.12 : 1) * (p.k.nee && kind === 'through' ? 1.06 : 1) * (p.k.zing || 1);
+      const v = (v0 || groundSpeed(d, kind === 'through' ? 5 : 8, this.wet)) * (1 + this.rng.gauss() * 0.03 * lv.err) * (pin ? 1.07 : 1) * (p.k.feed ? (p.gk ? 1.12 : 1.06) : 1) * (p.k.nee && kind === 'through' ? 1.06 : 1) * (p.k.zing || 1);
       this.release(p, (ex / d) * v, d > 18 ? 1.4 : 0.2, (ez / d) * v, 0);
     }
     this.cross = false;

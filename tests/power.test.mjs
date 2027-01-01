@@ -1,4 +1,4 @@
-// 上限110、名手120人と伝説の名手、かわすの5つの技、新しい走り方
+// 上限110、名手と伝説の名手、かわすの5つの技、新しい走り方
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as C from '../src/modes/career.js'; import * as W from '../src/modes/world.js';
 import { MAX, TOP_OV } from '../src/data/limit.js'; import { PLAY } from '../src/data/roles.js'; import { STARS, starById } from '../src/data/stars.js';

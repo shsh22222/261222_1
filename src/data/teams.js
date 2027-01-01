@@ -1,4 +1,5 @@
 // チームと選手データ。クラブ名・選手名はすべて架空。
+import { MORE } from './names.js';
 import { detail } from './roles.js';
 import { carve } from './shape.js';
 import { MAX, TOP_OV } from './limit.js';
@@ -203,7 +204,7 @@ export function makeLook(r, region = 'jp') {
 export function makePlayer(r, { pos, str, region = 'jp', name, num }) {
   const st = {};
   STAT_KEYS.forEach((k, i) => { st[k] = Math.round(clamp(str + BIAS[pos][i] + r.gauss() * 4, 12, MAX)); });
-  return carve({ name: name || r.pick(NAMES[region] || NAMES.jp), num, pos, st, look: makeLook(r, region) });
+  return carve({ name: name || randomName(r, region), num, pos, st, look: makeLook(r, region) });
 }
 const NUMS = { GK: [1], DF: [2, 3, 4, 5], MF: [6, 8, 7, 10], FW: [9, 11, 10, 7] };
 const cache = new Map();
@@ -224,7 +225,9 @@ export function squadOf(team) {
   cache.set(team.id, list);
   return list;
 }
-export const randomName = (r, region = 'jp') => r.pick(NAMES[region] || NAMES.jp);
+// クラブの固定の顔ぶれは NAMES だけから作り（並びを変えない）、ほかの選手は足した名前からも選ぶ
+const ALL = Object.fromEntries(Object.entries(NAMES).map(([k, l]) => [k, [...l, ...(MORE[k] || [])]]));
+export const randomName = (r, region = 'jp') => r.pick(ALL[region] || ALL.jp);
 
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 export function colorDist(a, b) {

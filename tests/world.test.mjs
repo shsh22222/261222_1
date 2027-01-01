@@ -6,8 +6,8 @@ import { move } from '../src/data/stat.js'; import { STARS, starById } from '../
 import { NATIONS, CLUBS, overall, teamById } from '../src/data/teams.js';
 const kit = teamById('sak').home, club = (seed = 5) => C.createClub({ name: 'テスト', short: 'テスト', kit, away: kit, seed });
 
-test('名手: 120人の値がそろい、名前も異名も重ならない', () => {
-  assert.equal(STARS.length, 120); for (const k of ['id', 'name', 'nick', 't']) assert.equal(new Set(STARS.map((s) => s[k])).size, 120, k);
+test('名手: 200人の値がそろい、名前も異名も重ならない', () => {
+  assert.equal(STARS.length, 200); for (const k of ['id', 'name', 'nick', 't']) assert.equal(new Set(STARS.map((s) => s[k])).size, 200, k);
   const used = new Set([...NATIONS, ...CLUBS].flatMap((t) => (t.players || []).map((p) => p.name)));
   for (const s of STARS) { const p = W.starPlayer(s); assert.equal(overall(p), s.ov, s.name); assert.ok(s.pot >= s.ov && s.pot <= (s.g === 'le' ? 110 : 104) && GROW[s.gt] && !used.has(s.name)); assert.ok(W.wishText(s).length > 5); for (const t of s.tr) assert.ok(TRAITS[t].pos.includes(s.pos), s.name + t); assert.ok(ROLES[s.ro].pos.includes(s.pos) && PLAY[s.ps].ro.includes(s.ro) && /^[RL]$/.test(s.ft) && s.wf >= 1 && s.wf <= 4 && s.r2.every((k) => ROLES[k] && k !== s.ro), s.name); }
 });
