@@ -254,10 +254,10 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 
 /* 選手 */
 .fce{display:inline-block;border-radius:50%;line-height:0;flex:none}.fce.nst{box-shadow:0 0 0 2.5px #fff,0 0 0 5px #d99c14}
-.pl.f5{grid-template-columns:32px 40px 1fr auto;gap:9px}.pl.f5 .ov2{width:32px;font-size:20px;letter-spacing:-.03em}.pl.f5 b{font-size:15.5px;text-wrap:balance}.pl.f5 .fce.nst{box-shadow:0 0 0 2px #fff,0 0 0 4px #d99c14}
+.pl.f5{grid-template-columns:32px 40px 1fr auto;gap:9px}.pl.f5 .ov2{width:32px;font-size:20px;letter-spacing:-.03em}.pl.f5 .o100{font-size:17px;letter-spacing:-.06em;color:#7a2fd0}.pl.f5 b{font-size:15.5px;text-wrap:balance}.pl.f5 .fce.nst{box-shadow:0 0 0 2px #fff,0 0 0 4px #d99c14}
 .trs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.trs span{background:var(--ink);color:#fff;border-radius:7px;padding:2px 9px;font-size:13px}.trs.note{display:block;text-align:left}.trs.note span{display:block;background:none;color:var(--sub);padding:3px 0;font-size:13.5px;line-height:1.5}.trs.note b{display:inline-block;background:var(--ink);color:#fff;border-radius:7px;padding:1px 9px;margin-right:8px;font-size:13px}
 .mtr{display:block;height:8px;border-radius:8px;background:#dcdcd8;overflow:hidden}.mtr u{display:block;height:100%;background:var(--red);border-radius:8px}.mtr.xp{height:5px;width:64px}.mtr.xp u{background:#1d8a54}.mtr.hot{height:9px}.mtr.hot u{background:#d1477a}
-.pov{font:400 38px/1 var(--d);font-variant-numeric:tabular-nums}
+.pov{font:400 38px/1 var(--d);font-variant-numeric:tabular-nums}.pov.o3{font-size:31px;letter-spacing:-.05em;color:#7a2fd0}.sqmid b.o3{font-size:16px;letter-spacing:-.09em;color:#7a2fd0}.ptop>.pov{min-width:max-content}
 .ply{padding-bottom:0;justify-content:flex-end}.ply>.head{position:absolute;left:calc(var(--l) + 16px);right:calc(var(--r) + 16px);top:calc(var(--t) + 10px)}
 .pnm{color:#fff;margin-bottom:12px;text-shadow:0 2px 6px rgba(0,0,0,.55);flex:none}.pnm span{display:block;font:400 clamp(14px,4.2vw,18px)/1.3 var(--d);color:var(--yel)}.pnm h2{font-size:clamp(23px,7vw,34px)}
 .sheet{flex:none;height:55vh;margin:0 -16px;background:#fff;color:var(--ink);border-radius:20px 20px 0 0;padding:16px 16px calc(var(--b) + 18px)}.sheet h3{font-size:17px;margin:20px 0 6px}.sheet .btn.sub{background:#eceeea}
@@ -425,7 +425,7 @@ tr.me td{background:var(--c,#ef4123);color:var(--cf,#fff)}tr.up td:first-child{b
 .stg{display:grid;gap:5px;margin-top:10px}.stf{display:grid;grid-template-columns:50px 1fr;gap:6px;align-items:center}.stf>small{font-size:12px;font-weight:700;color:var(--sub)}.stc{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.st1{grid-column:span 3}.st1:first-child:nth-last-child(3),.st1:first-child:nth-last-child(3)~.st1{grid-column:span 2;grid-template-columns:1fr}
 .st1{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 4px;background:#eceeea;border:2px solid transparent;border-radius:8px;padding:4px 7px 5px;min-height:38px;color:var(--ink);text-align:left;font-family:inherit}.st1.on{border-color:var(--ink);background:#fff}.st1 span{font-size:12px;font-weight:700;line-height:1.15;letter-spacing:-.03em;white-space:nowrap}.st1 b{font:400 17px var(--d);font-variant-numeric:tabular-nums}
 .st1 i{grid-column:1/-1;position:relative;height:4px;border-radius:4px;background:#d5d8d2;margin-top:3px;display:block;overflow:hidden}.st1 u{position:absolute;inset:0 auto 0 0;background:#3a3d42}.st1 u.mx{background:#f0a898}
-.st1 .g5{color:#c8230a}.st1 .g4{color:#b06a00}.st1 .g3{color:#17713f}.st1 .g2{color:#33363b}.st1 .g1{color:#7d8086}
+.st1 .g6{color:#7a2fd0}.st1 .g5{color:#c8230a}.st1 .g4{color:#b06a00}.st1 .g3{color:#17713f}.st1 .g2{color:#33363b}.st1 .g1{color:#7d8086}
 .trn{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:9px 11px;margin:7px 0 4px}.trn b{font-size:15px}.trn small{display:block;font-size:12.5px;line-height:1.4}.trn .btn{min-width:104px}
 .trn .btn small{font:700 13px/1.2 'Zen Kaku Gothic New',sans-serif;color:inherit;display:inline;margin-right:6px}
 @media (orientation:landscape) and (max-height:560px){.sqpitch .sqov i{display:none}}

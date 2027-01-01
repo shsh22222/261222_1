@@ -2,6 +2,7 @@
 import { RNG, clamp, hashStr } from '../core/math.js';
 import { BIAS, STAT_KEYS, makePlayer, overall } from '../data/teams.js';
 import { starTilt } from '../data/shape.js';
+import { MAX } from '../data/limit.js';
 import { AREAS, STARS, starById } from '../data/stars.js';
 import { detail } from '../data/roles.js';
 import { TRAITS } from '../data/traits.js';
@@ -17,6 +18,7 @@ const WISH = {
   ...Object.fromEntries(['st', 'tr', 'yt', 'md', 'an', 'sc', 'sh'].map((k) => [k, { t: (n) => `${FAC[k].name}がレベル${n}以上のクラブがいい`, ok: (c, n) => c.fac[k] >= n }])),
   fan: { t: (n) => `ファンが${FAN[n - 1][0].toLocaleString('ja-JP')}人以上のクラブがいい`, ok: (c, n) => fanRank(c) >= n },
   cup: { t: () => '全国杯を勝ち取ったクラブがいい', ok: (c) => c.honor.some((h) => h.t === '全国杯 優勝') },
+  top: { t: (n) => (n > 1 ? `世界一に${n}度なったクラブがいい` : '世界一になったクラブがいい'), ok: (c, n) => c.honor.filter((h) => h.t === '世界一').length >= n }, sky: { t: () => '天空リーグで優勝したクラブがいい', ok: (c) => c.honor.some((h) => h.t === '天空リーグ 優勝') },
 };
 export const wishText = (s) => WISH[s.wish[0]].t(s.wish[1]);
 export const wishOk = (c, s) => WISH[s.wish[0]].ok(c, s.wish[1]);
@@ -36,8 +38,8 @@ const cache = new Map();
 export function starPlayer(s) {
   if (!cache.has(s.id)) {
     const r = new RNG(hashStr('star-' + s.id)), p = makePlayer(r, { pos: s.pos, str: s.ov, name: s.name, num: { GK: 1, DF: 4, MF: 8, FW: 9 }[s.pos] }), v = starTilt(s.id);
-    if (v) ['spd', 'sht', 'pas', 'dri', 'def'].forEach((k, i) => { p.st[k] = clamp(s.ov + BIAS[s.pos][i] + v[i], 12, 115); }); // 名手1人ごとの形
-    for (let i = 0; i < 40 && overall(p) !== s.ov; i++) { const d = Math.sign(s.ov - overall(p)); for (const k of STAT_KEYS) if (k !== 'gk' || s.pos === 'GK') p.st[k] = clamp(p.st[k] + d, 12, 115); }
+    if (v) ['spd', 'sht', 'pas', 'dri', 'def'].forEach((k, i) => { p.st[k] = clamp(s.ov + BIAS[s.pos][i] + v[i], 12, MAX); }); // 名手1人ごとの形
+    for (let i = 0; i < 40 && overall(p) !== s.ov; i++) { const d = Math.sign(s.ov - overall(p)); for (const k of STAT_KEYS) if (k !== 'gk' || s.pos === 'GK') p.st[k] = clamp(p.st[k] + d, 12, MAX); }
     cache.set(s.id, { ...p, age: s.age, pot: s.pot, gt: s.gt, c: s.c, star: s.id, look: s.look, ro: s.ro, ft: s.ft, wf: s.wf, ps: s.ps });
   }
   const p = cache.get(s.id); return { ...p, st: { ...p.st }, tr: s.tr.slice(), r2: s.r2.slice() };
@@ -89,10 +91,12 @@ export function newWorld(c) {
   know(r.pick(STARS.filter((s) => s.ov >= s0 && s.ov <= s0 + 17 && wishOk(c, s)).slice(0, 4)));
   for (const [s] of STARS.map((s) => [s, Math.abs(s.ov - s0 - 11) + r.next() * 5]).sort((a, b) => a[1] - b[1])) if (used.size < 3 && !used.has(s.g)) know(s);
 }
+// 天空リーグに招かれると、そこで戦う伝説の名手の顔と名前が分かる
+export const meetLegends = (c) => { let n = 0; for (const s of STARS) if (s.g === 'le' && !stateOf(c, s.id).f) { st(c, s.id).f = 1; n++; } return n; };
 // 開幕前、1部のクラブが海外から名手を連れてくることがある。3年で海外へ戻る
 export function rivalStar(c, r) {
   let n = 0; for (const id in c.w.sq) for (const p of c.w.sq[id]) if (p.star) n++; if (c.season < 2 || n >= 3 || !r.chance(0.65)) return;
-  const l = STARS.filter((s) => s.ov0 >= 76 && s.id !== c.wd.aim && !whereIs(c, s.id)), clubs = Object.keys(c.w.div).filter((id) => c.w.div[id] === 1 && !c.w.sq[id].some((p) => p.star)); if (!l.length || !clubs.length) return;
+  const l = STARS.filter((s) => s.ov0 >= 76 && s.g !== 'le' && s.id !== c.wd.aim && !whereIs(c, s.id)), clubs = Object.keys(c.w.div).filter((id) => c.w.div[id] === 1 && !c.w.sq[id].some((p) => p.star)); if (!l.length || !clubs.length) return;
   const s = r.pick(l), id = r.pick(clubs), sq = c.w.sq[id], i = sq.map((p, k) => [p, k]).filter(([p]) => p.pos === s.pos).sort((a, b) => (b[0].ro === s.ro) - (a[0].ro === s.ro) || overall(a[0]) - overall(b[0]))[0]?.[1]; if (i == null) return;
   sq[i] = { ...starPlayer(s), num: sq[i].num, id: 'w' + c.w.uid++ }; st(c, s.id).f = 1; return { s, id };
 }

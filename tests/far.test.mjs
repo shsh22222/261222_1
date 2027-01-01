@@ -20,7 +20,7 @@ const ok = (c) => {
 };
 
 test('海外: 4リーグに37クラブあり、毎年7つずつが戦う。上のリーグほど強く、先発は本職がそろう', () => {
-  const c = make(3); for (const d of FAR) { assert.equal(farIds(d).length, d === -3 ? 7 : 10); assert.equal(farNow(c, d).length, 7); for (const id of farIds(d)) { const l = farSquad(c, id), t = teamById(id); assert.equal(l.length, 8); assert.equal(new Set(l.map((p) => p.num)).size, 8, t.name + 'の背番号'); ['GK', ...FORMATIONS[t.form].map((f) => f[3])].forEach((role, i) => assert.ok(apt(l[i], role) >= 2, `${t.name}の${role}`)); for (const p of l) assert.ok(p.tr && p.gt && p.age >= 16 && p.age <= 38 && p.c && Object.values(p.st).every((v) => v >= 12 && v <= 115)); } }
+  const c = make(3); for (const d of FAR) { assert.equal(farIds(d).length, d === -3 ? 7 : 10); assert.equal(farNow(c, d).length, 7); for (const id of farIds(d)) { const l = farSquad(c, id), t = teamById(id); assert.equal(l.length, 8); assert.equal(new Set(l.map((p) => p.num)).size, 8, t.name + 'の背番号'); ['GK', ...FORMATIONS[t.form].map((f) => f[3])].forEach((role, i) => assert.ok(apt(l[i], role) >= 2, `${t.name}の${role}`)); for (const p of l) assert.ok(p.tr && p.gt && p.age >= 16 && p.age <= 38 && p.c && Object.values(p.st).every((v) => v >= 12 && v <= 132)); } }
   assert.ok(leagueStr(c, -3) > leagueStr(c, -2) && leagueStr(c, -2) > leagueStr(c, -1) && leagueStr(c, -1) > leagueStr(c, 0) && leagueStr(c, 0) >= 82); assert.equal(new Set(FAR_CLUBS.map((t) => t.name)).size, 37);
 });
 test('海外: 同じ年なら何度作っても同じ顔ぶれで、翌年は1つ年を取る', () => {

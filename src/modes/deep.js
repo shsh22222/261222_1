@@ -1,6 +1,7 @@
 // クラブの強化: 施設、ファン、スポンサー、コーチ、絆、型の熟練、特別特訓
 import { RNG, clamp, hashStr } from '../core/math.js';
 import { FORMATIONS, STYLES, makePlayer, overall } from '../data/teams.js';
+import { TOP_OV } from '../data/limit.js';
 import { PLAY, ROLES, apt } from '../data/roles.js';
 import { canLearn, mindOf } from '../data/traits.js';
 import { GATE, price, say } from './career.js';
@@ -100,12 +101,13 @@ export const plus = (c) => (c.mas ? 0.3 * formLv(c) + styleUp(c) + facInfo(c.fac
 export const kitOut = (c) => ({ plus: plus(c), deep: 1 + 0.05 * styleLv(c), bond: bondMap(c), way: wayFx(c) });
 
 // ---- 特別特訓 ----
+export const LIM_MAX = 5;
 export const PROJ = {
   weak: { name: '逆足をみがく', note: '逆足の精度が1段上がる', ok: (p) => p.wf < 4, r: 0.18 },
   ps: { name: 'スタイルを変える', note: 'プレースタイルを選び直す', ok: () => true, r: 0.12, list: (p) => Object.keys(PLAY).filter((k) => k !== p.ps && PLAY[k].ro.includes(p.ro)).map((k) => [k, PLAY[k].name]) },
   role: { name: '新しい位置', note: '本職にする位置を1つ増やす', ok: (p) => p.pos !== 'GK' && p.r2.length < 3, r: 0.2, list: (p) => Object.keys(ROLES).filter((k) => k !== 'GK' && apt(p, k) < 3).map((k) => [k, ROLES[k].name]) },
   trait: { name: '特技の修行', note: '3つの候補から、特技を1つ覚える', ok: (p) => p.tr.length < 3 && !p.pick, r: 0.35 },
-  pot: { name: '限界突破', note: '伸びしろと、全部の能力の上限が3増える。1人3回まで', ok: (p) => (p.lim || 0) < 3 && p.pot < 99, r: 0.5 },
+  pot: { name: '限界突破', note: '伸びしろと、全部の能力の上限が3増える。99の先、110まで届く。1人5回まで', ok: (p) => (p.lim || 0) < LIM_MAX && p.pot < TOP_OV, r: 0.5 },
 };
 export const projSeats = (c) => (c.fac.tr >= 4 ? 2 : 1);
 export const projCost = (p, k) => Math.max(80, r10(price(p) * PROJ[k].r * (k === 'pot' ? 1 + (p.lim || 0) * 0.6 : 1)));
@@ -116,7 +118,7 @@ export function startProj(c, p, k, x) { const v = projCost(p, k); if (c.proj.len
 function projStep(c, r) {
   const out = []; c.proj = c.proj.filter((q) => {
     const p = byId(c, q.id); if (!p) return false; if (--q.left > 0) return true; let t = '';
-    if (q.k === 'weak') { p.wf = Math.min(4, p.wf + 1); t = '逆足が上達した'; } else if (q.k === 'ps') { p.ps = q.x; t = `プレースタイルが「${PLAY[q.x].name}」になった`; } else if (q.k === 'role') { if (!p.r2.includes(q.x) && p.r2.length < 3) p.r2.push(q.x); if (p.rx) delete p.rx[q.x]; if (p.r1) delete p.r1[q.x]; t = `${ROLES[q.x].name}を本職にした`; } else if (q.k === 'pot') { p.pot = Math.min(99, p.pot + 3); p.lim = (p.lim || 0) + 1; t = `限界を超えた。伸びしろと能力の上限が広がった`; } else if (p.tr.length < 3) { p.pick = r.shuffle(canLearn(p)).slice(0, 3); t = '特技の修行を終えた。覚える特技を選ぼう'; }
+    if (q.k === 'weak') { p.wf = Math.min(4, p.wf + 1); t = '逆足が上達した'; } else if (q.k === 'ps') { p.ps = q.x; t = `プレースタイルが「${PLAY[q.x].name}」になった`; } else if (q.k === 'role') { if (!p.r2.includes(q.x) && p.r2.length < 3) p.r2.push(q.x); if (p.rx) delete p.rx[q.x]; if (p.r1) delete p.r1[q.x]; t = `${ROLES[q.x].name}を本職にした`; } else if (q.k === 'pot') { p.pot = Math.min(TOP_OV, p.pot + 3); p.lim = (p.lim || 0) + 1; t = `限界を超えた。伸びしろと能力の上限が広がった`; } else if (p.tr.length < 3) { p.pick = r.shuffle(canLearn(p)).slice(0, 3); t = '特技の修行を終えた。覚える特技を選ぼう'; }
     out.push({ id: p.id, name: p.name, t }); say(c, `${p.name}の特訓が終わった。${t}`, 1); return false;
   }); return out;
 }

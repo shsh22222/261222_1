@@ -14,7 +14,7 @@ export const LEAGUES = {
   0: { area: 'アジア・太平洋', up: 2, fin: 1, g: ['ap'], note: '海を渡って最初の舞台。粘りと運動量で来る' },
   '-1': { area: '南米・アフリカ', up: 2, fin: 3, g: ['sa', 'af'], note: '足わざと身体能力。名手が何人も待っている' },
   '-2': { area: '欧州', up: 0, fin: 4, g: ['eu'], note: '世界でいちばん強いクラブが集まる' },
-  '-3': { area: '伝説', up: 0, fin: 0, g: [], note: '世界一のクラブだけが招かれる、伝説のクラブの集まり。降格はない' },
+  '-3': { area: '伝説', up: 0, fin: 0, g: ['le'], note: '世界一のクラブだけが招かれる、伝説のクラブの集まり。降格はない' },
 };
 export const FAR = [0, -1, -2, -3];
 export const isFar = (d) => d <= 0;
@@ -65,8 +65,8 @@ export function farSquad(c, id) {
   const l = [t.form].concat(FORMATIONS[t.form]).map((_, i) => member(c, t, i)), used = new Set();
   for (const p of l) { while (used.has(p.num)) p.num = (p.num % 30) + 1; used.add(p.num); }
   for (const s of here) { const i = HOMES[s.id].i; l[i] = { ...starPlayer(s), num: l[i].num, id: `f.star.${s.id}` }; }
-  // 年ごとに少し上下し、自分のクラブが勝ちつづけるほど、相手も強くなる
-  const goal = Math.min(95, t.str + ((hashStr(`yr${c.seed}-${c.season}-${id}`) % 100) / 100 - 0.5) * 3 + (c.heat || 0) * 0.35);
+  // 年ごとに少し上下し、自分のクラブが勝ちつづけるほど、相手も強くなる。重圧が5から上では、相手も95の先へ行く
+  const goal = Math.min(95 + Math.max(0, (c.heat || 0) - 4) * 0.75, t.str + ((hashStr(`yr${c.seed}-${c.season}-${id}`) % 100) / 100 - 0.5) * 3 + (c.heat || 0) * 0.35);
   for (let n = 0; n < 4; n++) { const d = goal - mean(l); if (Math.abs(d) < 0.3) break; for (const p of l) if (!p.star) { shift(p, d); p.pot = Math.max(p.pot, overall(p)); } }
   if (cache.size > 200) cache.clear(); cache.set(key, l); return l;
 }

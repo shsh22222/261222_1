@@ -14,7 +14,7 @@ import { starById } from '../data/stars.js';
 import * as W from '../modes/world.js';
 import { APT_UP, LEARN_AT, PLAY, ROLES, apt, aptUp } from '../data/roles.js';
 import { COND, condUp } from '../data/traits.js';
-import { aceRow, face, fullName, roleLine, statBars, traits, welcome, worldView, xpBar } from './player.js';
+import { aceRow, face, fullName, ov2, roleLine, skillLine, statBars, traits, welcome, worldView, xpBar } from './player.js';
 import { bondView, buildView, deepList, mindLine, projView, staffView, townView, typeView } from './deep.js';
 import { finishById } from '../sim/finish.js';
 import { altView, offLine, questRows, questWay, skipNote, yearCard } from './quest.js';
@@ -33,7 +33,7 @@ const venueOf = (c, f) => isFar(c.div) ? (f?.cup ? 'night' : SKY[c.div][(c.seaso
 const h3 = (t, r) => h('div', { class: 'row sp ch3' }, h('h3', null, t), r || '');
 const mu = (t) => h('p', { class: 'mu sm' }, t);
 const FIT = (p) => h('i', { class: 'cnd c' + p.cond, role: 'img', 'aria-label': COND[p.cond].name, html: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4M4.500 11.500 12 4l7.500 7.500"/></svg>' });
-const row = (p, sub, fn, right) => { const kids = [h('span', { class: 'ov2' }, overall(p)), face(p, 40), h('span', null, h('b', null, p.name), roleLine(p), h('small', null, sub)), right || '']; return fn ? h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); fn(); } }, kids) : h('div', { class: 'pl f5' }, kids); };
+const row = (p, sub, fn, right) => { const kids = [ov2(p), face(p, 40), h('span', null, h('b', null, p.name), roleLine(p), h('small', null, sub)), right || '']; return fn ? h('button', { class: 'pl f5', type: 'button', onclick: () => { audio.play('tap'); fn(); } }, kids) : h('div', { class: 'pl f5' }, kids); };
 const act = (list, ok = '閉じる', fn) => [...list, { label: ok, cls: 'sub', fn }];
 
 export function clubScreen(app, a = {}) {
@@ -92,7 +92,7 @@ function tabSquad({ app, c, body, go }) {
   const card = (p, { role, label, a, n, up, cls = '', style }) => h('button', { type: 'button', class: `sqcard ${a == null ? '' : 'fit' + a} ${cls}`, 'data-pid': p.id, style, 'aria-pressed': app.sel === p.id, onclick: () => tap(p) },
     h('span', { class: 'sqrole' }, label || SHORT[role], a == null ? '' : fitMark(a, 13), up ? h('small', { class: 'squp', 'aria-label': `入れると${up}強くなる` }, `+${up}`) : ''), h('span', { class: 'sqmid' }, face(p, 34, { kit: c.kit.c1 }), p.cond && (app.sel == null || app.sel === p.id) ? FIT(p) : '', n), h('span', { class: 'sqname' }, short(p)));
   // 大きい数字は、いつも本来の総合。今日の調子と位置による増減は、下に小さく分けて出す
-  const num = (p, role) => { const d = condUp(p) + (role ? aptUp(p, role) : 0); return h('b', null, overall(p), d ? h('small', { class: d > 0 ? 'sqplus' : '', 'aria-label': `今日は${signed(d)}` }, signed(d)) : ''); }, diff = (d, p) => h('b', { class: 'sqdiff ' + (d > 0 ? 'sqplus' : d < 0 ? 'sqminus' : '') }, signed(d), h('small', { class: 'sqov' }, h('i', null, '総合'), overall(p)));
+  const num = (p, role) => { const d = condUp(p) + (role ? aptUp(p, role) : 0); return h('b', { class: overall(p) > 99 ? 'o3' : '' }, overall(p), d ? h('small', { class: d > 0 ? 'sqplus' : '', 'aria-label': `今日は${signed(d)}` }, signed(d)) : ''); }, diff = (d, p) => h('b', { class: 'sqdiff ' + (d > 0 ? 'sqplus' : d < 0 ? 'sqminus' : '') }, signed(d), h('small', { class: 'sqov' }, h('i', null, '総合'), overall(p)));
   const tap = (p) => {
     audio.play('tap'); const id = p.id, slots = C.slotsOf(c), i = c.order.indexOf(app.sel), j = c.order.indexOf(id);
     if (app.sel == null) app.sel = id; else if (app.sel === id) app.sel = null; else if (i < 0 && j < 0) app.sel = id;
@@ -164,13 +164,13 @@ function saleView({ app, c, body, redraw }) {
 }
 function scoutDialog(app, c, i, done) {
   const p = c.scout[i], v = C.price(p);
-  dialog({ title: p.name, body: [h('p', { class: 'mu sm metal' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), compare(c, p), about(p), mindLine(p), traits(p, true), statBars(p)], actions: act([{ label: `${yen(v)}で獲得`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) { toast('登録がいっぱい'); return; } if (c.money < v) { audio.play('no'); toast(`あと${yen(v - c.money)}足りない`); return; } c.money -= v; const q = C.sign(c, i); C.say(c, `${q.name}が加入`); audio.play('coin'); welcome(app, q, { tab: 'market', view: 'scout' }); } }], 'やめる') });
+  dialog({ title: p.name, body: [h('p', { class: 'mu sm metal' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), compare(c, p), about(p), mindLine(p), skillLine(p), traits(p, true), statBars(p)], actions: act([{ label: `${yen(v)}で獲得`, snd: 'ok', fn: () => { if (c.squad.length >= C.SQUAD_MAX) { toast('登録がいっぱい'); return; } if (c.money < v) { audio.play('no'); toast(`あと${yen(v - c.money)}足りない`); return; } c.money -= v; const q = C.sign(c, i); C.say(c, `${q.name}が加入`); audio.play('coin'); welcome(app, q, { tab: 'market', view: 'scout' }); } }], 'やめる') });
 }
 function buyDialog(app, c, p, club, done) {
   const t = teamById(club), v = Math.round(C.price(p) * dealRate(c, p, club) / 10) * 10, ys = why(c, p, club), x = c.nego[p.id], can = C.windowOpen(c) && x !== 'x' && c.squad.length < C.SQUAD_MAX, fees = typeof x === 'number' ? [[x, '合意した額']] : C.shape(c, 'an', 'b') ? [[C.askFor(c, p, club), '相手の下限']] : [[v, '控えめ'], [Math.round(v * 0.125) * 10, '上乗せ'], [Math.ceil(v * 0.171) * 10, '満額で即決']];
   const bid = (fee) => { if (c.money < fee) { audio.play('no'); toast(`あと${yen(fee - c.money)}足りない`); return; } const o = C.offer(c, p.id, fee); app.save();
     if (o.k === 'ok') { news(app); welcome(app, o.p, { ...app.arg, tab: 'market', view: 'clubs' }); } else if (o.k === 'ask') { audio.play('up'); done(); buyDialog(app, c, p, club, done); toast(`${t.short}「${yen(o.ask)}なら手放す」`); } else { audio.play('no'); toast(o.k === 'will' ? `${p.name}「もっと上のクラブで戦いたい」` : `${t.short}「話にならない」`); done(); } };
-  dialog({ title: fullName(p), body: [h('p', { class: 'mu sm' }, `${t.name}（${C.DIV_NAME[C.divOf(c, club)]}）`), h('p', { class: 'metal', style: 'margin:4px 0 8px;font-weight:700' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), ys.length ? h('ul', { class: 'dlw' }, ys.map((q) => h('li', { class: q.good ? 'g' : '' }, h('b', null, q.t), q.note))) : '', compare(c, p), about(p), mindLine(p), traits(p, true), statBars(p),
+  dialog({ title: fullName(p), body: [h('p', { class: 'mu sm' }, `${t.name}（${C.DIV_NAME[C.divOf(c, club)]}）`), h('p', { class: 'metal', style: 'margin:4px 0 8px;font-weight:700' }, `総合${overall(p)}　${p.age}歳　伸びしろ${C.room(p)}　年俸${yen(C.wage(p))}`), ys.length ? h('ul', { class: 'dlw' }, ys.map((q) => h('li', { class: q.good ? 'g' : '' }, h('b', null, q.t), q.note))) : '', compare(c, p), about(p), mindLine(p), skillLine(p), traits(p, true), statBars(p),
     h('p', { class: 'mu sm', style: 'margin-top:10px' }, x === 'x' ? 'この節の交渉は終わった。次の節にまた話せる' : !C.windowOpen(c) ? C.windowText(c) : typeof x === 'number' ? 'この額を出せば、すぐに移籍が決まる' : C.willing(c, p, club) ? C.shape(c, 'an', 'b') ? '値踏みの部屋が、相手の下限を見ぬいた。この額で決まる' : '控えめだと2回に1回は決裂し、この節はもう話せない。上乗せなら、ほぼ条件を出してくれる' : c.sold.includes(p.id) ? '送り出したばかりの選手は、今年は戻ってこない' : t.far ? 'まだ来てくれそうにない。先発の戦力を上げるか、上のリーグへ行こう' : 'まだ来てくれそうにない。先発の戦力を上げるか、上の部へ行こう')],
     actions: act(can ? fees.map(([f, l], i) => ({ label: `${l}　${yen(f)}`, cls: i === fees.length - 1 ? '' : 'sub', fn: () => bid(f) })) : [], 'やめる') });
 }
@@ -190,7 +190,7 @@ function tabOffice(X) {
 function wayView({ app, c, body }) {
   put(body, h3('世界への道'), roadMap(c),
     questWay(c),
-    c.heat ? [h3(`王者の重圧 ${c.heat}/8`), mu(`日本一や世界一になるほど上がる。国内の1部と海外のライバルが強くなり、年俸とは別に手当が${c.heat * 6}%かかる。優勝を逃すと下がる`)] : '',
+    c.heat ? [h3(`王者の重圧 ${c.heat}/${C.HEAT_MAX}`), mu(`日本一や世界一になるほど上がる。国内の1部と海外のライバルが強くなり、年俸とは別に手当が${c.heat * 6}%かかる。優勝を逃すと下がる`)] : '',
     c.hall.length ? [h3('クラブの殿堂'), h('ul', { class: 'lst' }, c.hall.map((p) => h('li', null, h('b', null, `${p.name}（${p.pos}）`), h('span', null, `${p.ap}試合${p.g}点　${p.s}年目に引退`))))] : '',
     h3('栄光'), c.honor.length ? h('ul', { class: 'lst' }, c.honor.slice().reverse().map((x) => h('li', null, h('b', null, x.t), h('span', null, `${x.s}年目`)))) : mu('まだない。最初のタイトルを取ろう'),
     c.history.length ? [h3('これまでの歩み'), h('ul', { class: 'lst' }, c.history.slice(-12).reverse().map((x) => h('li', null, h('span', null, `${x.s}年目　${C.DIV_NAME[x.div]}`), h('b', null, `${x.rank}位　${x.w}勝${x.d}分${x.l}負`))))] : '', altView(app));

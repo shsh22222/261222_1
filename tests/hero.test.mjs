@@ -14,8 +14,8 @@ test('形: 総合を変えずに能力をとがらせ、長所のある選手に
 test('形: 同じ総合75でも、得意な場面では平らな選手にはっきり勝る', () => {
   const b = flat(75); for (const [s, u, d, need] of [['裏へ競走', ['spd'], ['pas', 'sht', 'def'], 0.15], ['かわす', ['dri'], ['def', 'spd', 'sht'], 0.1], ['中距離17m', ['sht'], ['pas', 'def', 'dri'], 0.15], ['奪う', ['def'], ['spd', 'dri'], 0.08], ['長いパス', ['pas'], ['spd', 'sht', 'def'], 0.04]]) { const p = lean(75, u, d); assert.equal(overall(p), 75); const x = rate(s, p) - rate(s, b); assert.ok(x > need, `${s} ${x.toFixed(2)}`); }
 });
-test('名手: 80人の形と特技がみな違い、2人だけの技は試合に効く', () => {
-  const seen = new Set(); for (const s of STARS) { const p = W.starPlayer(s); assert.equal(overall(p), s.ov); if (s.pos !== 'GK') assert.ok(starTilt(s.id)); seen.add(JSON.stringify([playerFx(p), s.tr, s.ps, s.ro, s.ft])); } assert.equal(seen.size, 80);
+test('名手: 120人の形と特技がみな違い、2人だけの技は試合に効く', () => {
+  const seen = new Set(); for (const s of STARS) { const p = W.starPlayer(s); assert.equal(overall(p), s.ov); if (s.pos !== 'GK') assert.ok(starTilt(s.id)); seen.add(JSON.stringify([playerFx(p), s.tr, s.ps, s.ro, s.ft])); } assert.equal(seen.size, 120);
   for (const id in SIG) { const p = W.starPlayer(starById(id)); assert.ok(starById(id).ov >= 84 && sigOf(p).note.length > 8); const a = playerFx(p), b = playerFx({ ...p, star: null }); for (const k in SIG[id].k) assert.notEqual(a[k], b[k]); }
   assert.equal(sigOf(flat(80)), null); assert.deepEqual(playerFx({ pos: 'GK', tr: ['hand'], st: {} }), traitFx(['hand']));
 });

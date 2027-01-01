@@ -226,7 +226,7 @@ function save(m, g, caught, s, dx, sp) {
       if (ax > 2.8) { b.x = sd * Math.max(ax, F.GW + 0.35); vz = -s * w; } else if (need < 11) { vx = Math.max(vx, need); vz = -s * w; }
     }
     b.vx = sd * vx; b.vy = m.rng.range(1.5, 4.5); b.vz = vz;
-    m.setLast(g); g.cd = 0.5; m.predTick = 0; m.passTo = null; m.passFrom = null; m.prevPass = null; m.noTouch = 0.12;
+    m.setLast(g); g.cd = g.k.again ? 0.12 : 0.5; m.predTick = 0; m.passTo = null; m.passFrom = null; m.prevPass = null; m.noTouch = 0.12;
   }
   m.shotBy = null;
   if (shot) m.ev('save', { p: g, k: caught ? 'catch' : 'parry', from, sp });

@@ -6,7 +6,7 @@ import { FAM, keysOf } from '../data/stat.js';
 
 export const STAT = ['spd', 'sht', 'pas', 'dri', 'def'];
 // 特技がどの道に入るか。書いていないもの（土壇場、兄貴分など）は、どの道でもない
-const DIR = { gun: 'sht', curl: 'sht', long: 'sht', zone: 'sht', snap: 'sht', acro: 'sht', fk: 'sht', dash: 'spd', iron: 'spd', turn: 'spd', first: 'spd', slow: 'spd', drib: 'dri', trick: 'dri', eye: 'pas', just: 'pas', cross: 'pas', feed: 'pas', hunt: 'def', wall: 'def', head: 'def' };
+const DIR = { gun: 'sht', curl: 'sht', long: 'sht', zone: 'sht', snap: 'sht', acro: 'sht', fk: 'sht', dash: 'spd', iron: 'spd', turn: 'spd', first: 'spd', slow: 'spd', drib: 'dri', trick: 'dri', nut: 'dri', spin: 'dri', sole: 'dri', shld: 'dri', eye: 'pas', heel: 'pas', out: 'pas', nee: 'pas', sld: 'def', just: 'pas', cross: 'pas', feed: 'pas', hunt: 'def', wall: 'def', head: 'def' };
 export const dirOf = (t) => DIR[t];
 export const ROAD = { spd: '走る道', sht: '決める道', pas: '出す道', dri: 'かわす道', def: '奪う道' };
 const PTS = { shot: { sht: 1 }, goal: { sht: 2 }, launch: { sht: 1.5 }, beat: { dri: 2 }, dodge: { dri: 2.5 }, just: { pas: 1.5 }, steal: { def: 2 }, tackle: { def: 2 }, intercept: { def: 0.8 }, block: { def: 2 } };

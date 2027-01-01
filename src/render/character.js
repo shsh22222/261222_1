@@ -257,6 +257,7 @@ export class Character {
     this.tgt.fill(0);
     const rate = this.pose(this.tgt, s);
     const k = dt <= 0 ? 0 : s.snap ? 1 : 1 - Math.exp(-rate * dt), c = this.cur, t = this.tgt;
+    const Y = NB * 3 + 3, dy = t[Y] - c[Y]; if (Math.abs(dy) > Math.PI) c[Y] += Math.sign(dy) * TAU; // 1回転したあと、逆回りに戻さない
     for (let i = 0; i < PL; i++) c[i] += (t[i] - c[i]) * k;
     for (let i = 0; i < NB; i++) this.bones[i].rotation.set(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]);
     const o = NB * 3;
@@ -286,7 +287,18 @@ export class Character {
       set(B.armL, -0.55, 0, 0.62); set(B.armR, -0.55, 0, -0.62); set(B.foreL, -0.75); set(B.foreR, -0.75); set(B.spine, 0.34); set(B.head, -0.3);
       a[O] = -0.135 + Math.sin(T * 7) * 0.015;
     }
-    if (st === 'kick' || st === 'pass') {
+    if (st === 'run' && s.v >= 10) { // 「かわす」の技ごとの体の動き（番号は sim/skill.js の SHOW の並び）
+      const k2 = Math.floor(s.v / 10), u = clamp01(1 - (s.v % 10) / 0.45), f = Math.sin(u * Math.PI), w = Math.sin(u * TAU); rate = 30;
+      if (k2 === 1) { set(B.thighR, -0.75 * f, 0, -0.55 * w); set(B.shinR, 0.5 * f); set(B.thighL, 0.15, 0, -0.5 * w); a[O + 2] = -0.24 * w; set(B.armL, 0.3, 0, 0.9 + 0.3 * w); set(B.armR, 0.3, 0, -0.9 + 0.3 * w); set(B.spine, 0.28, 0.3 * w, -0.2 * w); a[O] = -0.07 * f; } // 足を球の外へ回す
+      else if (k2 === 2) { set(B.thighR, -0.95 * f, 0, -0.05); set(B.shinR, 0.15); set(B.footR, 0.4 * f); set(B.thighL, 0.5 * f); set(B.spine, 0.42 * f + 0.1); set(B.head, -0.3 * f); set(B.armL, -0.9 * f, 0, 0.5); set(B.armR, 0.9 * f, 0, -0.5); a[O] = -0.06 * f; } // つま先で前へ通す
+      else if (k2 === 3) { set(B.thighR, -0.35, 0, -0.7 * Math.max(0, w)); set(B.thighL, -0.35, 0, 0.7 * Math.max(0, -w)); set(B.shinL, 0.6); set(B.shinR, 0.6); a[O + 2] = 0.34 * w; set(B.armL, 0.1, 0, 1.15); set(B.armR, 0.1, 0, -1.15); a[O] = -0.1 * f; } // 左右の足で続けて触る
+      else if (k2 === 4) { a[O + 3] = u * TAU; set(B.armL, 0.2, 0, 1.25 * f + 0.2); set(B.armR, 0.2, 0, -1.25 * f - 0.2); set(B.thighR, -0.6 * f, 0, -0.1); set(B.shinR, 0.8 * f); set(B.head, 0.1, 0.5 * f); a[O] = -0.06 * f; rate = 60; } // 体ごと1回転
+      else if (k2 === 5) { set(B.thighR, -0.8 * f); set(B.shinR, 1.15 * f); set(B.footR, -0.35 * f); set(B.thighL, -0.2); set(B.shinL, 0.45); set(B.spine, -0.16 * f); set(B.armL, 0.35, 0, 0.85); set(B.armR, 0.35, 0, -0.85); a[O] = -0.08 * f; } // 足裏で引く
+      else { a[O] = 0.46 * f; set(B.thighL, -1.1 * f, 0, 0.12); set(B.thighR, -0.9 * f, 0, -0.12); set(B.shinL, 1.3 * f); set(B.shinR, 1.5 * f); set(B.armL, -0.5 * f, 0, 1.2 * f + 0.2); set(B.armR, -0.5 * f, 0, -1.2 * f - 0.2); } // 滑ってきた足を跳び越す
+    }
+    if (st === 'pass' && Math.abs(s.v) === 2) { // かかと: 体は前を向いたまま、足を後ろへ振る
+      const u = t / (s.w || 0.3), f = u < 0.5 ? 1 : 1 - smooth(0.5, 1, u), R = s.v > 0; set(R ? B.thighR : B.thighL, 0.75 * f); set(R ? B.shinR : B.shinL, 1.25 * f); set(R ? B.footR : B.footL, -0.3 * f); set(B.spine, 0.3 * f); set(B.head, 0, (R ? -0.6 : 0.6) * f); set(B.armL, 0.2, 0, 0.8 * f + 0.2); set(B.armR, 0.2, 0, -0.8 * f - 0.2); rate = 32;
+    } else if (st === 'kick' || st === 'pass') {
       // g: 蹴る足。左足で蹴るときは左右を入れ替える
       const big = st === 'kick' ? 1 : 0.62, u = t / (s.w || 0.4), f = u < 0.45 ? 1 : 1 - smooth(0.45, 1, u), g = s.v === -1 ? -1 : 1, [kT, kS, kF, kA, kE, oT, oS, oA, oE] = g > 0 ? [B.thighR, B.shinR, B.footR, B.armR, B.foreR, B.thighL, B.shinL, B.armL, B.foreL] : [B.thighL, B.shinL, B.footL, B.armL, B.foreL, B.thighR, B.shinR, B.armR, B.foreR];
       set(kT, -1.35 * big * f, 0, 0.12 * f * g); set(kS, 0.12); set(kF, 0.5 * f);

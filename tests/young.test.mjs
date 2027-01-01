@@ -12,8 +12,8 @@ test('若手: 1部で何年戦っても、クラブに入る10代が完成して
     C.endSeason(c); for (const p of c.rv.youth) { n++; assert.ok(overall(p) <= 75 && p.pot - overall(p) >= 12, `下部組織 ${p.age}歳 ${overall(p)}/${p.pot}`); } for (const p of c.squad) p.con = 3; C.closeSeason(c); for (const id in c.w.sq) for (const p of c.w.sq[id]) if (!p.star && p.age <= 19) assert.ok(overall(p) <= 80, `${id} ${p.age}歳 ${overall(p)}`); } assert.ok(n > 10); }
   const p = { age: 18, pos: 'MF' }; fitAge(p, 90); assert.ok(p.age >= 23 && p.age <= 26);
 });
-test('名手: 大人は全員が力を持ち、若い名手も同じ年のふつうの選手より上。伸びきると90前後から98', () => {
-  const old = STARS.filter((s) => s.age >= 23), top = old.filter((s) => s.ov >= 90); assert.ok(Math.min(...old.map((s) => s.ov)) >= 73 && avg(old.map((s) => s.ov)) >= 85 && top.length >= 18); for (const s of STARS) assert.ok(s.pot >= 88 && s.pot <= 98 && s.ov <= s.pot);
+test('名手: 大人は全員が力を持ち、若い名手も同じ年のふつうの選手より上。伸びきると90前後から104', () => {
+  const old = STARS.filter((s) => s.age >= 23), top = old.filter((s) => s.ov >= 90); assert.ok(Math.min(...old.map((s) => s.ov)) >= 73 && avg(old.map((s) => s.ov)) >= 85 && top.length >= 18); for (const s of STARS) assert.ok(s.pot >= 88 && s.pot <= (s.g === 'le' ? 110 : 104) && s.ov <= s.pot);
   for (const s of STARS.filter((x) => x.age >= 19 && x.age < 23)) assert.ok(s.ov >= ageTop({ age: s.age }) - 4, s.name); assert.ok(new Set(STARS.map((s) => s.pot)).size >= 8);
   for (let seed = 1; seed < 12; seed++) { const c = club(seed); assert.ok(STARS.filter((s) => W.canAim(c, s)).length >= 1, '最初のクラブでも、口説ける名手がいる'); }
 });

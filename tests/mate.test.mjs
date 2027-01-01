@@ -32,7 +32,8 @@ test('壁パス、3人目、誘ってからの走り、逆サイドの幅が、�
     }
   }
   console.log(n, both, `逆サイドに人がいる割合 ${(wide / t).toFixed(2)}`);
-  assert.ok(n.wall > 8 && n.third > 4 && n.come > 1); assert.ok(cues > 10 && cueBack === cues); assert.ok(Math.min(...both) > Math.max(...both) * 0.5);
+  assert.ok(n.wall > 8 && n.third > 4 && n.come > 1); assert.ok(cues > 10 && cueBack > cues * 0.6); // 「二段走り」と「背後の影」のほかは、下がって誘う
+  assert.ok(Math.min(...both) > Math.max(...both) * 0.5);
 });
 test('進む向きへ倒したまま受けると、止まって受けるより速く運び出せる', () => {
   const run = (st) => { const m = scene(3), [, a, b] = m.players, s = m.dir(0); own(m, a, 4, 14); b.x = 6; b.z = 10; b.vz = s * 6; b.h = Math.PI; m.pass(a, 0, s, 'ground', b); for (let i = 0; i < 180 && m.owner !== b; i++) { m.setStick(0, st ? s : 0); m.advance(1 / 60); } assert.equal(m.owner, b); const z = b.z; for (let i = 0; i < 18; i++) { m.setStick(0, s); m.advance(1 / 60); } return (b.z - z) * s; };

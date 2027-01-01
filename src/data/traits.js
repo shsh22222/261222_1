@@ -26,11 +26,21 @@ export const TRAITS = {
   fk: { name: '止まった球の名人', note: 'フリーキックがよく決まる', pos: A, k: { fk: 1 } },
   rush: { name: '飛び出し名人', note: '近くからのシュートに強い', pos: ['GK'], k: { rush: 1 } },
   feed: { name: '遠投', note: '味方へ、速く正確に出す', pos: ['GK', 'DF'], k: { feed: 1, perr: 0.8 } },
+  heel: { name: 'かかと自慢', note: '真後ろの味方へ、振り向かずに正確に出す', pos: A, k: { heel: 1 } },
+  nut: { name: '股抜き名人', note: 'まっすぐ向かう「股抜き」が決まりやすい', pos: A, k: { nut: 1 } },
+  spin: { name: '独楽', note: '背を向けて回る「ルーレット」が決まりやすい', pos: A, k: { spin: 1 } },
+  sole: { name: '足裏使い', note: '止まって外す「引き技」が決まりやすい', pos: A, k: { sole: 1 } },
+  out: { name: '外側の足', note: '逆足の側の球も、利き足の外側で正確に蹴る', pos: A, k: { out: 1 } },
+  nee: { name: '針の穴', note: 'スルーパスが速く、切られにくい', pos: A, k: { nee: 1 } },
+  sld: { name: 'すべり名人', note: 'タックルが遠くまで届き、起き上がりも早い', pos: A, k: { sld: 1 } },
+  shld: { name: '盾', note: '相手を背にして持つと、ほとんど奪われない', pos: A, k: { shld: 1 } },
+  big: { name: '大物食い', note: '格上のチームが相手だと、力が増す', pos: ['GK', ...A], k: { big: 1 } },
+  again: { name: '不屈の手', note: 'はじいたあと、すぐ次の球へ動ける', pos: ['GK'], k: { again: 1 } },
   mood: { name: 'ムードメーカー', note: '先発すると、みんなが不調になりにくい', pos: ['GK', ...A], k: {} },
   idol: { name: '人気者', note: '先発すると、入場料が増える', pos: ['GK', ...A], k: {} },
   cap: { name: '兄貴分', note: '先発すると、22歳以下が早く育つ', pos: ['GK', ...A], k: {} },
 };
-const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0, snap: 0, acro: 0, just: 0, cross: 0, turn: 0, first: 0, slow: 0, fk: 0, rush: 0, feed: 0, ride: 0, read: 0, zing: 1 };
+const NONE = { power: 1, sig: 1, edge: 0, range: 0, head: 0, run: 1, carry: 0, tire: 1, hold: 1, feint: 0, beatG: 1, perr: 1, slip: 0, steal: 1, cut: 0, line: 0, limit: 1, clutch: 0, gk: 0, hand: 1, pk: 0, snap: 0, acro: 0, just: 0, cross: 0, turn: 0, first: 0, slow: 0, fk: 0, rush: 0, feed: 0, ride: 0, read: 0, zing: 1, heel: 0, nut: 0, spin: 0, sole: 0, out: 0, nee: 0, sld: 0, shld: 0, big: 0, again: 0 };
 const MUL = new Set(['power', 'sig', 'run', 'tire', 'hold', 'beatG', 'perr', 'steal', 'limit', 'hand', 'zing']);
 const cache = new Map();
 export function traitFx(list) {

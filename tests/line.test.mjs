@@ -24,6 +24,6 @@ test('一蹴: 赤くなる線は、示された相手に必ず当たる。守備
   assert.ok(n > 10, `${n}`);
 });
 test('かわす: 相手の足と逆へ出せば1回目は効き、続けて押すほど読まれる', () => {
-  const rate = (k) => { let n = 0; for (let i = 0; i < 200; i++) { const m = newMatch({ level: 2, seed: i + 1 }), p = m.players[5], q = m.players[13]; for (const o of m.players) if (o !== p && o !== q) { o.x = 19; o.z = -30; } p.x = p.z = q.x = 0; q.z = -1.8; m.owner = p; p.state = 'run'; p.feint = -1; m.trick[0] = k; q.vx = -2.4; m.feint(p, 0.7, -0.7); n += q.stun > 0; } return n / 200; };
-  const a = rate(0), b = rate(1), c = rate(2); console.log('かわす成功', a, b, c); assert.ok(a > 0.6 && b < a * 0.7 && c < b);
+  const rate = (k, other) => { let n = 0; for (let i = 0; i < 200; i++) { const m = newMatch({ level: 2, seed: i + 1 }), p = m.players[5], q = m.players[13]; for (const o of m.players) if (o !== p && o !== q) { o.x = 19; o.z = -30; } p.x = p.z = q.x = 0; q.z = -1.8; m.owner = p; p.state = 'run'; p.feint = -1; m.trick[0] = k; if (k) m.skLast = [other ? 'roll' : 'step']; q.vx = -2.4; m.feint(p, 0.7, -0.7); n += q.stun > 0; } return n / 200; };
+  const a = rate(0), b = rate(1), c = rate(2); console.log('かわす成功', a, b, c); assert.ok(a > 0.6 && b < a * 0.7 && c < b); const v = rate(1, 1), w = rate(2, 1); console.log('違う技のあと', v, w); assert.ok(v > b + 0.05 && w > c + 0.05, '技を変えると読まれにくい');
 });

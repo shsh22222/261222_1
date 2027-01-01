@@ -1,6 +1,8 @@
 // 球を持つ選手の1対1。相手の足の向き（重心）の逆を突く、ためてから一気に出る、足をさらさせて飛びこませる
 import { clamp, clamp01, hyp, invLerp, lerp, wrapAngle } from '../core/math.js';
 
+import { SKILL } from './skill.js';
+const STEP = SKILL.step;
 const hidden = (p) => p.feint > 0 || p.stun > 0;
 // q の重心が、(dx,dz) と逆の側へ流れている度合い -1〜1。+なら逆を突ける、-なら待ちかまえている側へ行くことになる
 export function wrong(q, p, dx, dz) {
@@ -40,9 +42,9 @@ export const goUp = (m, p) => (m.time < (p.goT || 0) ? 1.05 + p.st.acc * 0.0011 
 export const touchLen = (p) => lerp(0.68, 0.28, p.st.tec / 100);
 
 // 「かわす」が決まる見込み 0〜1。相手の足の向きと逆なら決まり、同じ側なら読まれる。止まって待つ相手には決まりにくい
-export function feintOdds(m, p, q, d, dx, dz, up) {
+export function feintOdds(m, p, q, d, dx, dz, up, K = STEP) {
   const w = hyp(dx, dz) > 0.2 ? wrong(q, p, dx, dz) : 0;
-  return clamp(0.42 + w * (w > 0 ? 0.42 : 0.36) + m.rash(q, p) * 0.24 + up + (p.st.fnt - q.st.rea) / 150 + (1.6 - d) * 0.1, 0.06, 0.96);
+  return clamp(K.at + w * (w > 0 ? 0.42 : 0.36) * K.wrong + m.rash(q, p) * K.rash + clamp01((hyp(q.vx, q.vz) - 1.5) / 4.5) * K.run * (1 - m.rash(q, p) * 0.6) + up + (p.st.fnt - q.st.rea) / 150 + (1.6 - d) * 0.1, 0.06, 0.96);
 }
 // 自動で動く選手が、かわす向きを選ぶ。うまいほど、相手の足の向きを見ている
 export function feintSide(m, p, q) { const a = Math.atan2(q.x - p.x, q.z - p.z), s = m.rng.chance(0.5) ? 1 : -1, see = m.rng.chance((p.st.fnt / 130) * (m.user < 0 || m.isUser(p) ? 1 : 0.1)), w = wrong(q, p, Math.sin(a + s * 0.9), Math.cos(a + s * 0.9)); return a + (see && w < 0 ? -s : s) * 0.9; }

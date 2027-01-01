@@ -13,11 +13,11 @@ export const apt = (p, role) => (!role || !p?.ro || p.ro === role || p.r2?.inclu
 export const aptUp = (p, role) => APT_UP[apt(p, role)];
 export const LEARN_AT = [14, 9, 4]; // その位置で、あと何試合出ると本職になるか（×・△・○）。途中で△、○と上がっていく
 
-// プレースタイル（21種）: 能力は変えず、球を持たないときの動き方を変える。ro に合う位置で出たときだけ働く
+// プレースタイル（27種）: 能力は変えず、球を持たないときの動き方を変える。ro に合う位置で出たときだけ働く
 // 攻撃: run 裏へ走る人に選ばれやすさ / from 球よりこの距離(m)後ろからでも走り出す / in 中へ絞る(1より小)・開く(1より大) / adv 持ち場の高さ / sup 支える位置[前,内,外]の好み(負なら寄る)
 // box ゴール前へ入る好み(負なら入る) / lap 外を追い越す割合 / lane 走る通り道と、持ったときの向き / keep 前へ出ない / line 最終ラインの肩に立つ / goal ゴール前で待つ / post 前で受けて味方を走らせる / cen 支えるとき真ん中を好む / hole 相手の最終ラインからこの距離(m)手前の、間で待つ / hub 自動で動く味方がパスを集める
-// mv 動き出しの形 line=肩から裏へ in=外から中へ out=中から外へ late=2列目から fake=大きく誘って逆へ goal=ゴール前で動き直す short=下りて足元で受ける（ai.js の MOVE）
-// near 球へ寄る割合 / under 球よりこの距離(m)後ろにいる / eng 持ち場まで全力で走る / 守備: back 持ち場の高さ / prs 奪いに出る好み(m) / hunt この距離(m)なら2人目でも寄せる / out キーパーの出足
+// mv 動き出しの形 line=肩から裏へ in=外から中へ out=中から外へ late=2列目から fake=大きく誘って逆へ goal=ゴール前で動き直す short=下りて足元で受けるblind=相手の背中から swap=味方と入れ替わる far=逆の柱へ twice=止まって、もう一度（ai.js の MOVE）
+// near 球へ寄る割合 / under 球よりこの距離(m)後ろにいる / eng 持ち場まで全力で走る / roam 空いた所を探して動く広さ / rise 後ろから持って上がる / 守備: back 持ち場の高さ / prs 奪いに出る好み(m) / hunt この距離(m)なら2人目でも寄せる / out キーパーの出足
 export const PLAY = {
   poach: { name: '裏抜け', note: '守備の裏へ何度も飛び出す', ro: ['CF', 'AT', 'WG'], k: { mv: 'line', run: 4, line: 1, sup: [2, 3, 3] } },
   target: { name: 'くさび役', note: '前で受けて、味方が上がる時間を作る', ro: ['CF', 'AT'], k: { mv: 'short', run: 0.15, in: 0.5, post: 1, hub: 0.03, cen: 0.07, sup: [-6, 2, 4] } },
@@ -37,11 +37,17 @@ export const PLAY = {
   dog: { name: '前線の番犬', note: '前から追いまわし、相手に考える時間を与えない', ro: ['CF', 'AT', 'WG'], k: { mv: 'line', prs: 2.6, hunt: 7, back: 0.03, run: 0.9, eng: 1 } },
   decoy: { name: 'おとり役', note: '何度も動き出し、味方のために場所を空ける', ro: ['CF', 'AT', 'WG'], k: { mv: 'fake', run: 2.4, in: 1.15, sup: [1, 3, 5], cen: -0.03, eng: 1 } },
   inv: { name: '内へ絞る', note: '中へ入ってパスを回し、守りの厚みも作る', ro: ['SB'], k: { mv: 'short', in: 0.55, lap: -0.2, near: 0.2, hub: 0.06, cen: 0.05, sup: [1, -5, -2] } },
+  ghost: { neo: 1, name: '背後の影', note: '相手の背中に隠れ、目を離したすきに前へ出る', ro: ['CF', 'AT', 'OM'], k: { mv: 'blind', run: 2.6, from: 8, box: -4, sup: [2, 3, 4] } },
+  swap: { neo: 1, name: '入れ替わり', note: '味方と走る道を交差させ、守備を迷わせる', ro: ['AT', 'WG', 'OM'], k: { mv: 'swap', run: 2.6, from: 8, sup: [0, 1, 2], eng: 1 } },
+  far: { neo: 1, name: '大外待ち', note: '球と逆の柱へ回りこみ、折り返しに合わせる', ro: ['WG', 'AT'], k: { mv: 'far', run: 2, in: 1.15, box: -5, sup: [3, 4, 4], eng: 1 } },
+  twice: { neo: 1, name: '二段走り', note: '一度走って止まり、もう一度走って置き去りにする', ro: ['CF', 'WG', 'AT'], k: { mv: 'twice', run: 3, sup: [1, 2, 2] } },
+  drift: { neo: 1, name: '漂う', note: '相手と相手の間を動きつづけ、空いた所で受ける', ro: ['OM', 'AT', 'DM'], k: { mv: 'late', run: 0.9, roam: 1, hole: 6, hub: 0.05, sup: [-2, -2, -3] } },
+  rise: { neo: 1, name: '持ち上がり', note: '後ろで持つと、自分で前へ運んで数を増やす', ro: ['CB', 'DM', 'SB'], k: { mv: 'late', run: 0.8, rise: 1, adv: 0.02, sup: [1, -2, -2] } },
   sweep: { name: '飛び出すキーパー', note: '高めに立ち、裏の球へ早く出る', ro: ['GK'], k: { out: 1.35 } },
   guard: { name: '残るキーパー', note: 'ゴール前に残り、シュートに備える', ro: ['GK'], k: { out: 0.75 } },
   long: { name: '攻めの起点', note: '取ったらすぐ、前の味方をねらって出す', ro: ['GK'], k: { out: 1.05 } },
 };
-const NONE = { run: 1, from: 5, in: 1, adv: 0, back: 0, sup: [0, 0, 0], box: 0, lap: 0, prs: 0, lane: '', keep: 0, line: 0, goal: 0, post: 0, cen: 0, hole: 0, hub: 0, near: 0, under: 0, eng: 0, hunt: 0, out: 1, mv: '' };
+const NONE = { run: 1, from: 5, in: 1, adv: 0, back: 0, sup: [0, 0, 0], box: 0, lap: 0, prs: 0, lane: '', keep: 0, line: 0, goal: 0, post: 0, cen: 0, hole: 0, hub: 0, near: 0, under: 0, eng: 0, hunt: 0, out: 1, mv: '', roam: 0, rise: 0 };
 // 細かいポジションごとの、もとの動き。プレースタイルはこの上に重ねる
 const BASE = { CF: { mv: 'line' }, CB: { sup: [3, 0, 0] }, SB: { lap: 0.25, sup: [2, 0, 0] }, DM: { sup: [3, -1, 0], run: 0.6 }, OM: { sup: [-2, 4, 4], hole: 5.5 }, WG: { sup: [1, 2, -1] }, AT: { sup: [-2, 1, 1], hole: 3, mv: 'in' } };
 const mixFx = (a, b = {}) => { const r = { ...a, ...b }; if (b.sup) r.sup = a.sup.map((v, i) => v + b.sup[i]); if (b.lap) r.lap = Math.max(0, a.lap + b.lap); return r; };
@@ -69,7 +75,7 @@ export function detail(p, role) {
   if (!p.ro) { if (p.pos === 'GK') p.ro = 'GK'; else { let bs = -1e9; for (const [k, w] of Object.entries(FIT[p.pos])) { const v = KEYS.reduce((a, s, i) => a + (p.st[s] - B[p.pos][i]) * w[i], 0) + r.gauss() * 4 + (LEAN[k] || 0); if (v > bs) { bs = v; p.ro = k; } } } }
   if (!p.r2) { const l = Object.keys(NEAR[p.ro]).filter((k) => NEAR[p.ro][k] === 2); p.r2 = l.length && u[0] < 0.4 ? [l[Math.floor(u[1] * l.length)]] : []; }
   p.ft ??= u[2] < (p.ro === 'WG' || p.ro === 'SB' ? 0.42 : 0.24) ? 'L' : 'R'; p.wf ??= u[3] < 0.25 ? 1 : u[3] < 0.68 ? 2 : u[3] < 0.93 ? 3 : 4;
-  if (!p.ps) { const l = Object.keys(PLAY).filter((k) => PLAY[k].ro.includes(p.ro)); p.ps = l[Math.floor(u[4] * l.length)]; }
+  if (!p.ps) { const l = (x) => Object.keys(PLAY).filter((k) => PLAY[k].ro.includes(p.ro) && !!PLAY[k].neo === x), a = l(false), b = l(true), h = hashStr(`neo${p.name}${p.num}`) % 100; p.ps = b.length && h < 24 ? b[h % b.length] : a[Math.floor(u[4] * a.length)]; } // neo はあとから増えた型。前からいる選手の型が総入れ替えにならないように、別のくじで決める
   return p;
 }
 // 「一蹴」で曲げる向きの得手不得手（-1〜1）。bend は進む向きの右へのふくらみ(m)。足の内側でこするので、

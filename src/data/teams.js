@@ -1,6 +1,7 @@
 // チームと選手データ。クラブ名・選手名はすべて架空。
 import { detail } from './roles.js';
 import { carve } from './shape.js';
+import { MAX, TOP_OV } from './limit.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 
 // pat: plain | stripes | hoops | halves | sash | sleeves | pin | check | band
@@ -188,7 +189,7 @@ export const STAT_LABEL = { spd: '速さ', sht: '決定力', pas: 'パス', dri:
 const WGT = { GK: [0.05, 0, 0.1, 0, 0.05, 0.8], DF: [0.25, 0.02, 0.18, 0.1, 0.45, 0], MF: [0.2, 0.15, 0.35, 0.2, 0.1, 0], FW: [0.25, 0.4, 0.1, 0.25, 0, 0] }, OFF = { GK: 3, DF: 3, MF: 2, FW: 5 };
 // 「体」を除いた総合。丸めない
 export function base(p) { const s = p.st, w = WGT[p.pos]; let v = -OFF[p.pos]; for (let i = 0; i < 6; i++) v += s[STAT_KEYS[i]] * w[i]; return v; }
-export function overall(p) { const v = base(p); return Math.min(99, Math.round(p.st.phy == null || p.pos === 'GK' ? v : v * 0.9 + p.st.phy * 0.1)); }
+export function overall(p) { const v = base(p); return Math.min(TOP_OV, Math.round(p.st.phy == null || p.pos === 'GK' ? v : v * 0.9 + p.st.phy * 0.1)); }
 const DARK = new Set(['jp', 'kr', 'cn', 'th', 'id', 'vn', 'in']); // 黒い髪が多い地域
 // 小物: 1ヘッドバンド 2ゴーグル 3リストバンド 4長い肌着 5鼻の保護具 6ひざ当て（色は ACC）
 export const ACC = ['#f4f4f0', '#17181c', '#ef4123', '#2f6fd0', '#f3c62f', '#3f9b6a'];
@@ -201,7 +202,7 @@ export function makeLook(r, region = 'jp') {
 }
 export function makePlayer(r, { pos, str, region = 'jp', name, num }) {
   const st = {};
-  STAT_KEYS.forEach((k, i) => { st[k] = Math.round(clamp(str + BIAS[pos][i] + r.gauss() * 4, 12, 115)); });
+  STAT_KEYS.forEach((k, i) => { st[k] = Math.round(clamp(str + BIAS[pos][i] + r.gauss() * 4, 12, MAX)); });
   return carve({ name: name || r.pick(NAMES[region] || NAMES.jp), num, pos, st, look: makeLook(r, region) });
 }
 const NUMS = { GK: [1], DF: [2, 3, 4, 5], MF: [6, 8, 7, 10], FW: [9, 11, 10, 7] };

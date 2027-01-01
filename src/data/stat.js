@@ -1,10 +1,11 @@
 // 細かい能力。まとめの値（速さ、シュート、パス、ドリブル、守備、体、GK）の下に、試合の別々の場面で効く項目がある
-// 中の値(12〜115)と、画面の値(〜99)は目盛りが違う。70より上はゆるやかに上がるので、99は本当の長所だけに付く
+// 中の値(12〜132)と、画面の値(〜110)は目盛りが違う。70より上はゆるやかに上がるので、99は本当の長所だけに付く。100から上は limit.js
 import { ageTop, later } from './age.js';
 import { clamp, hashStr, RNG } from '../core/math.js';
+import { MAX } from './limit.js';
 import { base, overall } from './teams.js';
 
-export const MAX = 115;
+export { MAX };
 export const FAM = { spd: ['acc', 'top'], sht: ['fin', 'pow'], pas: ['sho', 'lon'], dri: ['tec', 'fnt'], def: ['tac', 'rea'], phy: ['bod', 'air', 'sta'], gk: ['ref', 'hnd', 'ran', 'rsh'] };
 export const FAM_NAME = { spd: '速さ', sht: 'シュート', pas: 'パス', dri: 'ドリブル', def: '守備', phy: '体', gk: 'キーパー' };
 // [名前, 試合での効き目]
@@ -20,7 +21,7 @@ export const SUB = {
 export const PARENT = Object.fromEntries(Object.entries(FAM).flatMap(([f, l]) => l.map((k) => [k, f])));
 export const famsOf = (p) => (p.pos === 'GK' ? ['gk', 'pas', 'spd'] : ['spd', 'sht', 'pas', 'dri', 'def', 'phy']);
 export const keysOf = (p) => (p.pos === 'GK' ? ['ref', 'hnd', 'ran', 'rsh', 'sho', 'lon'] : famsOf(p).flatMap((f) => FAM[f]));
-export const shown = (v) => Math.round(v <= 70 ? v : 70 + ((Math.min(MAX, v) - 70) * 29) / (MAX - 70));
+export const shown = (v) => Math.round(v <= 70 ? v : 70 + ((Math.min(MAX, v) - 70) * 29) / 45);
 
 // まとめの値からの差。名前と体つきから決めるので、同じ選手はいつも同じ。細かい値を持たない選手（ほかのクラブ）は、これで求める
 const memo = new Map();
@@ -33,9 +34,9 @@ function dev(p) {
   mean({ ref: g(5), hnd: g(5), ran: g(4) + (h - 1) * 60, rsh: g(6) }); if (memo.size > 4000) memo.clear(); memo.set(id, o); return o;
 }
 export const famVal = (p, f) => p.st[f] ?? base(p); // 「体」を持たない選手は、総合と同じ高さとみなす
-export const sub = (p, k) => { if (p.st[k] != null) return p.st[k]; const v = famVal(p, PARENT[k]), r = Math.max(0, MAX - v); return clamp(v + clamp(dev(p)?.[k] || 0, -r, r), 8, MAX); }; // 上端の近くでは差を縮めて、平均を保つ
-// 試合に出る選手の能力一式。up は調子や位置の慣れ。95より上は、試合での差をなだらかにする
-const soft = (v) => (v <= 95 ? v : 95 + (v - 95) * 0.5);
+export const sub = (p, k) => { if (p.st[k] != null) return p.st[k]; const v = famVal(p, PARENT[k]), r = Math.max(0, 115 - v, Math.min(5, MAX - v)); return clamp(v + clamp(dev(p)?.[k] || 0, -r, r), 8, MAX); }; // 上端の近くでは差を縮めて、平均を保つ
+// 試合に出る選手の能力一式。up は調子や位置の慣れ。95より上は、試合での差をなだらかにし、115から上はさらにゆるめる
+const soft = (v) => (v <= 95 ? v : v <= 115 ? 95 + (v - 95) * 0.5 : 105 + (v - 115) * 0.4);
 export function matchSt(p, up = 0) { const o = {}; for (const f in FAM) if (f !== 'gk' || p.st.gk != null) { o[f] = soft(clamp(famVal(p, f) + up, 1, MAX)); for (const k of FAM[f]) o[k] = soft(clamp(sub(p, k) + up, 1, MAX)); } return o; }
 
 // ---- 自分のクラブの選手 ----

@@ -5,6 +5,7 @@ import { weaveStep, weaveLoose, weaveBack, weaveLate } from './weave.js';
 import { studyCover, studyLoose, studyPair, studyPress, studySpot, studyStep } from './study.js';
 import { breakers, laneBias, near2, wayNow } from './tactic.js';
 import { feintSide } from './dribble.js';
+import { aiTurn } from './skill.js';
 import { dodgeKeeper, nearOpen, pickFinish } from './duel.js';
 
 // p がフリーのボールに追いつける最短地点
@@ -99,11 +100,19 @@ const MOVE = {
   late: { cue: 0, back: 0, side: 0, to: 'gap', go: 0, dur: 2 }, // 2列目から、止まらずに追い抜く
   fake: { cue: 0.6, back: 3, side: 3, to: 'gap', go: 7, dur: 1.3 }, // 大きく誘って、逆を取る
   goal: { cue: 0.3, back: 1.4, side: 0.8, to: 'in', go: 4, dur: 1.4 }, // ゴール前で小さく動き直す
+  blind: { cue: 0.45, back: 0, side: 0, to: 'gap', go: 3, dur: 1.5 }, // 近い相手の背中（球から見て裏）に入ってから、前へ出る
+  swap: { cue: 0, back: 0, side: 0, to: 'gap', go: 6, dur: 1.7 }, // 前の味方と、走る道を入れ替える
+  far: { cue: 0.15, back: 0.5, side: 0, to: 'gap', go: 0, dur: 1.9 }, // 球と逆の柱へ
+  twice: { cue: 0.5, back: -3, side: 0, to: 'gap', go: 5, dur: 1.5 }, // 前へ走って一度止まり、もう一度走る
 };
 function startRun(m, p, s, line, soon, o) {
   const mv = MOVE[p.y0.mv === 'short' ? 'line' : p.y0.mv || (p.sr === 'WG' ? laneOf(p, s) : '')] || MOVE.late, side = Math.sign(p.x) || 1, late = p.z * s < line - 9, dir = mv.to === 'in' ? -side : mv.to === 'out' ? side : 0;
   p.rk = p.y0.mv || 'late'; p.sup = 0; p.runZ = null; p.runX = freeLane(m, p, s, dir * mv.go, o); p.want = dir * mv.go; const w = Math.sign(p.runX - p.x) || -side;
   p.cue = late || soon ? 0 : mv.cue; p.cx = clamp(p.x - w * mv.side, -F.HW + 1.5, F.HW - 1.5); p.cz = p.z - s * mv.back; p.run = p.cue + mv.dur * m.rng.range(0.9, 1.15) + (late ? 0.5 : 0);
+  const k = p.y0.mv, b = o || m.ball;
+  if (k === 'blind' && p.cue) { const q = m.nearestOpp(p.x, p.z, p.team).p; if (q && hyp(q.x - p.x, q.z - p.z) < 6) { const x = q.x - b.x, z = q.z - b.z, d = hyp(x, z) || 1; p.cx = clamp(q.x + (x / d) * 1.3, -F.HW + 1.5, F.HW - 1.5); p.cz = s * Math.min(Math.max(line, p.z * s) - 0.2, (q.z + (z / d) * 1.3) * s); } }
+  else if (k === 'far' && p.z * s > -4) { p.want = -(Math.sign(b.x) || 1) * 4.5 - p.x; p.runX = -(Math.sign(b.x) || 1) * 4.5; }
+  else if (k === 'swap') { let q = null, bd = 15; for (const c of m.players) { if (c.team !== p.team || c === p || c === o || c.gk || c.out || c.run > 0 || c.role === 'DF' || c.y0.keep || c.en < 0.25) continue; const d = Math.abs(c.x - p.x) + Math.abs(c.z - p.z) * 0.6; if (Math.abs(c.x - p.x) > 3 && d < bd) { bd = d; q = c; } } if (q) { const x = p.x; p.runX = q.x; q.runX = x; q.runZ = null; q.cue = 0; q.sup = 0; q.rk = 'swap'; q.run = p.run * 0.9; q.want = 0; } }
 }
 // 足元へ寄って受ける。守備を連れ出して、裏へ走る味方の道を空ける
 function comeShort(m, c, r, own, s) {
@@ -197,7 +206,7 @@ export function thinkTeam(m, t, dt) {
       p.run -= dt;
       if (p === chaser) { m.chase(p, 1); if (interceptOf(m, p).d < 2.5) p.sprint = false; continue; } // 守る側と同じ勢いで球へ寄る（手前で緩めると先に触られる）
       if (p.run > 0 && live) {
-        if (p.cue > 0) { p.cue -= dt; goTo(m, p, p.cx, p.cz, 0.85, false); if (p.cue <= 0) p.runX = freeLane(m, p, s, p.want); continue; } // 走り出す瞬間に、守備のずれを見て道を決める
+        if (p.cue > 0) { p.cue -= dt; goTo(m, p, p.cx, p.cz, 0.85, false); if (p.cue <= 0) p.runX = p.y0.mv === 'far' ? clamp(p.x + p.want, -F.HW + 3, F.HW - 3) : freeLane(m, p, s, p.want); continue; } // 走り出す瞬間に、守備のずれを見て道を決める
         const tz = p.runZ ?? Math.min(F.HL - 5, Math.max(line, bz * s) + 7) * s;
         goTo(m, p, p.runX ?? p.x, tz, 1, true);
         // 抜けきったのに球が来なければ、折り返して戻る。裏で待ちつづけない
@@ -214,11 +223,11 @@ export function thinkTeam(m, t, dt) {
       }
       if (p === tm.wide && o && p.spotT <= 0.3) { p.supOf = -1; p.tx = -(Math.sign(ox) || 1) * (F.HW - 2.5); p.tz = clamp(oz * s + 5, -F.HL + 12, Math.max(-F.HL + 12, line - 1)) * s; const d = hyp(p.tx - p.x, p.tz - p.z); goTo(m, p, p.tx, p.tz, d > 3 ? 1 : 0.7, d > 9 && p.en > 0.45); continue; }
       if (p.spotT <= 0) {
-        p.spotT = m.rng.range(0.4, 0.7); p.supOf = -1;
+        p.spotT = m.rng.range(0.4, 0.7) * (p.y0.roam ? 0.7 : 1); p.supOf = -1;
         baseSpot(m, p, t, bx, bz, spot); taste(p, s, bx, bz, line, spot);
         let best = -99; const cap = bz * s < F.HL - 16 ? Math.max(line + 1, bz * s) : F.HL - 3; // 最終ラインの裏で棒立ちにならない
         for (let i = 0; i < 9; i++) {
-          const a = (i / 8) * 6.283, r = i === 0 ? 0 : 5.2 * (i % 2 ? 1 : 0.6);
+          const a = (i / 8) * 6.283, r = i === 0 ? 0 : (p.y0.roam ? 7.5 : 5.2) * (i % 2 ? 1 : 0.6);
           const x = clamp(spot.x + Math.cos(a) * r, -F.HW + 1.5, F.HW - 1.5), z = clamp((spot.z + Math.sin(a) * r) * s, -F.HL + 3, cap) * s;
           const o = m.nearestOpp(x, z, t).d;
           let near = 9;
@@ -368,7 +377,7 @@ export function carrierAI(m, p, dt) {
     // 前が空いていれば運ぶ
     let ahead = 9;
     for (const q of m.players) if (q.team !== p.team && !q.out && !q.gk) { const dx = q.x - p.x, dz = (q.z - p.z) * s; if (dz > -0.5 && Math.abs(dx) < 2.2 + dz * 0.25) ahead = Math.min(ahead, hyp(dx, dz)); }
-    bestV += faced * 0.3 * Math.min(1, lv.press) + clamp01((ahead - 2) / 7) * 0.28 - fx.short - hold * 0.12;
+    bestV += (p.y0.rise && p.z * s < 4 && ahead > 4 ? 0.2 : 0) + faced * 0.3 * Math.min(1, lv.press) + clamp01((ahead - 2) / 7) * 0.28 - fx.short - hold * 0.12;
     // 遠い・寄せられているときは無理に打たず、もう一歩運ぶか味方を使う。前が空いた決定力のある選手だけ、たまに遠くから狙う
     const wait = D < 9 ? -0.12 : (D - 12) * 0.025 + (press < 1.6 ? 0.1 : 0), far = D > 17 && press > 2.4 && sv > 0.05 && r.chance(0.06 * (fx.far + up * 4) * clamp01((p.st.sht - 55) / 30));
     if (far || (sv > 0.27 + r.range(0, 0.22) + wait && sv * 1.7 > bestV * 0.85)) {
@@ -405,7 +414,7 @@ export function carrierAI(m, p, dt) {
     if (act === 'pass') { const q = arg; p.pend = { t: 0.05, fn: () => { if (kind === 'lob' && q && m.cross !== false && Math.abs(p.x) > 9 && p.z * s > F.HL - 13) m.cross = true; m.pass(p, q ? 0 : -Math.sign(p.x) * 0.3, q ? 0 : s, kind, q); } }; return; }
     if (dodgeKeeper(m, p, m.gkOf(1 - p.team))) { const a = p.h + (r.chance(0.5) ? 0.8 : -0.8); m.feint(p, Math.sin(a), Math.cos(a)); } // 出てきたキーパーを切り返す
     // かわす
-    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.02 + p.st.fnt / 350 + fx.feint + m.rash(no.p, p) * 0.3)) { const a = feintSide(m, p, no.p); m.feint(p, Math.sin(a), Math.cos(a)); }
+    if (press < 2 && no.p && (no.p.z - p.z) * s > -0.3 && p.feint < -0.8 && r.chance(0.02 + p.st.fnt / 350 + fx.feint + m.rash(no.p, p) * 0.3)) { const [x, z] = aiTurn(m, p, no.p, feintSide(m, p, no.p)); m.feint(p, x, z); }
     steer(m, p, s);
   }
   const v = m.vmax(p) * (faced > 0.4 && m.time > (p.pushT || 0) ? 0.72 : press < 3 || p.sprintT ? 1.15 : 1);

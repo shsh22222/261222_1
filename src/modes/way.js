@@ -1,5 +1,6 @@
 // クラブの色: 施設の形(4段目で2つから1つ)、コーチ、スポンサー、先発の顔ぶれが同じ向きにそろうと、4つの道が深まる。
 // 道は試合の動きとクラブの外の両方に効く。形は建て替えられるので、途中で方針を変えられる
+import { TOP_OV } from '../data/limit.js';
 import { move } from '../data/stat.js';
 import { clamp } from '../core/math.js';
 import { canLearn } from '../data/traits.js';
@@ -68,7 +69,7 @@ export const condLow = (c, p) => (shape(c, 'md', 'a') && p.age <= 22 ? 0 : -1);
 export const waySell = (c, p) => (1 + 0.03 * wayLv(c, 'deal')) * (shape(c, 'yt', 'b') && p.home ? 1.2 : 1);
 export const wayWoo = (c) => 1 + 0.1 * wayLv(c, 'star');
 // 集める道が深いほど、名手は本来より強くなって来る
-export function shine(c, p) { const n = wayLv(c, 'star'); move(p, n); p.pot = Math.min(99, p.pot + n); return p; }
+export function shine(c, p) { const n = wayLv(c, 'star'); move(p, n); p.pot = Math.min(TOP_OV, p.pot + n); return p; }
 export const deals = (c) => (c.way?.s || []).reduce((a, [s, n]) => a + (s >= c.season - 1 ? n : 0), 0);
 export function sold(c, p, fee) { if (!c.way || fee < price(p)) return; const l = c.way.s, x = l.find((q) => q[0] === c.season); if (x) x[1]++; else l.push([c.season, 1]); if (l.length > 2) l.shift(); }
 // 一貫指導: 陣形でいちばん薄い位置の若手に、持ち味に合う特技を付ける

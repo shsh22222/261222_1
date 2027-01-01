@@ -12,12 +12,13 @@ import { audio } from '../audio/audio.js';
 import { h, btn, shirt, icon, clear, buzz, star, coin } from './dom.js';
 import { DAN, wazaAim } from '../modes/waza.js';
 import { clamp, clamp01 } from '../core/math.js';
+import { SKILL } from '../sim/skill.js';
 
 const SET_TXT = { corner: 'コーナーキック', goalkick: 'ゴールキック', throw: 'スローイン', free: '反則　続けてパス', fk: 'フリーキック' };
 // 開始前に出す、技のコツ。使いこなした技は出さず、全部できたら何も出さない
 const KNACK = [
   ['芯', 'シュートは、力の輪が白い帯に入った所で離す', (d) => (d.fin.core || 0) > 2], ['ぴたり', '味方のパスが届く寸前に、次のパスかシュートを押す', (d) => (d.rec.just || 0) > 7],
-  ['見切り', '相手が足を出した瞬間に「かわす」', (d) => (d.rec.dodge || 0) > 2], ['花びら', 'シュートを押したまま上へはじくと、キーパーを越す', (d) => d.fin.petal], ['柳', 'シュートを押したまま横へはじくと、大きく曲がる', (d) => d.fin.willow], ['つばめ返し', '浮いた球を、ゴールに背を向けて待ち、シュートを押す', (d) => d.fin.swallow],
+  ['見切り', '相手が足を出した瞬間に「かわす」', (d) => (d.rec.dodge || 0) > 2], ['技を変える', '「かわす」は、倒す向きで5つの技に変わる。同じ技は読まれる', (d) => d.fin.color || (d.fin.koma && d.fin.crotch)], ['花びら', 'シュートを押したまま上へはじくと、キーパーを越す', (d) => d.fin.petal], ['柳', 'シュートを押したまま横へはじくと、大きく曲がる', (d) => d.fin.willow], ['つばめ返し', '浮いた球を、ゴールに背を向けて待ち、シュートを押す', (d) => d.fin.swallow],
 ];
 const aim = (d, cfg) => { const w = cfg.match?.noClock || cfg.judge ? null : wazaAim(d, cfg.level); return w ? h('p', { class: 'vsk' }, h('b', null, w.name), `${w.t}と${DAN[cfg.level + 1]}`) : ''; };
 const knack = (d) => { if (!d.tut) return ''; const l = KNACK.filter((x) => !x[2]({ ...d, fin: d.fin || {} })), x = l[d.rec.match % l.length]; return x ? h('p', { class: 'vsk' }, h('b', null, x[0]), x[1]) : ''; };
@@ -93,7 +94,8 @@ export class Play {
         case 'intercept': if (mine) this.say(`${e.p.name}が読んでいた`); this.chain = 0; break;
         case 'passok': if (mine) { this.chain++; audio.play('link', this.chain); if (this.chain === 5 || this.chain === 10 || this.chain === 15) H.popup(`${this.chain}本つながった！`); } break;
         case 'feint': audio.play('feint'); break;
-        case 'beat': if (mine) H.popup('かわした！'); break;
+        case 'beat': if (mine) H.popup(e.sk ? `${SKILL[e.sk].name}！` : 'かわした！', e.sk === 'nut' ? 'hot' : ''); break;
+        case 'heel': if (mine) H.popup('かかと！'); break;
         case 'post': audio.play('post'); audio.play('ooh'); H.popup('枠に当たった！', 'bad'); buzz(30); break;
         case 'back': if (mine) this.say('戻した球は、キーパーも手で取れない。早めに出そう'); break;
         case 'shift': if ((this.shifts = (this.shifts || 0) + 1) < 4) H.say('つないで相手がずれた。前が空く'); break;

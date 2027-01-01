@@ -4,10 +4,10 @@ import { LV_RATE } from './records.js';
 import { LEARN_AT, ROLES, apt, aptUp, detail } from '../data/roles.js';
 import { TRAITS, canLearn, condUp, mindOf } from '../data/traits.js';
 import { STARS, starById } from '../data/stars.js';
-import { album, canAim, newWorld, ready, rivalStar, tickWorld, tripCost } from './world.js';
+import { album, canAim, meetLegends, newWorld, ready, rivalStar, tickWorld, tripCost } from './world.js';
 import { FAR, LEAGUES, edgeOf, farIds, farNow, farSquad, farStr, inFinals, isFar, isFarClub, meet, moveOn, newFinals, otherChamp, shuffleFar, stages, takeFar } from './far.js';
-import { FAC, FAC_MAX, addBond, coachLv, endDeep, facGate, facGrow, facHeal, facName, fanGate, fanRank, fillDeep, formLv, inProj, bonds, kitOut, matchDeep, plus, projCost, projSeats, coachPool, coachFee, coachSeats, styleLv, tidyDeep, toCoach, yearDeep } from './deep.js';
-import { FAM, PARENT, STEP, famsOf, keysOf, capNow, move as moveSt, own, raise, roomOf, shown, stepOf, sync, line } from '../data/stat.js';
+import { FAC, FAC_MAX, LIM_MAX, addBond, coachLv, endDeep, facGate, facGrow, facHeal, facName, fanGate, fanRank, fillDeep, formLv, inProj, bonds, kitOut, matchDeep, plus, projCost, projSeats, coachPool, coachFee, coachSeats, styleLv, tidyDeep, toCoach, yearDeep } from './deep.js';
+import { MAX, FAM, PARENT, STEP, famsOf, keysOf, capNow, move as moveSt, own, raise, roomOf, shown, stepOf, sync, line } from '../data/stat.js';
 import { ageTop, fading, later, peakAt, ripe, ripen, rising, speed, yearly } from '../data/age.js';
 import { ceil, choose, gainOf, lateBy, offerPick, played, prime, remember, roadPick } from './grow.js';
 import { FORM, FORM_AT, formOf, benchRt, condLow, shape, schooled, sold, thinRole, wayCond, wayGate, wayGrow, waySell, wayUp, mainWay } from './way.js';
@@ -19,7 +19,8 @@ import { CLUBS, FORMATIONS, OLD_FORM, makePlayer, overall, randomName, squadOf, 
 export const DIV_NAME = { 1: '1部', 2: '2部', 3: '3部', 4: '4部', 5: '5部', 0: '黒潮リーグ', '-1': '太陽リーグ', '-2': '王冠リーグ', '-3': '天空リーグ' }; // 0から下は海外
 export const PRIZE = { 1: [6000, 3600, 2600, 2000, 1600, 1200, 800, 600], 2: [3600, 2600, 1700, 1300, 1000, 800, 600, 400], 3: [2200, 1600, 1100, 850, 650, 500, 400, 300], 4: [1400, 1000, 700, 550, 450, 350, 300, 200], 5: [1000, 720, 520, 420, 340, 280, 230, 180], 0: [7000, 4800, 3700, 2900, 2300, 1800, 1500, 1200], '-1': [8500, 6000, 4500, 3500, 2800, 2200, 1800, 1400], '-2': [11000, 7500, 5600, 4300, 3400, 2700, 2200, 1700], '-3': [16000, 11000, 8200, 6400, 5000, 4000, 3200, 2500] };
 export const LV_PRIZE = [1, 1, 1.2, 1.4, 1.7, 2, 2.5]; // 相手の強さごとの、リーグ賞金の倍率
-export const SQUAD_MAX = 22;
+export const SQUAD_MAX = 26;
+export const HEAT_MAX = 12;
 export const DAYS = 7;
 export const CUP_ROUND = ['1回戦', '準々決勝', '準決勝', '決勝'];
 export const CUP_AT = [1, 3, 5, 7]; // 全国杯の各回を、リーグを何節終えたところで行うか
@@ -76,7 +77,8 @@ function fill(c) { c.heat ??= 0; c.foe ??= null; c.ev ??= null; c.vow ??= null; 
       for (const p of c.squad) { const d = Math.ceil(overall(p) - ageTop(p)); if (d > 0) p.pre = d; } for (const p of [...Object.values(c.w.sq).flat(), ...(c.scout || [])]) if (p && !p.star) fitAge(p);
       say(c, '名手の力の基準を引き上げた。若手は、年齢なりの力から大きく伸びるようになった', 1); } if (was) c.ag = 2; }
   if (!c.ag) { c.ag = 2; for (const p of [...c.squad, ...Object.values(c.w.sq).flat(), ...(c.scout || []), ...(c.rv?.youth || [])]) if (p) grownUp(p); if (older || c.season > 1 || c.day > 0) say(c, '選手の育ち方を見直した。26〜29歳ごろに頂点が来て、若い選手は毎年少しずつ伸びる', 1); } // 年齢なりの伸びしろ
-  fillDeep(c); fillQ(c); if (!c.wd) newWorld(c); c.wd.rep?.list.forEach((x) => x.p && detail(x.p)); return c; }
+  if (!c.cx) { c.cx = 1; for (const p of c.squad) { const s = p.star && starById(p.star); if (s && !fading(p)) p.pot = Math.max(p.pot, s.pot); } if (older || c.season > 1 || c.day > 0) say(c, `能力と総合の上限が、99から110に広がった。「限界突破」は1人5回まで。名手は${STARS.length}人に増え、選手は${SQUAD_MAX}人まで登録できる`, 1); } // 上限が99だったころのセーブ
+  fillDeep(c); fillQ(c); if (!c.wd) newWorld(c); if (c.far.open > 3) meetLegends(c); c.wd.rep?.list.forEach((x) => x.p && detail(x.p)); return c; }
 // 7人制だったころのセーブを8人制にする。陣形は名前を読み替え、並びの最後に1人ずつ足す
 function eight(c) {
   if (c.order.length > 7 && !OLD_FORM[c.form]) return; const f = (k) => OLD_FORM[k] || k; c.form = f(c.form); if (c.mas?.f) c.mas.f = Object.fromEntries(Object.entries(c.mas.f).map(([k, v]) => [f(k), v]));
@@ -285,12 +287,12 @@ export const DREAMS = [
   ['goal50', '1人の選手が通算50ゴール', (c) => c.squad.some((p) => p.tot.g >= 50), 400], ['two', '日本一と全国杯の二冠', (c) => has(c, '日本一') && has(c, '全国杯 優勝'), 600], ['home', '下部組織の出身5人で日本一', (c) => has(c, '日本一') && c.order.filter((id) => byId(c, id)?.home).length >= 5, 1000],
   ['run3', '日本一を3連覇', (c) => run(c, 3, '日本一'), 1000], ['all', '7戦全勝で日本一', (c) => has(c, '日本一') && c.table.me.w === 7, 800], ['lv4', '「超一流」以上の相手だけで日本一', (c) => (c.crown[3] || c.crown[4] || c.crown[5] || c.crown[6]) > 0, 1000], ['lv7', '「神」の相手だけで日本一', (c) => c.crown[6] > 0, 5000],
   ['star1', '世界の名手を迎える', (c) => album(c) >= 1, 300], ['wake', '選手が覚醒する', (c) => c.squad.some((p) => p.woke), 300], ['star5', '世界の名手を5人迎える', (c) => album(c) >= 5, 800], ['home85', '下部組織から総合85の選手を育てる', (c) => c.squad.some((p) => p.home && overall(p) >= 85), 1000], ['star15', '世界の名手を15人迎える', (c) => album(c) >= 15, 3000], ['star40', '世界の名手を40人迎える', (c) => album(c) >= 40, 10000],
-  ['up4', '4部に昇格する', (c) => c.peak <= 4, 150], ['star25', '世界の名手を25人迎える', (c) => album(c) >= 25, 5000], ['star80', '世界の名手80人をすべて迎える', (c) => album(c) >= 80, 30000],
+  ['up4', '4部に昇格する', (c) => c.peak <= 4, 150], ['star25', '世界の名手を25人迎える', (c) => album(c) >= 25, 5000], ['star80', '世界の名手を80人迎える', (c) => album(c) >= 80, 30000], ['star120', `世界の名手${STARS.length}人をすべて迎える`, (c) => album(c) >= STARS.length, 60000], ['le1', '伝説の名手を迎える', (c) => STARS.some((s) => s.g === 'le' && c.wd.st[s.id]?.had), 8000],
   ['fan6', 'ファンが4万人を超える', (c) => fanRank(c) >= 6, 600], ['fan8', 'ファンが15万人を超える', (c) => fanRank(c) >= 8, 2000], ['fan10', 'ファンが60万人を超える', (c) => fanRank(c) >= 10, 8000],
   ['fac1', '施設を1つ、特別な建物にする', (c) => Object.values(c.fac).some((v) => v >= FAC_MAX), 1000], ['fac7', '7つの施設をすべて特別な建物にする', (c) => Object.values(c.fac).every((v) => v >= FAC_MAX), 10000],
   ['bond3', '「以心伝心」の2人が生まれる', (c) => bonds(c).some((x) => x.lv > 2), 500], ['bond10', '「以心伝心」が10組になる', (c) => bonds(c).filter((x) => x.lv > 2).length >= 10, 3000],
   ['mas5', '陣形か持ち味を1つ極める', (c) => Object.keys(FORMATIONS).some((f) => formLv(c, f) >= 5) || Object.keys(c.mas.s).some((s) => styleLv(c, s) >= 5), 1000], ['mas3', '3つの持ち味をレベル3にする', (c) => Object.keys(c.mas.s).filter((s) => styleLv(c, s) >= 3).length >= 3, 2000],
-  ['ob', '引退した選手が、コーチになって戻る', (c) => c.coach.some((x) => x.ob), 600], ['coach5', '★5のコーチを3人そろえる', (c) => c.coach.filter((x) => x.lv > 4).length >= 3, 3000], ['ov95', '総合95の選手を育てる', (c) => c.squad.some((p) => overall(p) >= 95), 3000],
+  ['ob', '引退した選手が、コーチになって戻る', (c) => c.coach.some((x) => x.ob), 600], ['coach5', '★5のコーチを3人そろえる', (c) => c.coach.filter((x) => x.lv > 4).length >= 3, 3000], ['ov95', '総合95の選手を育てる', (c) => c.squad.some((p) => overall(p) >= 95), 3000], ['ov100', '総合100の選手を育てる', (c) => c.squad.some((p) => overall(p) >= 100), 6000], ['ov110', '総合110の選手を育てる', (c) => c.squad.some((p) => overall(p) >= 110), 30000],
   ['far', '海外リーグに挑戦する', (c) => c.far.go > 0, 500], ['far0', '黒潮リーグで優勝する', (c) => has(c, '黒潮リーグ 優勝'), 800], ['far1', '太陽リーグで優勝する', (c) => has(c, '太陽リーグ 優勝'), 1200], ['far2', '王冠リーグで優勝する', (c) => has(c, '王冠リーグ 優勝'), 2000],
   ['world', '世界一になる', (c) => has(c, '世界一'), 3000], ['wtwo', '王冠リーグと世界一の二冠', (c) => has(c, '王冠リーグ 優勝') && has(c, '世界一'), 4000], ['whome', '下部組織の出身3人で世界一', (c) => has(c, '世界一') && c.order.filter((id) => byId(c, id)?.home).length >= 3, 4000], ['wrun3', '世界一を3連覇', (c) => run(c, 3, '世界一'), 6000], ['sky', '天空リーグで優勝する', (c) => has(c, '天空リーグ 優勝'), 8000], ['sky3', '天空リーグを3連覇', (c) => run(c, 3, '天空リーグ 優勝'), 15000],
   ...FEATS,
@@ -324,7 +326,8 @@ function growth(c, r, ratings, goals, log) {
     const i = c.order.indexOf(p.id), rt = i < 0 ? benchRt(c, p, mindOf(p) === 'hard' ? 6.1 : 5.1) : ratings ? ratings[i] ?? 6 : 5.6, o = overall(p);
     // 覚醒: 活躍した若手が、ある日いきなり化ける。1年に1人まで、1人1回
     if (i >= 0 && !wake && c.woke !== c.season && !p.woke && p.age <= (p.gt === 'late' ? 29 : 24) && (rt >= 7.3 || goals.filter((g) => g.i === i).length >= 2) && r.chance(0.14 + (c.dry || 0) * 0.04 + 0.02 * coachLv(c, 'men'))) {
-      p.woke = c.season; c.woke = c.season; c.dry = 0; const pick = canLearn(p), got = {}; { const b = { ...p.st }; moveSt(p, 5); for (const k of keysOf(p)) { const d = shown(p.st[k]) - shown(b[k]); if (d) got[k] = d; } } p.pot = Math.min(98, Math.max(p.pot + 5, overall(p) + 6));
+      p.woke = c.season; c.woke = c.season; c.dry = 0; const pick = canLearn(p), got = {}; { const b = { ...p.st }; moveSt(p, 5); for (const k of keysOf(p)) { const d = shown(p.st[k]) - shown(b[k]); if (d) got[k] = d; } } p.pot = Math.min(Math.max(102, p.pot), Math.max(p.pot + 5, overall(p) + 6)); // 覚醒した選手は、99の先へも行ける
+     
       const t = p.tr.length < 3 && pick.length ? r.pick(pick) : null; if (t) p.tr.push(t); if (overall(p) > ageTop(p)) p.pre = (p.pre || 0) + 5; wake = { id: p.id, from: o, to: overall(p), got, tr: t }; say(c, `${p.name}が覚醒した。総合${o}から${overall(p)}へ`, 1); continue;
     }
     if (act && i >= 0) remember(p, act[i]); // 試合でしたプレーが、伸びる能力を決める
@@ -355,13 +358,13 @@ export function endSeason(c) {
   const dream = []; if (champ && lv != null) c.crown[lv] = (c.crown[lv] || 0) + 1;
   const quest = endQ(c, { from, rank, world, prize, way: mainWay(c), table: c.table.me });
   for (const d of DREAMS) if (!c.dream[d.id] && d.ok(c)) { c.dream[d.id] = c.season; dream.push(d.id); }
-  const heat0 = c.heat; c.heat = clamp(c.heat + (top1 ? 1 : from > 1 || rank > 3 ? -2 : -1), 0, 8);
+  const heat0 = c.heat; c.heat = clamp(c.heat + (top1 ? 1 : from > 1 || rank > 3 ? -2 : -1), 0, HEAT_MAX);
   c.history.push({ s: c.season, div: from, rank, ...c.table.me, cup: c.nc && !final ? wins : null, ...(world ? { top: 1 } : {}) }); if (c.history.length > 40) c.history.shift(); if (c.honor.length > 40) c.honor.shift();
   c.peak = Math.min(c.peak, c.div);
   // 年を取る: 衰え、引退、契約切れ
   const gone = [], old = [], best = c.squad.map((p) => ({ name: p.name, d: overall(p) - (p.log.at(-1)?.[1] ?? p.o0), to: overall(p) })).sort((a, b) => b.d - a.d)[0];
   for (const p of c.squad) { p.log.push([c.season, overall(p)]); if (p.log.length > 16) p.log.shift(); p.age++; p.con--; const o = overall(p), best = prime(p), ok = r.chance(Math.min(0.65, facHeal(c.fac.md) + 0.07 * coachLv(c, 'vet')));
-    for (const k of keysOf(p)) { let d = yearly(p, k); if (d < 0) { if (ok) d = Math.ceil(d / 2); if (best.includes(PARENT[k])) d = Math.max(d, -1); } p.st[k] = clamp(p.st[k] + d, 8, 115); } sync(p); // 脚から落ち、読みは残る。医務室と調整役のコーチが半分に抑える
+    for (const k of keysOf(p)) { let d = yearly(p, k); if (d < 0) { if (ok) d = Math.ceil(d / 2); if (best.includes(PARENT[k])) d = Math.max(d, -1); } p.st[k] = clamp(p.st[k] + d, 8, MAX); } sync(p); // 脚から落ち、読みは残る。医務室と調整役のコーチが半分に抑える
     if (fading(p)) p.pot = Math.min(p.pot, overall(p)); else grownUp(p); if (overall(p) < o) old.push(p.id); }
   c.squad = c.squad.filter((p) => { const q = p.age - lateBy(p), out = q >= (p.pos === 'GK' ? 39 : 36) || (q >= (p.pos === 'GK' ? 37 : 34) && r.chance(0.35)); if (out && p.star) (c.wd.st[p.star] ||= { h: 0 }).gone = 1; if (out && p.tot.ap >= 40) toCoach(c, p); if (out) gone.push({ name: p.name, age: p.age, pos: p.pos, ap: p.tot.ap, g: p.tot.g }); return !out; });
   for (const p of gone) if (p.ap >= 50) c.hall.push({ ...p, s: c.season }); c.hall.sort((a, b) => b.ap + b.g * 2 - a.ap - a.g * 2); c.hall.length = Math.min(c.hall.length, 10);
@@ -383,6 +386,7 @@ export function closeSeason(c) {
   // 人数が足りないときは、下部組織から補う
   const need = (pos, n) => { while (c.squad.filter((p) => p.pos === pos).length < n) { const p = makePlayer(r, { pos, str: (BASE[c.div] || BASE[1]) - 9, num: r.int(20, 39) }); p.age = r.int(17, 19); fitAge(p); detail(p, short(c, pos)); if (c.squad.length >= SQUAD_MAX) { const cnt = (q) => c.squad.filter((x) => x.pos === q.pos).length, out = c.squad.slice().sort((a, b) => cnt(b) - cnt(a) || overall(a) - overall(b))[0]; c.squad = c.squad.filter((q) => q !== out); } join(c, p, 2); } };
   need('GK', 1); need('DF', 3); need('MF', 3); need('FW', 2); while (c.squad.length < 10) need('MF', c.squad.filter((p) => p.pos === 'MF').length + 1);
+  if (c.far.open > 3 && meetLegends(c)) say(c, '天空リーグで、伝説の名手8人の名前を知った。望みをかなえれば、心が動くかもしれない', 1);
   tidyDeep(c); c.rv = null; autoPick(c); newSeason(c); autoPick(c); return c;
 }
 export function join(c, p, con) { gift(p); const used = new Set(c.squad.map((q) => q.num)), q = { ...p, st: { ...p.st }, tr: p.tr.slice(), r2: p.r2.slice(), id: c.uid++, con, xp: 0, cond: 1, lv: 0, log: [], o0: overall(p), got: c.season }; delete q.s; delete q.tot; delete q.pick; delete q.wy; delete q.foc; delete q.rx; delete q.r1; delete q.pl; delete q.cap; q.num ||= 12; while (used.has(q.num)) q.num = (q.num % 98) + 1; mine(new RNG(c.seed + q.id), q); c.squad.push(q); return q; }
@@ -394,7 +398,7 @@ function rookie(c, r, id, i) { const t = teamById(id), old = c.w.sq[id][i], p = 
 const shift = (p, d) => moveSt(p, d);
 function ageWorld(c, r) {
   for (const id in c.w.sq) {
-    const l = c.w.sq[id], t = teamById(id), d1 = c.w.div[id] === 1, usual = mean(l) * 0.55 + (BASE[c.w.div[id]] + (t.str - BASE[t.div]) * 0.6 + (d1 ? c.heat * 1.1 : 0)) * 0.45, goal = id === c.foe?.id ? clamp(usual * 0.4 + (strength(c) + 2) * 0.6, usual - 6, 95) : usual;
+    const l = c.w.sq[id], t = teamById(id), d1 = c.w.div[id] === 1, usual = mean(l) * 0.55 + (BASE[c.w.div[id]] + (t.str - BASE[t.div]) * 0.6 + (d1 ? c.heat * 1.1 : 0)) * 0.45, goal = id === c.foe?.id ? clamp(usual * 0.4 + (strength(c) + 2) * 0.6, usual - 6, 95 + Math.max(0, c.heat - 4) * 0.75) : usual;
     l.forEach((p, i) => { if (p.star) { p.wy = (p.wy || 0) + 1; if (p.wy >= 3) { l[i] = rookie(c, r, id, i); say(c, `${p.name}が${nameOf(c, id)}を離れ、${starById(p.star)?.g === 'jp' ? '次の町へ旅立った' : '海外へ戻った'}`); } return; } p.age++; if (p.age > 33 && r.chance(0.4 + (p.age - 34) * 0.2)) l[i] = rookie(c, r, id, i); else if (p.age < peakAt(p) && overall(p) < p.pot) { levelUp(r, p); if (p.age < 22) levelUp(r, p); } else if (fading(p)) shift(p, -1); });
     for (let n = 0; n < 4; n++) { const d = goal - mean(l); if (n && Math.abs(d) < 0.4) break; for (const p of l) if (!p.star) shift(p, Math.min(d, Math.max(0, ageTop({ age: p.age }) + 2 - overall(p)))); } // 年齢の目安を超えるぶんは、年上の仲間が受け持つ
     for (const p of l) if (!p.star) { p.pot = Math.max(p.pot, overall(p)); grownUp(p); }
@@ -428,7 +432,7 @@ export function tip(c) {
   const of = offerCount(c); if (of) return { t: `放出リストの選手に、${of}件のオファーが届いている`, tab: 'market', arg: { view: 'sale' } };
   const nf = Object.keys(FORM).find((k) => c.fac[k] >= FORM_AT && !formOf(c, k)); if (nf) return { t: `${FAC[nf].name}の形を選べる。「${FORM[nf].a.name}」か「${FORM[nf].b.name}」か`, tab: 'office', arg: { sub: 'build' } };
   if (c.coach.length < coachSeats(c) && coachPool(c).some((x) => coachFee(x) * 2.5 <= c.money)) return { t: `コーチの席が${coachSeats(c) - c.coach.length}つ空いている。先生を1人迎えよう`, tab: 'office', arg: { sub: 'staff' } };
-  const pj = c.season > 1 && c.proj.length < projSeats(c) && at.find((p) => p.pot - overall(p) <= 1 && p.age >= peakAt(p) - 1 && p.age < peakAt(p) + 4 && !inProj(c, p.id) && (p.lim || 0) < 3 && projCost(p, 'pot') * 2.5 <= c.money); if (pj) return { t: `${pj.name}は伸びきっている。特別特訓で限界を超えさせよう`, tab: 'grow', arg: { sub: 'proj' } };
+  const pj = c.season > 1 && c.proj.length < projSeats(c) && at.find((p) => p.pot - overall(p) <= 1 && p.age >= peakAt(p) - 1 && p.age < peakAt(p) + 4 && !inProj(c, p.id) && (p.lim || 0) < LIM_MAX && projCost(p, 'pot') * 2.5 <= c.money); if (pj) return { t: `${pj.name}は伸びきっている。特別特訓で限界を超えさせよう`, tab: 'grow', arg: { sub: 'proj' } };
   const k = Object.keys(FAC).filter((q) => c.fac[q] < FAC_MAX && FAC[q].cost[c.fac[q]] * 2 <= c.money).sort((a, b) => FAC[a].cost[c.fac[a]] - FAC[b].cost[c.fac[b]])[0]; if (k) return { t: `資金に余裕がある。${FAC[k].name}を広げよう`, tab: 'office', arg: { sub: 'build' } };
   return null;
 }

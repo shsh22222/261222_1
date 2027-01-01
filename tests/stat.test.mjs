@@ -4,8 +4,8 @@ import * as C from '../src/modes/career.js'; import { FAM, PARENT, SUB, capOf, f
 import { overall, squadOf, teamById } from '../src/data/teams.js'; import { STARS } from '../src/data/stars.js'; import { starPlayer } from '../src/modes/world.js'; import { F } from '../src/sim/match.js'; import { newMatch } from './balance.mjs'; import { SCENES, flat } from './hero-lab.mjs';
 const kit = teamById('sak').home, club = (seed) => C.createClub({ name: 'テスト', short: 'テスト', kit, away: kit, seed });
 const mk = (k, d) => { const p = flat(75); for (const f of famsOf(p)) for (const x of FAM[f]) p.st[x] = Math.round(sub(p, x)); p.st.phy = 75; p.st[k] += d; return p; };
-test('能力: どの項目にも名前と使い道があり、画面の値は99まで', () => {
-  for (const k in PARENT) assert.ok(SUB[k][0].length >= 2 && SUB[k][1].length > 6); assert.equal(shown(60), 60); assert.equal(shown(115), 99); assert.equal(shown(200), 99); assert.ok(shown(99) < 90);
+test('能力: どの項目にも名前と使い道があり、画面の値は110まで', () => {
+  for (const k in PARENT) assert.ok(SUB[k][0].length >= 2 && SUB[k][1].length > 6); assert.equal(shown(60), 60); assert.equal(shown(115), 99); assert.equal(shown(132), 110); assert.equal(shown(200), 110); assert.ok(shown(99) < 90);
   assert.equal(keysOf({ pos: 'FW' }).length, 13); assert.equal(keysOf({ pos: 'GK' }).length, 6);
 });
 test('能力: 前の版の選手に持たせても総合は変わらず、同じ選手はいつも同じ', () => {
@@ -23,9 +23,9 @@ test('能力: キーパーの反応、守備範囲、捕球は、止める数と
   const f = (o) => { let goal = 0, hold = 0; for (let i = 0; i < 160; i++) { const m = newMatch({ seed: i + 1, level: 3, user: -1 }), p = m.players[5], g = m.players[8]; for (const x of m.players) if (x !== p && x !== g) { x.out = true; x.x = x.z = -99; } g.st = { ...g.st, ref: 70, ran: 70, hnd: 70, ...o }; Object.assign(p, { x: ((i % 5) - 2) * 2, z: -F.HL + 15, h: Math.PI, prot: 9 }); Object.assign(g, { x: 0, z: -F.HL + 2 }); m.owner = m.last = p; m.ball.reset(p.x, p.z - 0.4); m.phase = 'play'; m.shoot(p, 0.6, i % 2 ? 0.6 : -0.6, -1); for (let t = 0; t < 150; t++) { m.advance(1 / 60); const e = m.events.splice(0); if (e.some((x) => x.type === 'goal')) { goal++; break; } const s = e.find((x) => x.type === 'save'); if (s) { if (s.k === 'catch') hold++; break; } if (e.some((x) => ['miss', 'out', 'claim'].includes(x.type))) break; } } return [goal, hold]; };
   const r = [f({ ref: 40 }), f({ ref: 98 }), f({ ran: 40 }), f({ ran: 98 }), f({ hnd: 40 }), f({ hnd: 98 })]; console.log('# 反応', r[0], r[1], '範囲', r[2], r[3], '捕球', r[4], r[5]); assert.ok(r[0][0] > r[1][0] + 6 && r[2][0] > r[3][0] + 2 && r[5][1] > r[4][1] + 6);
 });
-test('能力: 上限があるので、お金をつぎこんで15年続けても、99は長所にだけ付く', () => {
+test('能力: 上限があるので、お金をつぎこんで15年続けても、99より上は長所にだけ付く', () => {
   let n = 0, top = 0, most = 0; for (const seed of [1, 2]) { const c = club(seed * 13); for (let y = 0; y < 15; y++) { while (C.nextFixture(c)) { C.finishMatch(c, { my: 3, op: 1, goals: { me: [{ i: 5, a: 4 }, { i: 6, a: 4 }], op: [] } }); for (const p of c.squad) if (p.pick) C.learn(c, p, p.pick[0]); } for (const id of c.order) { const p = c.squad.find((q) => q.id === id); for (const k of keysOf(p)) for (let g = 0; g < 40 && stepOf(p, k) > 0; g++) { const v = p.st[k]; C.train(p, k); assert.ok(p.st[k] > v && p.st[k] <= capOf(p, k)); } } C.endSeason(c); for (const p of c.squad) p.con = 3; C.closeSeason(c); } for (const id of c.order) { const p = c.squad.find((q) => q.id === id), v = keysOf(p).filter((k) => shown(p.st[k]) >= 99).length; n += keysOf(p).length; top += v; most = Math.max(most, v); } }
-  console.log('# 99の数', top, '/', n, '1人で最も多い', most); assert.ok(top < n * 0.08 && most <= 4);
+  console.log('# 99の数', top, '/', n, '1人で最も多い', most); assert.ok(top < n * 0.1 && most <= 4);
 });
 test('能力: 上限は、限界突破で伸びしろが広がれば上がる。名手にも短所が残る', () => {
   const p = own({ ...squadOf(teamById('sak'))[6], st: { ...squadOf(teamById('sak'))[6].st }, pot: 70 }), k = keysOf(p)[0], a = capOf(p, k); p.pot += 3; assert.equal(capOf(p, k), a + 3); raise(p, k, 99); assert.equal(p.st[k], a + 3); sync(p);

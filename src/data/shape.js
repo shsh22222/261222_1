@@ -3,11 +3,11 @@
 import { hashStr, RNG, clamp, clamp01 } from '../core/math.js';
 import { BIAS, STAT_KEYS, overall } from './teams.js';
 import { traitFx } from './traits.js';
-import { PARENT, sub, famVal } from './stat.js';
+import { MAX, PARENT, sub, famVal } from './stat.js';
 
 const KEYS = ['spd', 'sht', 'pas', 'dri', 'def'];
-// 名手1人ごとの形。能力値は99で頭打ちになるので、上位の名手の違いはここから効く
-const STAR = Object.fromEntries('ven 2 10 -10 -4 8|sol -6 11 6 0 -8|mir -8 12 0 2 -4|bri 14 -8 -4 8 -12|mar 6 4 -8 -6 10|san -10 13 -4 2 -6|tho 12 6 -8 -8 0|adu 12 -2 -10 8 -6|oko 13 6 -10 -10 4|kua -12 4 -2 -4 18|slv -4 6 -2 10 -8|rat 2 6 -10 8 -2|gal 4 -4 -4 14 -8|zic 16 -4 -10 2 -10|orl -8 10 8 2 -10|pol 2 10 -10 -6 6|por -4 12 -6 0 6|irl 8 8 -10 -4 -6|zan 10 -10 2 12 -14|alg 0 4 12 2 -12|vie 14 2 -6 -6 -6|aka 13 3 -6 -4 2|kum -14 10 -6 -8 16|haj 10 6 -8 -6 2|tan -8 2 4 12 -4|ped 4 -4 -8 15 -10|cam -14 2 13 4 -10|inc 12 -8 -2 0 4|vin 10 -8 0 -4 8|cas -14 6 14 0 -6|val -6 -8 8 13 -8|vra -6 -8 2 -6 16|hav -8 6 10 4 -12|zwi 0 -6 10 -4 4|wah -8 -8 10 10 -4|geb 8 -10 -4 -4 14|mah -6 15 2 -2 -8|sou 4 10 -6 -6 4|ara -10 12 6 -2 -4|yac 0 6 -2 12 -10|tur -10 6 12 -4 0|aus -12 -2 15 2 -12|sco 0 -6 -4 -8 16|sah 4 -4 2 13 -10|bot 2 -12 -2 -6 16|ind -6 10 4 6 -10|min -8 -4 13 2 2|tsk -6 12 6 0 -12|uta 8 -4 -2 -2 6|sab -14 -6 16 -2 0|tal -6 0 -10 -6 10|tro 6 20 -4 0 -8|eis -10 0 12 0 4|kas -14 0 6 0 12|haz 6 0 10 2 -8|fli -4 14 -4 -4 6|kan 2 0 -10 -8 9|han 12 0 -8 -4 2|car -8 0 -8 -6 12|wol -10 0 2 -4 10|dor 2 16 -6 -2 2|pet -14 0 -2 -4 14|bje -4 0 -4 -8 8|ukr -4 22 8 -4 -6|ser 4 0 -10 0 8|cap -6 0 10 -6 6|gan -12 0 -10 -6 16|kos -14 0 0 -6 12|oni 10 0 -12 0 6|hok -8 0 14 4 0'.split('|').map((l) => { const [id, ...v] = l.split(' '); return [id, v.map(Number)]; }));
+// 名手1人ごとの形。同じ総合でも、上位の名手の違いはここから効く
+const STAR = Object.fromEntries('ven 2 10 -10 -4 8|sol -6 11 6 0 -8|mir -8 12 0 2 -4|bri 14 -8 -4 8 -12|mar 6 4 -8 -6 10|san -10 13 -4 2 -6|tho 12 6 -8 -8 0|adu 12 -2 -10 8 -6|oko 13 6 -10 -10 4|kua -12 4 -2 -4 18|slv -4 6 -2 10 -8|rat 2 6 -10 8 -2|gal 4 -4 -4 14 -8|zic 16 -4 -10 2 -10|orl -8 10 8 2 -10|pol 2 10 -10 -6 6|por -4 12 -6 0 6|irl 8 8 -10 -4 -6|zan 10 -10 2 12 -14|alg 0 4 12 2 -12|vie 14 2 -6 -6 -6|aka 13 3 -6 -4 2|kum -14 10 -6 -8 16|haj 10 6 -8 -6 2|tan -8 2 4 12 -4|ped 4 -4 -8 15 -10|cam -14 2 13 4 -10|inc 12 -8 -2 0 4|vin 10 -8 0 -4 8|cas -14 6 14 0 -6|val -6 -8 8 13 -8|vra -6 -8 2 -6 16|hav -8 6 10 4 -12|zwi 0 -6 10 -4 4|wah -8 -8 10 10 -4|geb 8 -10 -4 -4 14|mah -6 15 2 -2 -8|sou 4 10 -6 -6 4|ara -10 12 6 -2 -4|yac 0 6 -2 12 -10|tur -10 6 12 -4 0|aus -12 -2 15 2 -12|sco 0 -6 -4 -8 16|sah 4 -4 2 13 -10|bot 2 -12 -2 -6 16|ind -6 10 4 6 -10|min -8 -4 13 2 2|tsk -6 12 6 0 -12|uta 8 -4 -2 -2 6|sab -14 -6 16 -2 0|tal -6 0 -10 -6 10|tro 6 20 -4 0 -8|eis -10 0 12 0 4|kas -14 0 6 0 12|haz 6 0 10 2 -8|fli -4 14 -4 -4 6|kan 2 0 -10 -8 9|han 12 0 -8 -4 2|car -8 0 -8 -6 12|wol -10 0 2 -4 10|dor 2 16 -6 -2 2|pet -14 0 -2 -4 14|bje -4 0 -4 -8 8|ukr -4 22 8 -4 -6|ser 4 0 -10 0 8|cap -6 0 10 -6 6|gan -12 0 -10 -6 16|kos -14 0 0 -6 12|oni 10 0 -12 0 6|hok -8 0 14 4 0|vzl 8 2 -8 8 -6|ecu 4 -4 -8 -6 14|bol -8 -2 12 8 -8|urg -2 0 4 14 -14|arg 2 12 4 6 -14|bah 10 0 8 2 -12|col -4 -2 14 -4 -2|hun -14 6 14 4 -10|rom -2 8 -4 8 -8|ice 2 10 -12 -10 12|geo 10 0 -4 14 -16|slo -6 2 12 -8 2|wal 2 -6 0 -8 14|nmk -8 14 0 4 -10|nap 4 -6 -2 2 4|fra 15 4 -8 4 -12|con -2 -8 2 -2 14|zam 6 12 -8 2 -10|tun 0 2 12 2 -8|mad 8 2 -4 10 -12|sen 14 -2 -8 -2 2|irn 6 0 -8 -4 8|uzb -6 2 14 0 -6|idn 12 0 -4 10 -14|jam 16 2 -10 2 -6|sak -4 2 8 10 -12|hay 4 6 -2 8 -12|iso -8 -2 2 0 8|leo 4 12 2 10 -16|lem -8 4 16 6 -8|led -4 -4 2 -4 12|les 16 6 -4 8 -16|lec -4 2 6 16 -14|leh -2 16 -4 0 -6|lel 6 -2 14 4 -12'.split('|').map((l) => { const [id, ...v] = l.split(' '); return [id, v.map(Number)]; }));
 export const starTilt = (id) => STAR[id];
 // 上位の名手だけの技。どれも、いつもの操作の中で他の人にできないことが1つできる
 export const SIG = {
@@ -52,11 +52,11 @@ const W = { DF: { def: 34, spd: 24, pas: 20, dri: 10, sht: 4 }, MF: { pas: 24, d
 const pickW = (r, w, no) => { const l = Object.entries(w).filter(([k]) => !no.includes(k)); let u = r.next() * l.reduce((a, x) => a + x[1], 0); for (const [k, v] of l) if ((u -= v) < 0) return k; return l[0][0]; };
 export function carve(p) {
   if (p.pos === 'GK') return p; const r = new RNG(hashStr(`shape${p.name}${p.pos}${p.num}${STAT_KEYS.map((k) => p.st[k]).join()}`)); if (r.next() < 0.12) return p; // たまに、くせのない万能型
-  const o = overall(p), a = pickW(r, W[p.pos], []), two = r.next() < 0.3 ? pickW(r, W[p.pos], [a]) : null, w = { ...W[p.pos] }; w.def = 14; w.pas = Math.max(16, w.pas); const x = pickW(r, w, [a, two]), y = pickW(r, w, [a, two, x]), add = (k, v) => (p.st[k] = clamp(p.st[k] + v, 12, 115));
+  const o = overall(p), a = pickW(r, W[p.pos], []), two = r.next() < 0.3 ? pickW(r, W[p.pos], [a]) : null, w = { ...W[p.pos] }; w.def = 14; w.pas = Math.max(16, w.pas); const x = pickW(r, w, [a, two]), y = pickW(r, w, [a, two, x]), add = (k, v) => (p.st[k] = clamp(p.st[k] + v, 12, MAX));
   if (two) { add(a, r.int(7, 10)); add(two, r.int(6, 9)); } else add(a, r.int(9, 15)); add(x, -r.int(7, 12)); add(y, -r.int(3, 7));
   return level(p, o, [a, two]);
 }
 // 総合が o になるまで、長所のほかをならす
 export function level(p, o, keep = []) {
-  const f = KEYS.filter((k) => !keep.includes(k)); for (let i = 0; i < 160 && overall(p) !== o; i++) { const d = Math.sign(o - overall(p)), k = (i < 100 ? f : KEYS)[i % (i < 100 ? f.length : 5)]; p.st[k] = clamp(p.st[k] + d, 12, 115); } return p;
+  const f = KEYS.filter((k) => !keep.includes(k)); for (let i = 0; i < 160 && overall(p) !== o; i++) { const d = Math.sign(o - overall(p)), k = (i < 100 ? f : KEYS)[i % (i < 100 ? f.length : 5)]; p.st[k] = clamp(p.st[k] + d, 12, MAX); } return p;
 }
