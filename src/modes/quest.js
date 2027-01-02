@@ -95,9 +95,6 @@ export const FEATS = [
 ];
 const ways = (c) => Object.values(c.q.ways).filter((v) => v >= 2).length;
 
-// ---- もう1つのクラブ ----
-// 日本一になると、違う方針で2つ目を始められる。家訓は毎年かならず付く縛りで、賞金の上乗せと記録に数える
+// ---- 家訓 ----
+// 毎年かならず付く縛りで、賞金の上乗せと記録に数える。付け方は slot.js
 export const LAW = { home: '生え抜きの家', nostar: '名もなき家', nobuy: '買わない家', form: '流れる家' };
-export const lawOk = (d) => !d.alt && !!d.club && !d.club.rv && !!(d.club.dream.first || d.club.honor.some((h) => h.t === '日本一'));
-export function newAlt(d, club, law) { if (!lawOk(d)) return false; if (LAW[law]) { club.q.law = law; club.q.on = yokeOk(club, law) ? [law] : []; if (law === 'form') club.form = club.q.f; } d.alt = d.club; d.club = club; return true; }
-export function swapClub(d) { if (!d.alt || !d.club) return false; [d.club, d.alt] = [d.alt, d.club]; return true; }

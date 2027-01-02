@@ -9,7 +9,7 @@ export const DEFAULTS = () => ({
   fin: {}, // 決まり手図鑑: 名前ごとの回数
   relay: { tries: 0, goals: 0, found: [] },
   club: null, cup: null,
-  alt: null, // もう1つのクラブ。率いるのは club だけで、入れ替えて遊ぶ
+  slot: 0, rest: [null, null, null], // クラブの保存枠。率いているのは club で、ほかの枠は rest に置く（modes/slot.js）
 });
 let mem = null, timer = 0;
 export let persistent = true;

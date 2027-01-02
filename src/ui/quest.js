@@ -78,11 +78,3 @@ export function questWay(c) {
     R.length ? [h3('クラブの記録'), h('ul', { class: 'lst' }, R.map(([k, [t, u]]) => h('li', null, h('span', null, t), h('b', null, `${c.q.rec[k][0]}${u}`, h('small', { class: 'mu' }, `　${c.q.rec[k][1]}年目`)))))] : ''];
 }
 const order = (s) => (s === 'w' ? -2.5 : +s);
-
-// ---- もう1つのクラブ ----
-export function altView(app) {
-  const d = app.data, x = d.alt; if (!x && !C.lawOk(d)) return ''; const lawName = (c) => (C.LAW[c.q?.law] ? `　家訓「${C.LAW[c.q.law]}」` : '');
-  if (x) return [h3('もう1つのクラブ'), h('div', { class: 'qsa' }, shirt(x.kit, 46), h('span', null, h('b', null, x.name), h('small', null, `${x.season}年目　${C.DIV_NAME[x.div]}${lawName(x)}`)), btn('btn sm', '率いる', () => { C.swapClub(d); app.sel = null; app.save(); app.go('club'); toast(`${d.club.name}を率いる`); }, { snd: 'ok' }))];
-  const go = (law) => app.go('create', { law }), T = { home: '下部組織の出身を5人使う年を重ねる', nostar: '世界の名手に頼らずに頂点をめざす', nobuy: 'よそから選手を迎えず、育てて勝つ', form: '毎年変わる陣形で戦う' };
-  return [h3('もう1つのクラブ'), h('p', { class: 'mu sm' }, 'いまのクラブはそのまま残り、いつでも戻れる。家訓を決めると、その縛りが毎年かならず付く'), btn('btn sm sub', '5部から、違う方針で始める', () => { const close = dialog({ title: '新しいクラブの家訓', cls: 'tall', body: h('div', { class: 'stylist' }, [...Object.entries(C.LAW), ['', '家訓なし']].map(([k, n]) => h('button', { type: 'button', onclick: () => { audio.play('tap'); close(); go(k); } }, h('b', null, n), h('span', null, T[k] || '自由に戦う')))), actions: [{ label: 'やめる', cls: 'sub' }] }); })];
-}

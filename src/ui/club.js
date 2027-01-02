@@ -17,7 +17,7 @@ import { COND, condUp } from '../data/traits.js';
 import { aceRow, face, fullName, ov2, roleLine, skillLine, statBars, traits, welcome, worldView, xpBar } from './player.js';
 import { bondView, buildView, deepList, mindLine, projView, staffView, townView, typeView } from './deep.js';
 import { finishById } from '../sim/finish.js';
-import { altView, offLine, questRows, questWay, skipNote, yearCard } from './quest.js';
+import { offLine, questRows, questWay, skipNote, yearCard } from './quest.js';
 import { FIT_NAME, SHORT, about, bestSlot, compare, fitMark, gainBadge, shortOf, signed, tag } from './posui.js';
 import { HOT_SELL, dealRate, hotRole, why } from '../modes/deal.js';
 import { seg, lvBtn, settle, resultPanel, titleOf, news } from './screens.js';
@@ -193,7 +193,8 @@ function wayView({ app, c, body }) {
     c.heat ? [h3(`王者の重圧 ${c.heat}/${C.HEAT_MAX}`), mu(`日本一や世界一になるほど上がる。国内の1部と海外のライバルが強くなり、年俸とは別に手当が${c.heat * 6}%かかる。優勝を逃すと下がる`)] : '',
     c.hall.length ? [h3('クラブの殿堂'), h('ul', { class: 'lst' }, c.hall.map((p) => h('li', null, h('b', null, `${p.name}（${p.pos}）`), h('span', null, `${p.ap}試合${p.g}点　${p.s}年目に引退`))))] : '',
     h3('栄光'), c.honor.length ? h('ul', { class: 'lst' }, c.honor.slice().reverse().map((x) => h('li', null, h('b', null, x.t), h('span', null, `${x.s}年目`)))) : mu('まだない。最初のタイトルを取ろう'),
-    c.history.length ? [h3('これまでの歩み'), h('ul', { class: 'lst' }, c.history.slice(-12).reverse().map((x) => h('li', null, h('span', null, `${x.s}年目　${C.DIV_NAME[x.div]}`), h('b', null, `${x.rank}位　${x.w}勝${x.d}分${x.l}負`))))] : '', altView(app));
+    c.history.length ? [h3('これまでの歩み'), h('ul', { class: 'lst' }, c.history.slice(-12).reverse().map((x) => h('li', null, h('span', null, `${x.s}年目　${C.DIV_NAME[x.div]}`), h('b', null, `${x.rank}位　${x.w}勝${x.d}分${x.l}負`))))] : '',
+    h3('クラブデータ'), mu(`いまはデータ${app.data.slot + 1}。クラブは${C.SLOTS}つまで保存できる`), btn('btn sm sub', '切り替える・新しく始める', () => app.go('slots')));
 }
 
 // ---- 1年のまとめ ----

@@ -1,4 +1,4 @@
-// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|pad|resize]
+// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|pad|resize|slot]
 import { open, PRELUDE } from '../tools/lib.mjs'; import assert from 'node:assert/strict'; import fs from 'fs';
 const which = process.argv[2] || 'quick', dir = process.argv[3]; if (dir) fs.mkdirSync(dir, { recursive: true });
 const { pg, bad, url, touch, close } = await open({}), wait = (t) => pg.waitForTimeout(t), shot = async (n) => { if (dir) await pg.screenshot({ path: `${dir}/${n}.png` }); };
@@ -34,6 +34,17 @@ const T = {
     await big('last', 0.1); let c = (await data()).club; assert.equal(c.nc.k, 'w'); await wait(200); await shot('finals'); await pg.evaluate(() => { const c = __app.data.club; for (let i = 0; i < 2; i++) C.finishMatch(c, { my: 2, op: 0 }); __app.go('club'); }); await wait(200);
     assert.equal((await big('final', 0.5)).title, '世界一'); await wait(1300); assert.equal(await pg.evaluate(() => __app.name), 'crown'); await shot('crown'); await tap('つぎへ'); await wait(300); const d = await data(); c = d.club; assert.ok(c.rv && c.far.n === 1 && d.ach.world && d.ach.abroad); await shot('year'); await pg.locator('.foot .btn').tap(); await wait(300); if (await pg.locator('.dlg').count()) { await tap('赤字で進む'); await wait(300); } c = (await data()).club; assert.equal(c.div, -1); assert.equal(c.rv, null);
     for (const t of ['編成', '移籍', '育成', 'クラブ']) { await tap(t); await wait(200); } await tap('移籍'); await wait(200); await tap('他クラブ'); await wait(200); assert.ok(await pg.locator('.seg button:has-text("太陽")').count()); await shot('far-market');
+  },
+  // 前の版のセーブ（クラブと、もう1つのクラブ）から始めて、切り替え、作成、コピー、消去、読み直しまで
+  async slot() {
+    await pg.evaluate(async () => { const C = await import('/src/modes/career.js'), T = await import('/src/data/teams.js'), kit = T.teamById('sak').home, mk = (n, seed) => C.createClub({ name: n, short: n.slice(0, 5), kit, away: kit, seed }), d = __app.data; d.club = mk('港南ウェーブ', 1); d.alt = mk('緑ヶ丘', 2); delete d.slot; delete d.rest; d.club.money = 777; C.finishMatch(d.club, { my: 1, op: 0 }); __app.save(); });
+    await wait(400); const re = async () => { await pg.reload(); await pg.waitForFunction(() => window.__app?.name === 'title'); return data(); }, n = (d) => [0, 1, 2].map((i) => (i === d.slot ? d.club : d.rest[i])?.name || null), card = (i, t) => pg.locator('.slt').nth(i).locator(`button:has-text("${t}")`).tap();
+    let d = await re(); assert.deepEqual(n(d), ['港南ウェーブ', '緑ヶ丘', null]); const was = JSON.stringify(d.club); await pg.evaluate(() => __app.go('home')); await wait(200); await pg.locator('.slotb').tap(); await wait(200); await shot('slots');
+    await card(1, '切り替える'); await wait(300); d = await data(); assert.equal(d.club.name, '緑ヶ丘'); assert.equal(await pg.evaluate(() => __app.name), 'club'); await tap('結果だけ見る'); await wait(150); await tap('結果を見る'); await wait(150); await tap('次へ'); await woke(); assert.equal((await data()).club.day, 1);
+    await pg.locator('.tabs button').last().tap(); await wait(200); await tap('歩み'); await wait(200); await tap('切り替える・新しく始める'); await wait(200); await card(2, '新しく始める'); await wait(300); await pg.locator('.mk input').fill('夕凪'); await tap('このクラブではじめる'); await wait(400); d = await data(); assert.deepEqual(n(d), ['港南ウェーブ', '緑ヶ丘', '夕凪']); assert.equal(d.slot, 2); assert.equal(JSON.stringify(d.rest[0]), was);
+    await wait(400); d = await re(); assert.deepEqual(n(d), ['港南ウェーブ', '緑ヶ丘', '夕凪'], '読み直しても3つ残る'); assert.equal(d.slot, 2); assert.equal(JSON.stringify(d.rest[0]), was);
+    await pg.evaluate(() => __app.go('slots')); await wait(200); assert.equal(await pg.locator('.slt button:has-text("コピー")').count(), 0); await card(2, '消す'); await wait(200); await tap('やめる'); assert.equal(n(await data())[2], '夕凪'); await card(2, '消す'); await wait(200); await pg.locator('.dlg .btn').last().tap(); await wait(300); d = await data(); assert.deepEqual(n(d), ['港南ウェーブ', '緑ヶ丘', null]); assert.equal(d.slot, 0);
+    await card(0, 'コピー'); await wait(300); d = await data(); assert.equal(JSON.stringify(d.rest[2]), was); for (let i = 0; i < 3; i++) { await card(i, '消す'); await wait(200); await pg.locator('.dlg .btn').last().tap(); await wait(250); } d = await data(); assert.deepEqual(n(d), [null, null, null]); await pg.evaluate(() => __app.go('home')); await wait(200); assert.ok(await pg.locator('button:has-text("自分のクラブをつくる")').count()); await tap('クイックマッチ'); await wait(300); assert.equal(bad.length, 0);
   },
   async club() {
     await tap('クラブをつくる'); await wait(300); await pg.locator('input[type=text]').fill('港南ウェーブ'); await tap('このクラブではじめる'); await wait(300); let n = 0, played = 0;

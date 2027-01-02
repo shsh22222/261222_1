@@ -6,11 +6,11 @@ import { h, dialog, btn, toast } from './ui/dom.js';
 import { Play } from './ui/play.js';
 import { SCREENS } from './ui/screens.js';
 import { teamById, squadOf } from './data/teams.js';
-import { myTeam, upgrade } from './modes/career.js';
+import { myTeam, tidySlots, upgrade } from './modes/career.js';
 
-export const VERSION = '3.4.0';
+export const VERSION = '3.5.0';
 class App {
-  constructor() { this.data = load(); upgrade(this.data.club); upgrade(this.data.alt); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
+  constructor() { this.data = load(); tidySlots(this.data); for (const c of [this.data.club, ...this.data.rest]) upgrade(c); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
   async boot() {
     const bar = document.getElementById('bar'), step = (x) => (bar.style.width = x + '%');
     try { await Promise.race([Promise.all([document.fonts.load('20px "Dela Gothic One"', 'FLASH一蹴'), document.fonts.load('700 16px "Zen Kaku Gothic New"', 'あ'), document.fonts.load('900 16px "Zen Kaku Gothic New"', 'あ')]), new Promise((r) => setTimeout(r, 4000))]); } catch { /* 標準フォントで続行 */ }

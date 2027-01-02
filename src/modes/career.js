@@ -503,3 +503,4 @@ export * from './deep.js';
 export { offerPick } from './grow.js';
 export * from './way.js';
 export * from './quest.js';
+export * from './slot.js';
