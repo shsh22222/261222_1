@@ -580,11 +580,13 @@ export class Match {
       p.special = 1;
       return false;
     }
-    const q = this.queue && this.isCtrl(p) && this.queue.t > this.time ? this.queue : null;
+    const lv = this.lv(p.team), q = this.queue && this.isCtrl(p) && this.queue.t > this.time ? this.queue : null;
     if (p.wall > this.time && b.y > 1.75) return false;
     // 空中戦
     if (b.y > 1.25) {
       if (b.y > 2.55 || bd > 0.95 || p.headCd > 0 || (b.vy > 2 && sp > 14)) return false; // 蹴られた直後の上がる球は触れない
+      // 頭で打たれた直後の球は、ほぼ正面にいないとはね返せない
+      if (this.shotBy && this.last === this.shotBy && p.team !== this.shotT && this.time - this.shotAt < 0.9) { if (bd > 0.4 || p.cd > 0) return false; if (!this.rng.chance(lv.cut * 0.6)) { p.cd = 0.4; return false; } this.deflect(p, 0.35); this.ev('block', { p }); return true; }
       if (b.y < 1.75 && !q && !this.wantHeader(p)) { if (bd < 0.6 && sp < 17) { this.control(p); return true; } return false; }
       if (!q && !this.wantHeader(p)) return false;
       p.headCd = 0.4;
@@ -596,7 +598,7 @@ export class Match {
       return true;
     }
     if (q && bd < 1.05) { this.queue = null; this.firstTime(p, q); return true; }
-    const lv = this.lv(p.team), ease = Math.max(0.1, (from && this.isUser(from) && p.team !== from.team ? 1 - this.aid * 0.32 : 1) - (from ? this.fx[from.team].slip + (this.isUser(from) ? from.k.slip * (from.k.slip < 0 ? this.passWeak ?? 0.08 : 0.8) : from.k.slip) + (this.passSure || 0) : 0)), cut = Math.min(0.97, lv.cut + (lv.cut < 1 ? p.k.cut : 0)); // 手助け: 味方のパスは切られにくい。苦手な選手でも、足元への短いパスは見た目どおりに通る。長いパスには差が残る
+    const ease = Math.max(0.1, (from && this.isUser(from) && p.team !== from.team ? 1 - this.aid * 0.32 : 1) - (from ? this.fx[from.team].slip + (this.isUser(from) ? from.k.slip * (from.k.slip < 0 ? this.passWeak ?? 0.08 : 0.8) : from.k.slip) + (this.passSure || 0) : 0)), cut = Math.min(0.97, lv.cut + (lv.cut < 1 ? p.k.cut : 0)); // 手助け: 味方のパスは切られにくい。苦手な選手でも、足元への短いパスは見た目どおりに通る。長いパスには差が残る
     if (bd > (this.passTo === p || this.last === p ? 0.95 : this.last?.team === p.team ? 0.86 : lv.reach * (ease * 0.4 + 0.6) + (this.reads(p) ? 0.2 : 0))) return false;
     if (from && p.team !== from.team && age < lv.lag && !this.reads(p) && !this.rng.chance(cut * ease)) { p.cd = 0.3; return false; } // 反応する前の足元は、抜けることもある（股抜き）
     // 速い球は、受ける準備がないと体に当たって弾む
@@ -621,7 +623,7 @@ export class Match {
   }
   wantHeader(p) {
     const s = this.dir(p.team);
-    if (this.isCtrl(p) && this.user >= 0 && p.z * s > 0) return p.z * s > F.HL - 13 && this.queue; // 攻撃時は自分で押す
+    if (this.isCtrl(p) && this.user >= 0 && p.z * s > 0) return p.z * s > F.HL - 13 && (this.queue || (this.passKind === 'cross' && this.passTo === p)); // 攻撃時は自分で押す。クロスだけは、押さなくても頭を出す（押したほうが強く正確）
     return p.z * s > F.HL - 12 || p.z * s < -F.HL + 15;
   }
   deflect(p, keep) {
@@ -661,7 +663,7 @@ export class Match {
     return true;
   }
   // つながったパスと、奪った瞬間を覚えておく（決まり手と、特技「切り替え」に使う）
-  linked(a, b) { const k = this.atk[b.team]; k.passes++; k.via = this.passKind; k.heel = this.passHeel; k.fromGk = a.gk; if (!k.ids.length) { k.ids.push(a.id); k.times.push(this.time); } k.ids.push(b.id); k.times.push(this.time); }
+  linked(a, b) { const k = this.atk[b.team]; k.passes++; k.via = this.passKind === 'cross' && this.passAt !== this.cornerAt ? 'wing' : this.passKind; k.heel = this.passHeel; k.fromGk = a.gk; if (!k.ids.length) { k.ids.push(a.id); k.times.push(this.time); } k.ids.push(b.id); k.times.push(this.time); }
   won(p) { this.atk[p.team].steal = this.time; if (p.k.turn) p.zip = this.time + 3; }
   release(p, vx, vy, vz, curl = 0) {
     const b = this.ball;
@@ -746,10 +748,23 @@ export class Match {
     }
     return best;
   }
+  // サイドの深い所から、ゴール前の味方への浮き球は「クロス」になる。足元ではなく、頭で合わせる高さへ送る
+  wing(p) { return !p.gk && Math.abs(p.x) > 7.5 && p.z * this.dir(p.team) > F.HL - 18; }
+  inFront(p, m) { const s = this.dir(p.team), d = F.HL - m.z * s; return !m.gk && Math.abs(m.x) < 8 && d < 16 && d > 1.5; }
+  // クロスの相手。倒した向きより、ゴール前で空いている味方を優先する。外や後ろへ倒したときは、ふつうの浮き球
+  crossTo(p, dx, dz, force = false) {
+    const s = this.dir(p.team), has = hyp(dx, dz) > 0.15; if (!this.wing(p) || (!force && has && (dx * -Math.sign(p.x) < -0.35 || dz * s < -0.75))) return null; let best = null, bs = -9;
+    for (const m of this.players) { if (m.team !== p.team || m === p || m.out || m.stun > 0.3 || !this.inFront(p, m) || hyp(m.x - p.x, m.z - p.z) < 5) continue;
+      const off = has ? Math.abs(wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - Math.atan2(dx, dz))) : 0, v = Math.min(4, this.nearestOpp(m.x, m.z, p.team).d) * 0.3 + (m.st.air - 60) * 0.012 - off * 0.8 - Math.abs(F.HL - m.z * s - 7) * 0.06; if (v > bs) { bs = v; best = m; } }
+    return best;
+  }
+  // サイドの深い所では「スルー」のボタンが「クロス」になる。表示と働きがずれないよう、消えるときは少し待つ
+  get crossBtn() { const p = this.owner; if (!p || this.phase !== 'play' || this.special || !this.isUser(p) || !this.wing(p) || Math.abs(p.x) < 9 || p.z * this.dir(p.team) < F.HL - 16) return false; if (this.crossTo(p, 0, 0)) this.crossT = this.time + 0.4; return this.time < (this.crossT || 0); }
+  get crossing() { return this.phase === 'play' && !this.owner && !this.special && this.passKind === 'cross' && !!this.passFrom && this.isUser(this.passFrom) && this.passTo === this.ctrl; }
   // kind: ground | through | lob
   pass(p, dx, dz, kind = 'ground', to = null, first = false, pin = false) {
     const b = this.ball, s = this.dir(p.team), lv = this.lv(p.team);
-    const m = to || this.pickTarget(p, dx, dz, kind);
+    const m = to || (kind === 'lob' && this.isUser(p) && this.crossTo(p, dx, dz)) || this.pickTarget(p, dx, dz, kind);
     let tx, tz, v0 = 0, q0 = null;
     if (m && kind !== 'lob') {
       q0 = this.aimPass(p, m, kind, dx, dz);
@@ -760,6 +775,7 @@ export class Match {
       // 走っている先へ出す
       tx = m.x; tz = m.z;
       for (let i = 0; i < 3; i++) { const lead = Math.min(0.95, 0.55 + hyp(tx - b.x, tz - b.z) * 0.038) * 0.92; tx = m.x + m.vx * lead; tz = m.z + m.vz * lead; }
+      this.cross = !first && this.wing(p) && this.inFront(p, m); if (this.cross) { tx = clamp(tx, -6.5, 6.5); tz = s * (F.HL - clamp(F.HL - tz * s, 4.2, 10)); }
     } else if (m) { tx = q0.x; tz = q0.z; v0 = q0.v; } else {
       const a = hyp(dx, dz) > 0.15 ? Math.atan2(dx, dz) : p.h, d = kind === 'ground' ? 13 : 20;
       tx = b.x + Math.sin(a) * d; tz = b.z + Math.cos(a) * d;
@@ -779,7 +795,7 @@ export class Match {
       const v = (v0 || groundSpeed(d, kind === 'through' ? 5 : 8, this.wet)) * (1 + this.rng.gauss() * 0.03 * lv.err) * (pin ? 1.07 : 1) * (p.k.feed ? (p.gk ? 1.12 : 1.06) : 1) * (p.k.nee && kind === 'through' ? 1.06 : 1) * (p.k.zing || 1);
       this.release(p, (ex / d) * v, d > 18 ? 1.4 : 0.2, (ez / d) * v, 0);
     }
-    this.cross = false;
+    const cross = this.cross; this.cross = false; if (cross) { kind = 'cross'; this.boxT = this.time + 1.6; this.ev('cross', { p, to: m }); }
     this.setState(p, 'pass', 0.3);
     if (heel) { p.foot *= 2; this.ev('heel', { p }); } else p.h = Math.atan2(ex, ez);
     this.stats[p.team].pass++; p.s.pa++;
@@ -856,7 +872,7 @@ export class Match {
   // 浮いた球の打ち方。低く飛びこむ、背を向けて跳ぶ、足で叩く、頭で合わせる
   airKind(p, y) {
     const s = this.dir(p.team), away = Math.abs(wrapAngle(Math.atan2(-p.x, s * F.HL - p.z) - p.h));
-    if (y > 1.05 && y < 2.3 && away > (p.k.acro ? 1.2 : 1.55)) return 'over';
+    if (y > 1.05 && y < 2.3 && (p.k.acro ? away > 1.2 : away > 2.2 && p.st.tec >= 78 && this.rng.chance(0.35))) return 'over'; // 背を向けて跳ぶのは、得意な選手と、うまい選手がたまに
     if (y > 1.25) return 'head';
     return p.spd > 5 && away < 1.1 && this.passKind !== 'ground' && this.rng.chance(0.45) ? 'divehead' : 'volley';
   }
@@ -876,7 +892,7 @@ export class Match {
     const own = p.z * s < 0;
     if (!own && (!q || q.k === 'shoot')) {
       const tx = this.isCtrl(p) && this.stick.m > 0.2 ? this.shotAim(p, this.stick.x, this.stick.z) : this.rng.pick([-1, 1]) * (F.GW - 0.8); air = this.airKind(p, b.y); const pin = q ? this.pin(p, q) : false, good = p.k.acro && air !== 'head';
-      this.shoot(p, 0.4, 0, 0, { x: tx + this.rng.gauss() * lerp(1.5, 0.7, (air === 'head' ? p.st.air + 5 : p.st.fin) / 100) * (1 - p.k.head * 1.5) * (pin ? 0.6 : 1) * (good ? 0.7 : 1), y: this.rng.range(0.3, pin ? 2.25 : 2.5), mul: p.k.air && air === 'head' ? 1 : (air === 'over' ? 0.8 : 0.68) * (good ? 1.1 : 1), first: true, curl: 0, pin, air });
+      this.shoot(p, 0.4, 0, 0, { x: tx + this.rng.gauss() * lerp(1.25, 0.5, (air === 'head' ? p.st.air + 5 : p.st.fin) / 100) * (1 - p.k.head * 1.5) * (pin ? 0.6 : 1) * (good ? 0.7 : 1), y: this.rng.range(0.25, q ? 2.1 : 2.4), mul: p.k.air && air === 'head' ? 1 : (air === 'over' ? 0.8 : q ? 0.78 : 0.7) * (good ? 1.1 : 1), first: true, curl: 0, pin, air });
     } else if (!own || (q && q.k !== 'shoot')) {
       const a = this.isCtrl(p) ? this.aimDir() : { x: 0, z: s };
       this.pass(p, a.x, a.z, 'ground', null, true);
@@ -1191,7 +1207,7 @@ export class Match {
       for (const q of this.players) if (q.team !== p.team && !q.gk && hyp(q.x - tx, q.z - tz) > 2.3) q.wall = this.time + T * (q === S.off ? 0.6 : 0.35); // 自分の相手に付いているので、離れた所へはすぐに出られない
       this.setState(p, 'kick', 0.4); p.cd = 1; p.foot = p.d.ft === 'L' ? -1 : 1;
       const atk = this.players.filter((q) => q.team === p.team && !q.gk && !q.out && q !== p).sort((a, c) => hyp(a.x - tx, a.z - tz) - hyp(c.x - tx, c.z - tz));
-      this.passTo = atk[0]; this.passFrom = p; this.passAt = this.time; this.passKind = F.HL - tz * s > 10 ? 'lob' : 'cross'; this.passSure = 0;
+      this.passTo = atk[0]; this.passFrom = p; this.passAt = this.time; this.passKind = F.HL - tz * s > 10 ? 'lob' : 'cross'; this.cornerAt = this.time; this.passSure = 0;
       this.stats[p.team].pass++; p.s.pa++;
       if (user) this.setCtrl(atk[0]);
       this.ev('kick', { p, k: 'cross', v: 20 });
@@ -1490,7 +1506,7 @@ export class Match {
   // パスの向き。親指はボタンとほぼ同時に離れるので、直前（押し始めからは0.3秒前まで）に倒していた向きも使う
   aimDir(t0 = this.time) { const st = this.stick; return st.m > 0.15 ? { x: st.x, z: st.z } : st.lt >= t0 - 0.3 ? { x: st.lx, z: st.lz } : { x: 0, z: 0 }; }
   // 今パスを出したら誰に渡るか（足元の輪の表示と、実際のパスの両方で使う）
-  nextTarget(k) { const h = this.held, a = this.aimDir(h.through || h.pass || this.time); k ||= h.through ? 'through' : h.pass && this.time - h.pass > 0.32 ? 'lob' : 'ground'; return this.owner ? this.pickTarget(this.owner, a.x, a.z, k) : null; }
+  nextTarget(k) { const h = this.held, a = this.aimDir(h.through || h.pass || this.time); const X = h.through && this.heldX; k ||= X ? 'lob' : h.through ? 'through' : h.pass && this.time - h.pass > 0.32 ? 'lob' : 'ground'; return this.owner ? (k === 'lob' && this.crossTo(this.owner, a.x, a.z, X)) || this.pickTarget(this.owner, a.x, a.z, k) : null; }
   // 自分のシュートのこぼれ球が、相手ゴール前で転がっている間。ボタンは攻撃のまま（「シュート」が滑りこみに化けない）
   get rebound() { const u = this.user; return u >= 0 && this.phase === 'play' && !this.owner && this.shotT === u && this.time - this.shotAt < 3 && this.ball.z * this.dir(u) > F.HL - 16 && (!this.passTo || this.passTo.team === u); }
   // 攻撃側か（ボタン表示の切り替えに使う）
@@ -1503,7 +1519,7 @@ export class Match {
   }
   press(a) {
     if (this.auto) return;
-    this.held[a] = this.time;
+    this.held[a] = this.time; if (a === 'through') this.heldX = this.crossBtn;
     if (this.phase === 'set' && this.set && this.isUser(this.set.taker)) return;
     if (this.phase !== 'play') return;
     const p = this.ctrl;
@@ -1528,7 +1544,7 @@ export class Match {
     if (this.owner === p) {
       if (p.pend) return;
       if (a === 'shoot') { const f = fl && (fl.y < -0.5 ? { fl: 'chip' } : Math.abs(fl.x) > 0.5 ? { fl: 'curve', fx: Math.sign(fl.x) } : null), sweet = !f && Math.abs(power - SWEET) < this.sweetW(p); p.pend = { t: 0.07, fn: () => this.shoot(p, Math.max(0.18, power), this.stick.x, this.stick.z, { sweet, ...f }) }; }
-      else if (a === 'pass' || a === 'through') { const k = a === 'through' ? a : hold > 0.32 || fl?.y < -0.5 ? 'lob' : 'ground', d = this.aimDir(t0), to = this.pickTarget(p, d.x, d.z, k); p.pend = { t: 0.03, fn: () => this.pass(p, d.x, d.z, k, to) }; } // 向きと相手は離した瞬間に決める
+      else if (a === 'pass' || a === 'through') { const X = a === 'through' && this.heldX, k = X ? 'lob' : a === 'through' ? a : hold > 0.32 || fl?.y < -0.5 ? 'lob' : 'ground', d = this.aimDir(t0), to = (k === 'lob' && this.crossTo(p, d.x, d.z, X)) || this.pickTarget(p, d.x, d.z, k); p.pend = { t: 0.03, fn: () => this.pass(p, d.x, d.z, k, to) }; } // 向きと相手は離した瞬間に決める
       return;
     }
     // ボールが来る前に押しておくとダイレクト

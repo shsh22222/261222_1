@@ -46,7 +46,7 @@ export class Hud {
     const m = this.p.m, v = this.p.view, S = m.special, play = v.mode === 'play', b = this.btn;
     this.set('s0', m.score[0], (x) => (this.sc[0].textContent = x)); this.set('s1', m.score[1], (x) => (this.sc[1].textContent = x));
     const J = this.p.cfg.countdown; this.set('clk', J ? `残り ${Math.max(0, Math.ceil(m.halfSec - m.clock))}` : m.o.noClock ? '' : `${m.half === 1 ? '前半' : '後半'} ${m.minute}分`, (x) => (this.clk.textContent = x));
-    const sm = m.phase === 'set' && m.set && m.isUser(m.set.taker) ? (m.set.type === 'throw' ? 'throw' : m.set.type === 'corner' ? 'corner' : 'kick') : m.owner?.gk && m.isUser(m.owner) ? 'gk' : m.attacking ? 'atk' : 'def';
+    const sm = m.phase === 'set' && m.set && m.isUser(m.set.taker) ? (m.set.type === 'throw' ? 'throw' : m.set.type === 'corner' ? 'corner' : 'kick') : m.owner?.gk && m.isUser(m.owner) ? 'gk' : m.crossBtn ? 'wing' : m.crossing ? 'air' : m.attacking ? 'atk' : 'def';
     const show = play && !this.p.demo && ['play', 'set', 'kickoff', 'out'].includes(m.phase);
     this.set('mode', sm, (x) => { setMode(this.pad, b, x); });
     this.set('show', show, (x) => this.el.classList.toggle('noctl', !x)); this.set('sp', S ? S.mode : '', (x) => (this.el.dataset.sp = x));

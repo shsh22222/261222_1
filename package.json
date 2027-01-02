@@ -1,6 +1,6 @@
 {
   "name": "isshu",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": true,
   "type": "module",
   "description": "FLASH LINE — 指で描いた線の通りにボールが飛ぶ3Dサッカーゲーム",

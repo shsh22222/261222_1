@@ -1,4 +1,4 @@
-// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|pad|resize|slot|skip]
+// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|pad|resize|slot|skip|cross]
 import { open, PRELUDE } from '../tools/lib.mjs'; import assert from 'node:assert/strict'; import fs from 'fs';
 const which = process.argv[2] || 'quick', dir = process.argv[3]; if (dir) fs.mkdirSync(dir, { recursive: true });
 const { pg, bad, url, touch, close } = await open({}), wait = (t) => pg.waitForTimeout(t), shot = async (n) => { if (dir) await pg.screenshot({ path: `${dir}/${n}.png` }); };
@@ -36,6 +36,13 @@ const T = {
     for (const t of ['編成', '移籍', '育成', 'クラブ']) { await tap(t); await wait(200); } await tap('移籍'); await wait(200); await tap('他クラブ'); await wait(200); assert.ok(await pg.locator('.seg button:has-text("太陽")').count()); await shot('far-market');
   },
   // 試合の途中から残りをスキップ: 前半の途中、ハーフタイム、線を引く場面、得点の直後、同点の勝ち抜き戦
+  // サイドの深い所で「クロス」を押し、「合わせる」で頭から打つ
+  async cross() {
+    await tap('クイックマッチ'); await wait(300); await tap('このチームでいく'); await wait(300); await tap('キックオフ'); await inPlay(); await pg.evaluate(() => { if (__play.state === 'intro') __play.begin(); }); await wait(300);
+    const r = await pg.evaluate(async () => { const p = __play, m = p.m, lab = (k) => document.querySelector('.hud .pb-' + k).textContent, nx = () => new Promise((f) => requestAnimationFrame(f)); m.phase = 'play'; m.pt = 1; const s = m.dir(0), A = m.players.filter((q) => !q.team && !q.gk), B = m.players.filter((q) => q.team && !q.gk), at = (q, x, d) => { q.x = x; q.z = s * (34 - d); q.vx = q.vz = 0; }; at(A[6], 14, 10); at(A[5], -2, 10); at(A[4], 3, 12); B.forEach((q, i) => at(q, i * 4 - 12, 30)); const w = A[6]; m.ball.reset(w.x, w.z); m.owner = m.last = w; m.setCtrl(w); for (let i = 0; i < 4; i++) await nx(); window.__x = [lab('through')]; return __x; }); assert.equal(r[0].replace('L', ''), 'クロス'); await shot('cross-btn');
+    await pg.evaluate(async () => { const m = __play.m, nx = () => new Promise((f) => requestAnimationFrame(f)); m.press('through'); await nx(); m.releaseBtn('through'); for (let i = 0; i < 600 && !(m.crossing && m.time - m.passAt > 0.45); i++) await nx(); for (let i = 0; i < 3; i++) await nx(); __x.push(document.querySelector('.hud .pb-shoot').textContent); __play.paused = true; }); await shot('cross-air');
+    const x = await pg.evaluate(async () => { const m = __play.m; __play.paused = false; m.press('shoot'); m.releaseBtn('shoot'); let sh = null; for (let i = 0; i < 900 && !sh; i++) { await new Promise((f) => requestAnimationFrame(f)); if (m.shotInfo?.t > m.passAt) sh = m.shotInfo.air; } return [__x[1], sh]; }); assert.equal(x[0].replace('K', ''), '合わせる'); assert.ok(x[1], '頭か空中で打つ'); await shot('cross-head');
+  },
   async skip() {
     const go = async (name, prep, knock, tapIt) => {
       await pg.evaluate((k) => { __app.start({ teams: ['jpn', 'usa'], level: 1, venue: 'day', knockout: k, onDone: (r) => { window.R = { score: r.score, pens: r.pens, diff: r.diff, share: r.share, auto: r.goals.map((g) => g.auto), n: r.goals.length, half: __play.m.half }; } }); window.R = null; }, !!knock); await pg.waitForFunction(() => window.__play && !__play.dead && __play.state === 'intro', null, { timeout: 9000 }); await pg.evaluate(() => __play.begin()); await pg.evaluate(prep); await wait(250);

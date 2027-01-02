@@ -17,6 +17,7 @@ export const FINISH = [
   K('fish', '魚跳ね', 3, '飛び込みながら頭で決める', (c) => c.air === 'divehead'),
   K('bolt', '雷落とし', 2, '浮いた球をボレーで決める', (c) => c.air === 'volley'),
   K('horn', '角矢', 2, 'コーナーキックを頭で決める', (c) => c.air === 'head' && c.via === 'cross'),
+  K('bell', '鐘つき', 2, 'サイドからのクロスを頭で決める', (c) => c.air === 'head' && c.via === 'wing'),
   K('helmet', '兜割り', 1, '頭で決める', (c) => c.air === 'head'),
   // 時間と点差
   K('edge', '土俵際', 3, '終了まぎわに、追いつくか勝ち越す', (c) => c.late > 0.93 && c.diff <= 0),

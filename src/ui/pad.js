@@ -2,7 +2,7 @@
 import { h, buzz, clear } from './dom.js';
 import { audio } from '../audio/audio.js';
 
-export const LBL = { atk: { pass: 'パス', shoot: 'シュート', through: 'スルー', feint: 'かわす' }, def: { pass: 'プレス', shoot: 'タックル', through: '切替', feint: '' }, throw: { pass: '投げる', shoot: '', through: '', feint: '' }, corner: { pass: '短く', shoot: '蹴る', through: '', feint: '' }, kick: { pass: 'パス', shoot: '大きく', through: '', feint: '' }, gk: { pass: 'パス', shoot: '大きく', through: '', feint: '' } };
+export const LBL = { atk: { pass: 'パス', shoot: 'シュート', through: 'スルー', feint: 'かわす' }, def: { pass: 'プレス', shoot: 'タックル', through: '切替', feint: '' }, wing: { pass: 'パス', shoot: 'シュート', through: 'クロス', feint: 'かわす' }, air: { pass: '落とす', shoot: '合わせる', through: '', feint: '' }, throw: { pass: '投げる', shoot: '', through: '', feint: '' }, corner: { pass: '短く', shoot: '蹴る', through: '', feint: '' }, kick: { pass: 'パス', shoot: '大きく', through: '', feint: '' }, gk: { pass: 'パス', shoot: '大きく', through: '', feint: '' } };
 export const LAYS = [['std', '標準'], ['arc', '弧'], ['dia', 'ひし形']];
 export const HIGH = [[0, '低め'], [1, 'ふつう'], [2, '高め']];
 const B = (k) => h('button', { class: 'pb pb-' + k, type: 'button' }, h('span', null, ''));

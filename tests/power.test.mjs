@@ -43,5 +43,5 @@ test('走り方: 新しい6つの型が、試合の中で実際に出る', () =>
   console.log('走り方', JSON.stringify(seen)); for (const k of ['blind', 'swap', 'far', 'twice']) assert.ok(seen[k] > 5, k);
 });
 test('決まり手: 技で抜いて決めると、その技の名前が付く', () => {
-  const c = (o) => ({ kind: '', bend: 0, x: 2, y: 1, D: 12, late: 0.5, diff: 1, count: 1, pos: 'FW', beats: 1, passes: 1, justs: 0, steal: 99, run: 0, ...o }); assert.equal(finishOf(c({ sk: 'nut' }))[0], 'crotch'); assert.equal(finishOf(c({ sk: 'roll' }))[0], 'koma'); assert.equal(finishOf(c({ sk: 'drag' }))[0], 'sole'); assert.equal(finishOf(c({ sk: 'side' }))[0], 'twin'); assert.equal(finishOf(c({ sk: 'nut', skills: 3 }))[0], 'color'); assert.equal(finishOf(c({ heel: true }))[0], 'heelin'); assert.equal(FINISH.length, 48); assert.ok(freshAtk() && atkInfo);
+  const c = (o) => ({ kind: '', bend: 0, x: 2, y: 1, D: 12, late: 0.5, diff: 1, count: 1, pos: 'FW', beats: 1, passes: 1, justs: 0, steal: 99, run: 0, ...o }); assert.equal(finishOf(c({ sk: 'nut' }))[0], 'crotch'); assert.equal(finishOf(c({ sk: 'roll' }))[0], 'koma'); assert.equal(finishOf(c({ sk: 'drag' }))[0], 'sole'); assert.equal(finishOf(c({ sk: 'side' }))[0], 'twin'); assert.equal(finishOf(c({ sk: 'nut', skills: 3 }))[0], 'color'); assert.equal(finishOf(c({ heel: true }))[0], 'heelin'); assert.equal(FINISH.length, 49); assert.ok(freshAtk() && atkInfo);
 });
