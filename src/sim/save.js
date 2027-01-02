@@ -30,7 +30,7 @@ function crossing(m, gz, s) {
 
 // 毎コマ: このままだと入る球を見つけたら、止める場面に切り替える
 export function watchShot(m) {
-  if (m.user < 0 || m.phase !== 'play' || m.owner || m.o.autoSave || !m.last) return;
+  if (m.user < 0 || m.auto || m.phase !== 'play' || m.owner || m.o.autoSave || !m.last) return;
   const s = -m.dir(m.user), gz = s * F.HL, b = m.ball, v = b.vz * s, left = (gz - b.z) * s;
   if (v < 1.5 || left <= 0.15 || left > v * 0.62 + 0.5) return;
   const g = m.gkOf(m.user), c = crossing(m, gz, s);

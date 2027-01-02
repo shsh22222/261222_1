@@ -246,7 +246,7 @@ export function thinkTeam(m, t, dt) {
   if (tm.had === t) { tm.lostAt = m.time; tm.lostUp = bz * s > -8; } tm.had = 1 - t; // lostUp: 自分のゴール前でなければ、その場で奪い返しに行ける
   const lost = m.time - (tm.lostAt ?? -9), late = lost < Math.min(0.5, lv.lag * 1.8), swarm = way.swarm && lost < way.swarm && tm.lostUp && own && !own.gk && live; // 奪われた直後は、攻めの勢いのまま一瞬戻れない。奪った側の好機になる
   const mood = m.mood[t];
-  const user = t === m.user;
+  const mine = t === m.user, user = mine && !m.auto; // user: 指で動かしているチーム
   const goalX = 0, goalZ = -s * F.HL, wv = weaveStep(m, t, own, bx, bz, dt); // wv: つながれて遅れている度合い
   // 一番近い選手がボールへ
   const rest = (p) => way.stay > 0.5 && p.role === 'FW' && bz * s < 0 && !(user && m.isCtrl(p)); // 前に残る役。自陣へ攻めこまれても戻らず、奪った後の出口になる。その分、後ろは1人か2人少ない
@@ -307,7 +307,7 @@ export function thinkTeam(m, t, dt) {
     let x = p.bx, z = p.bz, urgent = false;
     if (mk) {
       const q = mk[1], gx = goalX - q.x, gz = goalZ - q.z, gd = hyp(gx, gz) || 1;
-      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (user ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2) + (st.w ? studyLoose(st, s, q) : 0) + weaveLoose(wv); // やさしい相手ほど、離れてついてくる
+      const tight = (q.z * s < -12 ? 1.1 : 2.2) + (mine ? 0 : m.aid * 1.1 + Math.max(0, mood) * 1.2) + (st.w ? studyLoose(st, s, q) : 0) + weaveLoose(wv); // やさしい相手ほど、離れてついてくる
       const mx = q.x + (gx / gd) * tight + q.vx * 0.25 + (bx - q.x) * 0.06, mz = q.z + (gz / gd) * tight + q.vz * 0.25 + (bz - q.z) * 0.06;
       const w = clamp01(1.15 - hyp(q.x - p.bx, q.z - p.bz) / (13 + way.man * 14));
       x = lerp(x, mx, w); z = lerp(z, mz, w);
@@ -371,7 +371,7 @@ export function carrierAI(m, p, dt) {
     p.holdT = (p.holdT || 0) + 1;
     const D = hyp(p.x, F.HL - p.z * s);
     // 必殺
-    if (p.team !== m.user && m.user >= 0 && m.gauge[p.team] >= 1 && D < 25 && D > 9 && p.z * s > 8 && press > (fx.gauge > 1.2 ? 0.7 : 1) && r.chance(0.3 * fx.gauge)) { m.startZone(p); return; }
+    if ((p.team !== m.user || m.auto) && m.user >= 0 && m.gauge[p.team] >= 1 && D < 25 && D > 9 && p.z * s > 8 && press > (fx.gauge > 1.2 ? 0.7 : 1) && r.chance(0.3 * fx.gauge)) { m.startZone(p); return; }
     const sv = shotValue(m, p) * r.range(0.8, 1.2) * (1 + (lv.bold || 0) + fx.bold + up * 0.3 - hold * 0.2); // bold: 打ちたがり
     let bestV = 0.42 + 0.42 * clamp01((press - 0.9) / 3.2) + (p.z * s) * 0.004, act = 'drib', arg = null, kind = 'ground';
     // 前が空いていれば運ぶ

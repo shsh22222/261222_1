@@ -57,6 +57,7 @@ export class Play {
   }
   frame(dt) {
     const m = this.m; this.t += dt;
+    if (this.jump) { this.skim(); return; }
     if (this.paused) { this.view.update(0); return; }
     if (this.state === 'intro') { this.view.update(dt); if (this.t > 4.4) this.begin(); audio.crowd(0.4, dt); return; }
     this.input.update();
@@ -131,13 +132,30 @@ export class Play {
     }
   }
 
+  // ---- 残りをスキップ ----
+  get canSkip() { const c = this.cfg; return !c.judge && !c.tutorial && !this.m.o.noClock; }
+  skip() {
+    if (this.jump || this.dead || this.state === 'over') return; const m = this.m; this.jump = true; this.share = m.minute / 90; this.close(); this.input.releaseAll(); this.hud.clearBig(); this.hud.hint(''); this.hud.pens(null); this.hud.el.classList.remove('rp'); this.state = 'play'; this.view.mode = 'play'; m.events.length = 0; m.goAuto();
+    if (m.phase === 'goal') m.afterGoal(); else if (m.phase === 'break') this.turn();
+    this.skTime = h('p', { class: 'mu' }); this.skBox = h('div'); this.open(h('div', { class: 'dlg' }, h('h2', null, '残りを進めています'), this.skBox, this.skTime)); this.skimmed();
+  }
+  skimmed() { const m = this.m; clear(this.skBox).append(this.scoreline()); this.skTime.textContent = m.phase === 'so' || m.special?.kind === 'so' ? 'PK戦' : `${m.half === 1 ? '前半' : '後半'} ${m.minute}分`; }
+  // 前半の終わり、同点の勝ち抜き戦、試合の終わりを進める。終わったら true
+  turn() { const m = this.m; if (m.half === 1) m.nextHalf(); else if (this.cfg.knockout && m.score[0] === m.score[1] && !m.pens[0]?.length) m.startShootout(); else return true; return false; }
+  // 画面を止めない分だけ、描かずに進める
+  skim() {
+    const m = this.m, end = performance.now() + 22; let over = false;
+    while (!over && performance.now() < end) for (let i = 0; i < 30 && !over; i++) { m.advance(1 / 60); for (const e of m.events.splice(0)) if (e.type === 'soend') { this.pens = m.pens.map((x) => x.reduce((a, b) => a + b, 0)); over = true; } if (m.phase === 'goal') m.afterGoal(); else if (m.phase === 'break') over ||= this.turn(); }
+    if (!over) { this.skimmed(); return; } this.jump = false; this.paused = false; this.close(); this.finish();
+  }
+
   // ---- パネル ----
   open(el) { this.panel?.remove(); this.busy = true; this.panel = h('div', { class: 'ov pn' }, el); this.app.root.append(this.panel); }
   close() { this.panel?.remove(); this.panel = null; this.busy = false; }
   pause() {
     if (this.paused || this.busy || this.state === 'over') return; this.paused = true; this.input.releaseAll(); audio.play('tap'); audio.crowd(0.05, 1);
     const back = () => { this.close(); this.paused = false; };
-    this.open(h('div', { class: 'dlg' }, h('h2', null, '一時停止'), this.cfg.judge ? h('p', { class: 'mu' }, this.cfg.judge.c.desc) : this.scoreline(), this.cfg.tutorial || this.cfg.judge ? '' : this.tactics(), h('div', { class: 'dact' }, btn('btn', 'つづける', back, { snd: 'ok' }), this.cfg.onRetry ? btn('btn sub', 'はじめから', () => this.cfg.onRetry()) : '', btn('btn ghost', this.cfg.onQuit ? this.cfg.quitLabel || 'やめて戻る' : '戻る', () => this.app.quitMatch(this)))));
+    this.open(h('div', { class: 'dlg' }, h('h2', null, '一時停止'), this.cfg.judge ? h('p', { class: 'mu' }, this.cfg.judge.c.desc) : this.scoreline(), this.cfg.tutorial || this.cfg.judge ? '' : this.tactics(), h('div', { class: 'dact' }, btn('btn', 'つづける', back, { snd: 'ok' }), this.canSkip ? btn('btn sub', '残りをスキップ', () => this.skip()) : '', this.cfg.onRetry ? btn('btn sub', 'はじめから', () => this.cfg.onRetry()) : '', btn('btn ghost', this.cfg.onQuit ? this.cfg.quitLabel || 'やめて戻る' : '戻る', () => this.app.quitMatch(this)))));
     this.busy = true;
   }
   scoreline() { const m = this.m, nm = (t) => { const s = m.teams[t].short; return h('b', { style: { fontSize: s.length > 5 ? '12px' : s.length > 3 ? '14px' : '16px', whiteSpace: 'nowrap', letterSpacing: s.length > 3 ? '-.04em' : 0 } }, s); }; return h('div', { class: 'scl' }, shirt(this.kits[0], 42), nm(0), h('strong', null, `${m.score[0]} − ${m.score[1]}`), nm(1), shirt(this.kits[1], 42)); }
@@ -160,16 +178,16 @@ export class Play {
     const [a, b] = this.m.stats, ps = a.poss + b.poss || 1, pc = (x) => Math.round((x.passOk / Math.max(1, x.pass)) * 100), R = [['支配率', Math.round((a.poss / ps) * 100), 100 - Math.round((a.poss / ps) * 100), '%'], ['シュート', a.shots, b.shots], ['枠内', a.on, b.on], ['パス成功', pc(a), pc(b), '%'], ['奪取', a.tackle, b.tackle], ['セーブ', a.save, b.save]];
     return h('div', { class: 'stats', style: { '--c0': this.hud.col[0], '--c1': this.hud.col[1] } }, R.map(([n, x, y, s = '']) => h('div', null, h('b', null, x + s), h('span', null, n), h('b', null, y + s), h('i', null, h('u', { style: { width: (100 * x) / Math.max(1, x + y) + '%' } })))));
   }
-  halftime() { if (this.dead) return; this.open(h('div', { class: 'dlg' }, h('h2', null, 'ハーフタイム'), this.scoreline(), this.statRows(), this.tactics(), h('div', { class: 'dact' }, btn('btn', '後半へ', () => { this.close(); this.hud.wipe(0); this.m.nextHalf(); this.view.mode = 'play'; }, { snd: 'ok' })))); }
-  fulltime() { if (this.dead) return; const m = this.m; if (this.cfg.knockout && m.score[0] === m.score[1]) { this.hud.wipe(0); setTimeout(() => { if (this.dead) return; m.startShootout(); }, 280); return; } this.finish(); }
+  halftime() { if (this.dead || this.jump || this.m.phase !== 'break') return; this.open(h('div', { class: 'dlg' }, h('h2', null, 'ハーフタイム'), this.scoreline(), this.statRows(), this.tactics(), h('div', { class: 'dact' }, btn('btn', '後半へ', () => { this.close(); this.hud.wipe(0); this.m.nextHalf(); this.view.mode = 'play'; }, { snd: 'ok' }), this.canSkip ? btn('btn sub', '後半をスキップ', () => this.skip()) : ''))); }
+  fulltime() { if (this.dead || this.jump) return; const m = this.m; if (this.cfg.knockout && m.score[0] === m.score[1]) { this.hud.wipe(0); setTimeout(() => { if (this.dead) return; m.startShootout(); }, 280); return; } this.finish(); }
   finish() {
     if (this.state === 'over') return; this.state = 'over'; this.busy = true; const m = this.m, rs = m.ratings(), diff = m.score[0] - m.score[1] || (this.pens ? this.pens[0] - this.pens[1] : 0), j = this.cfg.judge, win = j ? j.done : diff > 0;
-    this.hud.clearBig(); this.hud.el.classList.add('noctl', 'fin'); this.hud.stick(null); this.hud.coach(null);
+    this.hud.clearBig(); this.hud.el.classList.add('noctl', 'ended'); this.hud.stick(null); this.hud.coach(null);
     m.special = null; m.ts = 1; m.phase = 'end'; m.owner = null; for (const p of m.players) { p.dx = p.dz = 0; p.face = null; }
     const hero = (win ? rs.find((p) => p.team === 0 && !p.out) : rs.find((p) => p.team === 0 && !p.out)) || m.players[1]; this.view.hero = hero; this.view.mode = 'end'; this.view.t = 0; this.view.cheer = win ? 0 : null; hero.x = 0; hero.z = -4; hero.vx = hero.vz = 0; m.setState(hero, win ? 'cele' : 'sad'); hero.v1 = win ? (hero.num % 2 ? 1 : 2) : 0; hero.h = hero.face = 0.35;
     for (const p of m.players) if (p !== hero && Math.hypot(p.x - hero.x, p.z - hero.z) < 5) p.x += p.x >= 0 ? 7 : -7; m.cut(); this.view.rig.cut();
     audio.play(win ? 'win' : 'lose'); if (win) audio.play('roar');
-    const res = { score: m.score.slice(), pens: this.pens, win, diff, goals: m.goals, log: m.log, stats: m.stats, ratings: m.players.filter((p) => p.team === 0).sort((a, b) => a.idx - b.idx).map((p) => p.s.r), mvp: rs[0], judge: j, extra: this.extra, my: m.players.filter((p) => p.team === 0) };
+    const res = { score: m.score.slice(), pens: this.pens, win, diff, goals: m.goals, log: m.log, stats: m.stats, ratings: m.players.filter((p) => p.team === 0).sort((a, b) => a.idx - b.idx).map((p) => p.s.r), mvp: rs[0], judge: j, extra: this.extra, share: this.share ?? 1, my: m.players.filter((p) => p.team === 0) };
     setTimeout(() => { if (!this.dead) this.cfg.onDone(res, this); }, 1500);
   }
 }

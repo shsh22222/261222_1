@@ -42,15 +42,16 @@ export const ACH = [
 export function checkAch(d) { const out = []; for (const a of ACH) { if (d.ach[a.id]) continue; const [x, y] = a.fn(d); if (x >= y) { d.ach[a.id] = 1; d.coins += a.coins; out.push(a); } } return out; }
 
 // 試合結果を記録し、コインの内訳を返す
+// 残りをスキップした試合では、コインは自分で戦った時間の分だけ。技の段と決まり手には、自分で決めた点だけを数える
 export function book(d, res, level) {
-  const up = wazaStep(d, res, level), r = d.rec, [a, b] = res.score, my = res.goals.filter((g) => g.team === 0 && !g.own), k = LV_RATE[level] ?? 1, lines = [];
-  const pay = (n, v) => { v = Math.round((v * k) / 5) * 5; if (v > 0) { lines.push([n, v]); d.coins += v; } };
+  const hand = { ...res, goals: res.goals.filter((g) => !g.auto) }, up = wazaStep(d, hand, level), r = d.rec, [a, b] = res.score, my = res.goals.filter((g) => g.team === 0 && !g.own), k = LV_RATE[level] ?? 1, lines = [];
+  const pay = (n, v) => { v = Math.round((v * k * (res.share ?? 1)) / 5) * 5; if (v > 0) { lines.push([n, v]); d.coins += v; } };
   r.match++; r.goal += a; r.against += b; r.zone += my.filter((g) => g.zone).length; r.head += my.filter((g) => g.kind === 'head').length; r.save += res.saves || 0; r.best = Math.max(r.best, a);
   if (res.diff > 0) { r.win++; r.streak++; r.maxStreak = Math.max(r.maxStreak, r.streak); for (let i = 3; i <= level; i++) r['lv' + i] = (r['lv' + i] || 0) + 1; if (b === 0) { r.clean++; } } else if (res.diff === 0) { r.draw++; } else { r.lose++; r.streak = 0; }
   if (res.pens && res.diff > 0) r.pk++; r.just = (r.just || 0) + (res.extra?.just || 0); r.dodge = (r.dodge || 0) + (res.extra?.dodge || 0);
-  d.fin ||= {}; const nw = []; for (const g of my) for (const id of g.how || []) { if (!d.fin[id]) nw.push(id); d.fin[id] = (d.fin[id] || 0) + 1; }
+  d.fin ||= {}; const nw = []; for (const g of my) if (!g.auto) for (const id of g.how || []) { if (!d.fin[id]) nw.push(id); d.fin[id] = (d.fin[id] || 0) + 1; }
   pay(res.diff > 0 ? '勝利' : res.diff === 0 ? '引き分け' : '健闘', res.diff > 0 ? 180 : res.diff === 0 ? 90 : 50);
   pay('ゴール', Math.min(a, 8) * 25); if (b === 0) pay('無失点', 50); const z = my.filter((g) => g.zone).length; if (z) pay('一蹴ゴール', Math.min(z, 5) * 20);
   if (nw.length) { const v = nw.reduce((x, id) => x + FIN_PAY[finishById(id).r], 0); lines.push([`新しい決まり手 ${nw.length}つ`, v]); d.coins += v; }
-  return [...lines, ...up];
+  res.waza = hand.waza; return [...lines, ...up];
 }

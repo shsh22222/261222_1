@@ -1,4 +1,4 @@
-// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|pad|resize|slot]
+// 実際の画面で各モードを最後まで通す。node tests/e2e.mjs [quick|club|deep|world|cup|pk|challenge1|challenge2|relay|pad|resize|slot|skip]
 import { open, PRELUDE } from '../tools/lib.mjs'; import assert from 'node:assert/strict'; import fs from 'fs';
 const which = process.argv[2] || 'quick', dir = process.argv[3]; if (dir) fs.mkdirSync(dir, { recursive: true });
 const { pg, bad, url, touch, close } = await open({}), wait = (t) => pg.waitForTimeout(t), shot = async (n) => { if (dir) await pg.screenshot({ path: `${dir}/${n}.png` }); };
@@ -34,6 +34,20 @@ const T = {
     await big('last', 0.1); let c = (await data()).club; assert.equal(c.nc.k, 'w'); await wait(200); await shot('finals'); await pg.evaluate(() => { const c = __app.data.club; for (let i = 0; i < 2; i++) C.finishMatch(c, { my: 2, op: 0 }); __app.go('club'); }); await wait(200);
     assert.equal((await big('final', 0.5)).title, '世界一'); await wait(1300); assert.equal(await pg.evaluate(() => __app.name), 'crown'); await shot('crown'); await tap('つぎへ'); await wait(300); const d = await data(); c = d.club; assert.ok(c.rv && c.far.n === 1 && d.ach.world && d.ach.abroad); await shot('year'); await pg.locator('.foot .btn').tap(); await wait(300); if (await pg.locator('.dlg').count()) { await tap('赤字で進む'); await wait(300); } c = (await data()).club; assert.equal(c.div, -1); assert.equal(c.rv, null);
     for (const t of ['編成', '移籍', '育成', 'クラブ']) { await tap(t); await wait(200); } await tap('移籍'); await wait(200); await tap('他クラブ'); await wait(200); assert.ok(await pg.locator('.seg button:has-text("太陽")').count()); await shot('far-market');
+  },
+  // 試合の途中から残りをスキップ: 前半の途中、ハーフタイム、線を引く場面、得点の直後、同点の勝ち抜き戦
+  async skip() {
+    const go = async (name, prep, knock, tapIt) => {
+      await pg.evaluate((k) => { __app.start({ teams: ['jpn', 'usa'], level: 1, venue: 'day', knockout: k, onDone: (r) => { window.R = { score: r.score, pens: r.pens, diff: r.diff, share: r.share, auto: r.goals.map((g) => g.auto), n: r.goals.length, half: __play.m.half }; } }); window.R = null; }, !!knock); await pg.waitForFunction(() => window.__play && !__play.dead && __play.state === 'intro', null, { timeout: 9000 }); await pg.evaluate(() => __play.begin()); await pg.evaluate(prep); await wait(250);
+      if (tapIt) await tap('後半をスキップ'); else { await pg.evaluate(() => { if (!__play.paused) __play.pause(); }); await wait(200); await shot('skip-pause'); await tap('残りをスキップ'); } await wait(60); await shot('skip-' + name);
+      await pg.waitForFunction(() => window.R, null, { timeout: 30000 }); assert.equal(await pg.evaluate(() => getComputedStyle(__play.hud.el).backgroundColor), 'rgba(0, 0, 0, 0)', '試合後の選手が隠れない'); const r = await pg.evaluate(() => R); console.log(name, JSON.stringify(r)); assert.equal(r.half, 2); assert.equal(r.n, r.score[0] + r.score[1]); return r;
+    };
+    let r = await go('first', () => { __play.m.score = [0, 0]; sim(25); }); assert.ok(r.share > 0 && r.share < 0.5);
+    r = await go('zone', () => { const m = __play.m, p = m.players[6]; sim(3); m.special = null; m.phase = 'play'; p.x = 0; p.z = m.dir(0) * 12; m.owner = p; m.gauge[0] = 1; m.startZone(p); });
+    r = await go('goal', () => { const m = __play.m; sim(3); m.special = null; m.phase = 'play'; m.owner = null; m.last = m.players[6]; m.goal(m.dir(0), 0, 1); }); assert.equal(r.auto[0], false); assert.ok(r.score[0] >= 1); assert.ok(r.auto.slice(1).every(Boolean));
+    r = await go('half', () => { sim(200, (p) => p.m.phase === 'break'); return new Promise((f) => { const t = setInterval(() => { if (__play.panel) { clearInterval(t); f(); } }, 50); }); }, false, true); assert.equal(r.share, 0.5);
+    for (let i = 0; i < 6 && !r.pens; i++) r = await go('cup', () => { sim(3); }, true); if (r.pens) assert.notEqual(r.pens[0], r.pens[1]); assert.equal(bad.length, 0);
+    await pg.evaluate(async () => { const C = await import('/src/modes/career.js'), T = await import('/src/data/teams.js'), kit = T.teamById('sak').home; __app.data.club = C.createClub({ name: '港南', short: '港南', kit, away: kit, seed: 3 }); __app.go('club'); }); await wait(300); await tap('試合へ'); await inPlay(); await pg.evaluate(() => { __play.begin(); }); await wait(300); await pg.locator('.pz').tap(); await wait(200); await tap('残りをスキップ'); await pg.waitForSelector('.dlg.res', { timeout: 30000 }); await wait(300); await shot('skip-club'); await tap('次へ'); await woke(); assert.equal((await data()).club.day, 1); assert.equal((await data()).rec.match, 1);
   },
   // 前の版のセーブ（クラブと、もう1つのクラブ）から始めて、切り替え、作成、コピー、消去、読み直しまで
   async slot() {

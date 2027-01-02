@@ -8,7 +8,7 @@ import { SCREENS } from './ui/screens.js';
 import { teamById, squadOf } from './data/teams.js';
 import { myTeam, tidySlots, upgrade } from './modes/career.js';
 
-export const VERSION = '3.5.0';
+export const VERSION = '3.6.0';
 class App {
   constructor() { this.data = load(); tidySlots(this.data); for (const c of [this.data.club, ...this.data.rest]) upgrade(c); this.root = document.getElementById('app'); this.play = null; this.show = null; this.key = ''; this.scr = null; this.name = ''; }
   async boot() {

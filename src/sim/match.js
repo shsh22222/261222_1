@@ -37,6 +37,8 @@ export const LEVELS = [
 ];
 const between = (a, b, k) => { if (!k || !b) return a; const r = { ...a }; for (const n in a) if (typeof a[n] === 'number') r[n] = lerp(a[n], b[n], k); return r; };
 const EVEN = { lag: 0.36, cut: 0.62, reach: 0.68, calm: 0.42, grip: 0.3, name: '', speed: 1, think: 0.22, err: 1, press: 0.9, react: 0, steal: 1, gauge: 0.8, keeper: 0, mine: 0 };
+// 残りをスキップした時の味方。上の難しさほど判断が遅れ、ぶれる。自分で操作したほうが勝てるようにする
+const AUTO = [[0, 10], [0, 10], [0, 9], [0.12, 4], [0.35, -1], [0.6, -6], [0.6, -6]]; // [控えめにする度合い, 自分のキーパーの補正]
 
 const BARE = [0.6, 2.4]; // 奪いやすさ。足元に収めているとき、球がさらされているとき
 const SNAP_P = 12, SNAP_B = 4;
@@ -125,7 +127,7 @@ export class Match {
   opps(t) { return this.players.filter((q) => q.team !== t && !q.out); }
   gkOf(t) { return this.players[t * TEAM]; }
   ev(type, o = {}) { this.events.push({ type, ...o }); note(this, type, o); studySee(this, type, o); }
-  isUser(p) { return p && p.team === this.user; }
+  isUser(p) { return p && p.team === this.user && !this.auto; }
   nearestOpp(x, z, t, skipGk) {
     let best = null, bd = 99;
     for (const q of this.players) if (q.team !== t && !q.out && !(skipGk && q.gk) && q.stun <= 0) { const d = hyp(q.x - x, q.z - z); if (d < bd) { bd = d; best = q; } }
@@ -265,7 +267,7 @@ export class Match {
 
   // ---- 思考: ユーザー入力とAI ----
   think(dt) {
-    if (this.user >= 0) this.autoSwitch(dt);
+    if (this.user >= 0 && !this.auto) this.autoSwitch(dt);
     for (let t = 0; t < 2; t++) thinkTeam(this, t, dt);
     for (const p of this.players) {
       if (p.out) continue;
@@ -277,8 +279,15 @@ export class Match {
     if (this.phase === 'kickoff') for (const p of this.players) p.dx = p.dz = 0;
   }
   isCtrl(p) { return this.ctrl === p && this.user >= 0; }
+  // 残りをスキップする時に、自分のチームの操作をAIへ渡す。相手の強さや記録の付き方は変わらない
+  goAuto() {
+    if (this.auto || this.user < 0) return; const S = this.special, [k, gk] = AUTO[this.level], o = this.ours; this.auto = true; this.queue = null; this.held = {}; this.setStick(0, 0); this.stick.lt = -9; this.hs = 0; this.recording = false;
+    this.ours = { ...o, think: o.think * (1 + k), err: o.err * (1 + k * 0.8), press: o.press * (1 - k * 0.3), steal: o.steal * (1 - k * 0.3), react: o.react + k * 0.08 }; this.mine = gk;
+    this.setCtrl(null); if (this.set && this.set.team === this.user) this.set.wait = Math.min(this.set.wait, this.set.t + 0.8);
+    if (S && S.kind !== 'shot' && (S.stage === 'cut' || S.stage === 'aim')) { S.mode = 'auto'; S.relay = null; S.think = S.rt + 0.6; } else if (S?.gk?.user && S.kind !== 'shot') S.gk.auto = this.rng.chance(0.4); // 線を引く前の場面は、そのままAIが蹴る
+  }
 
-  setCtrl(p) { if (this.ctrl !== p) { this.ctrl = p; this.ctrlT = 0; if (p) this.ev('switch', { p }); } }
+  setCtrl(p) { if (this.auto) p = null; if (this.ctrl !== p) { this.ctrl = p; this.ctrlT = 0; if (p) this.ev('switch', { p }); } }
   bestDefender(exclude) {
     const s = this.dir(this.user);
     let best = null, bs = 1e9;
@@ -1082,7 +1091,7 @@ export class Match {
     b.reset(x, z); this.owner = null; this.passTo = null; this.passFrom = null; this.prevPass = null; this.predTick = 0;
     this.phase = 'set'; this.pt = 0;
     if (type === 'pk') return this.penalty(team);
-    if (type === 'fk' && this.user >= 0 && team === this.user) return this.freekick(team, x, z);
+    if (type === 'fk' && this.user >= 0 && !this.auto && team === this.user) return this.freekick(team, x, z);
     const field = this.players.filter((p) => p.team === team && !p.out && !p.gk);
     let taker;
     if (type === 'goalkick') { taker = this.gkOf(team); taker.x = x; taker.z = z - s * 0.7; } else {
@@ -1222,7 +1231,7 @@ export class Match {
     const assist = !own && this.prevPass && this.prevPass !== sc && this.prevPass.team === t && !(sp && sp.kind !== 'zone') ? this.prevPass : null;
     if (!own) sc.s.g++; if (assist) assist.s.a++;
     const D = hyp(sc.x, s * F.HL - sc.z);
-    const g = { team: t, p: sc, own, assist, min: this.minute + 1, zone: sp?.kind === 'zone', way: sp?.plan && sp.plan.key ? [sp.first, ...sp.plan.legs.map((l) => l.to).filter(Boolean)].map((p) => p.name) : null, kind: sp ? sp.kind : sc.state === 'head' ? 'head' : 'shot', D, x, y, half: this.half, clock: this.clock, late: sv?.off };
+    const g = { team: t, p: sc, own, assist, auto: !!this.auto, min: this.minute + 1, zone: sp?.kind === 'zone', way: sp?.plan && sp.plan.key ? [sp.first, ...sp.plan.legs.map((l) => l.to).filter(Boolean)].map((p) => p.name) : null, kind: sp ? sp.kind : sc.state === 'head' ? 'head' : 'shot', D, x, y, half: this.half, clock: this.clock, late: sv?.off };
     this.jolt(0.24, 0.3); this.goals.push(g); this.worst = this.worst.map((v, i) => Math.min(v, this.score[i] - this.score[1 - i])); g.how = own ? [] : finishOf(atkInfo(this, g, sp)); g.pair = assist ? this.bondOf(assist, sc) : 0;
     this.gauge[1 - t] = clamp01(this.gauge[1 - t] + 0.25);
     this.special = null; this.ts = 1;
@@ -1262,7 +1271,7 @@ export class Match {
     this.gauge[t] = 0; this.stats[t].zone++;
     this.phase = 'special'; this.pt = 0;
     p.vx *= 0.3; p.vz *= 0.3;
-    this.special = { kind: 'zone', mode: user ? 'draw' : 'save', team: t, shooter: p, stage: 'cut', rt: 0, limit: (user ? 10 : 6) * this.fx[t].limit * p.k.limit, block: 0.7 };
+    this.special = { kind: 'zone', mode: this.auto ? 'auto' : user ? 'draw' : 'save', team: t, shooter: p, stage: 'cut', rt: 0, limit: (user ? 10 : 6) * this.fx[t].limit * p.k.limit, block: 0.7 };
     this.ts = 0.05;
     const b = this.ball, dx = -p.x, dz = this.dir(t) * F.HL - p.z, D = hyp(dx, dz) || 1, ux = dx / D, uz = dz / D, S = this.special;
     p.h = Math.atan2(ux, uz); S.bx = clamp(p.x + ux * 0.9, -F.HW + 0.5, F.HW - 0.5); S.bz = p.z + uz * 0.9;
@@ -1273,7 +1282,7 @@ export class Match {
       const ax = (q.x - S.bx) * ux + (q.z - S.bz) * uz, lat = (q.x - S.bx) * uz - (q.z - S.bz) * ux, w = 1.7 - clamp01((ax - 4) / 5) * 0.7;
       if (ax > -3 && ax < 9 && Math.abs(lat) < w) { const k = (lat >= 0 ? w : -w) - lat; q.x += uz * k; q.z -= ux * k; }
     }
-    if (user) joinRelay(this, S);
+    if (user && !this.auto) joinRelay(this, S);
     this.cut();
     this.ev('zone', { p, team: t, mode: this.special.mode });
   }
@@ -1305,7 +1314,7 @@ export class Match {
     g.x = 0; g.z = s * (F.HL - 0.35); g.vx = g.vz = g.dx = g.dz = 0; g.state = 'run'; g.h = s > 0 ? Math.PI : 0; g.face = g.h;
     g2.vx = g2.vz = g2.dx = g2.dz = 0; g2.state = 'run'; if (so) { g2.x = F.BOXW + 2; g2.z = s * (F.HL - 3); } else { g2.x = 0; g2.z = -s * (F.HL - 3); }
     this.phase = 'special'; this.pt = 0;
-    const user = this.user < 0 ? null : team === this.user;
+    const user = this.user < 0 || this.auto ? null : team === this.user;
     this.special = { kind: so ? 'so' : 'pk', mode: user === null ? 'auto' : user ? 'draw' : 'save', team, shooter: p, stage: 'cut', rt: 0, limit: 12, block: 0 };
     this.cut(); this.setCtrl(null);
     this.ev('special', { k: so ? 'so' : 'pk', p, team, mode: this.special.mode });
@@ -1493,6 +1502,7 @@ export class Match {
     return this.last ? this.last.team === u && this.phase === 'play' && this.shotBy == null : true;
   }
   press(a) {
+    if (this.auto) return;
     this.held[a] = this.time;
     if (this.phase === 'set' && this.set && this.isUser(this.set.taker)) return;
     if (this.phase !== 'play') return;
